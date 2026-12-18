@@ -204,6 +204,155 @@ def model_dir(name: str) -> Path:
     return EXP_ROOT / name
 
 
+# --------------------------------------------------------------------------- new vs repeated flooding (Demak)
+
+
+def labels_from_masks(flood: np.ndarray, before: np.ndarray, permanent: np.ndarray, hand10: np.ndarray,
+                      valid30: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """30 m labels + 10 m new-flood mask from E1 masks, by the rule of src.region (minus permanent and
+    before water, minus HAND > HAND_MAX_M)."""
+    nodata = (flood == MASK_NODATA) | (before == MASK_NODATA)
+    new = (flood == 1) & ~nodata & (permanent != 1) & (before != 1)
+    flood10 = np.where(nodata, MASK_NODATA, (new & ~(hand10 > rg.HAND_MAX_M)).astype(np.uint8)).astype(np.uint8)
+    y = flood_labels(before, [flood10], permanent)
+    y[~valid30] = -1
+    return y, flood10
+
+
+def demak_masks_case(phases=("during", "before2", "during2"), baseline: str = "before") -> dict:
+    """Demak features + labels per flood date from the saved E1 masks (outputs/indonesia/demak_2024/)."""
+    import rasterio
+
+    d = REPO / "data" / "indonesia" / "demak_2024"
+    masks = REPO / "outputs" / "indonesia" / "demak_2024"
+    terrain, t_names, prof = rg.validate_terrain(d / "demak_2024_terrain30m.tif")
+    read = lambda p: rasterio.open(p).read(1)  # noqa: E731
+    permanent = (read(d / "demak_2024_jrc.tif") >= 1).astype(np.uint8)
+    hand10 = rg.upsample(np.nan_to_num(terrain[t_names.index("hand")], nan=0.0, neginf=0.0, posinf=0.0))
+    feats, names, valid = derive_features(terrain, t_names)
+    before = read(masks / f"demak_2024_{baseline}_e1_s1_mask.tif")
+    labels, flood10 = {}, {}
+    for ph in phases:
+        labels[ph], flood10[ph] = labels_from_masks(read(masks / f"demak_2024_{ph}_e1_s1_mask.tif"), before,
+                                                    permanent, hand10, valid)
+    perm30 = coarsen(permanent.astype(np.float32)) >= 0.5
+    open30 = np.nan_to_num(terrain[t_names.index("wc_80")], nan=0.0) >= rg.OPEN_WATER_SHARE
+    return {"event": "demak_2024", "features": feats, "names": names, "valid": valid,
+            "land": valid & ~perm30 & ~open30, "labels": labels, "flood10": flood10,
+            "transform30": prof["transform"], "crs": prof["crs"]}
+
+
+def split_new_repeat(y2: np.ndarray, y1: np.ndarray) -> dict[str, np.ndarray]:
+    """Wave-2 labels three ways: all flooding; repeat (also flooded in wave 1) vs dry; new (not flooded
+    in wave 1) vs dry. Cells of the other kind are left out (-1)."""
+    repeat = (y2 == 1) & (y1 == 1)
+    new = (y2 == 1) & ~repeat
+    return {"all": y2, "repeat": np.where(new, -1, y2).astype(np.int8), "new": np.where(repeat, -1, y2).astype(np.int8)}
+
+
+def scores_with_ties(score: np.ndarray, y: np.ndarray, where: np.ndarray, frac: float = 0.2) -> dict:
+    """AUC / AP / capture for a score with many ties (e.g. a 0/1 map), ties broken at random in expectation:
+    AP from one precision-recall step per distinct score, capture with the boundary group shared out."""
+    from src.susceptibility import roc_auc
+
+    sel = where & (y >= 0) & np.isfinite(score)
+    s, t = score[sel].astype(np.float64), (y[sel] == 1)
+    n, pos = t.size, int(t.sum())
+    out = {"auc": roc_auc(s, t.astype(int)), "base_rate": float(t.mean()) if n else float("nan"), "n_cells": int(n)}
+    if not pos:
+        return out | {"ap": float("nan"), "capture20": float("nan")}
+    vals, inv = np.unique(-s, return_inverse=True)          # distinct scores, highest first
+    n_g = np.bincount(inv, minlength=len(vals))
+    p_g = np.bincount(inv, weights=t, minlength=len(vals))
+    tp, cnt = np.cumsum(p_g), np.cumsum(n_g)
+    out["ap"] = float(((p_g / pos) * (tp / cnt)).sum())
+    k = int(round(frac * n))
+    full = cnt <= k
+    got = p_g[full].sum()
+    rest = k - (cnt[full][-1] if full.any() else 0)
+    nxt = int(full.sum())
+    if rest > 0 and nxt < len(vals):
+        got += rest * p_g[nxt] / n_g[nxt]
+    out["capture20"] = float(got / pos)
+    return out
+
+
+def new_vs_repeat(bundle: dict, case: dict, wave1: str = "during", wave2s=("during2", "before2")) -> dict:
+    """Can the susceptibility model predict flooding that did NOT happen in wave 1? Compared with a
+    'memorizer' that scores each cell 1 if it flooded in wave 1, else 0."""
+    from src.predict import area_km2
+
+    x, _ = prepare_features(bundle, case["features"], case["names"], case["valid"])
+    dev = bundle["device"]
+    seeds = [predict_array([m], x, dev, tile=512, overlap=128, batch_size=4) for m in bundle["cnn"]]
+    maps = {"cnn": np.mean(seeds, axis=0), "logreg": predict_array([bundle["logreg"]], x, dev, tile=512,
+                                                                   overlap=128, batch_size=4)}
+    y1 = case["labels"][wave1]
+    memo = (y1 == 1).astype(np.float32)
+    valid, t, crs = case["valid"], case["transform30"], case["crs"]
+    out = {}
+    for w2 in wave2s:
+        y2 = case["labels"][w2]
+        both = (y1 >= 0) & (y2 >= 0)
+        inter, union = ((y1 == 1) & (y2 == 1) & both).sum(), (((y1 == 1) | (y2 == 1)) & both).sum()
+        res = {"iou_wave1_wave2": float(inter / max(union, 1)),
+               "share_of_wave2_also_wave1": float(((y2 == 1) & (y1 == 1)).sum() / max((y2 == 1).sum(), 1)),
+               "subsets": {}}
+        for name, ys in split_new_repeat(y2, y1).items():
+            flooded = ys == 1
+            row = {"flooded_cells": int(flooded.sum()), "flooded_km2": area_km2(flooded, t, crs),
+                   "dry_cells": int((ys == 0).sum())}
+            for k in ("cnn", "logreg"):
+                row[k] = score_map(maps[k], ys, valid)
+            per = [score_map(sd, ys, valid) for sd in seeds]
+            for m in ("auc", "ap", "capture20"):
+                row["cnn"][f"{m}_seeds"] = [float(min(p[m] for p in per)), float(max(p[m] for p in per))]
+            row["memorizer"] = scores_with_ties(memo, ys, valid)
+            res["subsets"][name] = row
+        out[w2] = res
+    out["_maps"] = maps
+    return out
+
+
+def plot_new_vs_repeat(case: dict, rank_cnn: np.ndarray, out_path, wave1: str = "during",
+                       wave2s=("before2", "during2"), titles=None) -> Path:
+    """Repeated flooding, new flooding and the CNN's top-20% zone, one panel per wave-2 date."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    from app.render import hex_rgb, zone_outline
+
+    zone = rg.top_zone(rank_cnn)
+    edge = zone_outline(zone, width=2)
+    y1 = case["labels"][wave1]
+    fig, axes = plt.subplots(1, len(wave2s), figsize=(7 * len(wave2s), 7.4))
+    for ax, w2, title in zip(np.atleast_1d(axes), wave2s, titles or wave2s):
+        y2 = case["labels"][w2]
+        rgb = np.empty(y2.shape + (3,), np.uint8)
+        rgb[:] = hex_rgb("#f2efe6")
+        rgb[~case["land"]] = hex_rgb("#d9d9d9")
+        rgb[(y2 == 1) & (y1 == 1)] = hex_rgb("#1b3a5c")
+        rgb[(y2 == 1) & (y1 != 1)] = hex_rgb("#eb6834")
+        rgb[edge] = hex_rgb("#111111")
+        ax.imshow(rgb, interpolation="nearest")
+        ax.set_title(title, fontsize=12)
+        ax.set_axis_off()
+    fig.legend(handles=[Patch(color="#1b3a5c", label="repeat flood (also flooded in wave 1, 9 Feb)"),
+                        Patch(color="#eb6834", label="new flood (not flooded in wave 1)"),
+                        Patch(facecolor="white", edgecolor="#111111", label="edge of the CNN's top-20% zone (main model)"),
+                        Patch(color="#d9d9d9", label="permanent / open water, not ranked")],
+               loc="lower center", ncol=2, frameon=False, fontsize=10)
+    fig.suptitle("Demak wave 2: repeated vs new flooding (radar, vs 28 Jan)", fontsize=13)
+    fig.tight_layout(rect=(0, 0.07, 1, 0.96))
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+    return out_path
+
+
 def _flooded(m: dict) -> int:
     """Flooded cells behind a score_map result (0 when nothing was scored)."""
     return int(round(m["base_rate"] * m["n_cells"])) if m["n_cells"] else 0
@@ -249,7 +398,32 @@ def main() -> None:
                     help="score these saved models ('main' = the main model) on the --on region")
     ap.add_argument("--on", default=None, help="prepared region for --eval")
     ap.add_argument("--tag", default=None, help="results_<on>_<tag>.json (with --eval)")
+    ap.add_argument("--new-vs-repeat", action="store_true",
+                    help="Demak: can the main model predict wave-2 flooding that wave 1 did not have? "
+                         "-> results_demak_new_vs_repeat.json + demak_new_vs_repeat.png")
     args = ap.parse_args()
+    if args.new_vs_repeat:
+        device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        case = demak_masks_case()
+        res = new_vs_repeat(load_saved_model(MODEL_DIR, device), case)
+        maps = res.pop("_maps")
+        rank = rg.rank_within(maps["cnn"], case["land"])
+        png = plot_new_vs_repeat(case, rank, EXP_ROOT / "demak_new_vs_repeat.png",
+                                 titles=["16 Mar (rain flood, day before breach 2)", "28 Mar (11 days after breach 2)"])
+        EXP_ROOT.mkdir(parents=True, exist_ok=True)
+        (EXP_ROOT / "results_demak_new_vs_repeat.json").write_text(json.dumps(res, indent=1, default=float),
+                                                                   encoding="utf-8")
+        for w2, r in res.items():
+            print(f"== {w2}: IoU wave1/wave2 {r['iou_wave1_wave2']:.3f}, "
+                  f"{r['share_of_wave2_also_wave1']:.1%} of wave-2 flooding also flooded in wave 1")
+            for name, row in r["subsets"].items():
+                c, l, m = row["cnn"], row["logreg"], row["memorizer"]
+                print(f"  {name:6s} {row['flooded_cells']:>8,} cells {row['flooded_km2']:7.1f} km2 | "
+                      f"CNN AUC {c['auc']:.3f} [{c['auc_seeds'][0]:.3f}-{c['auc_seeds'][1]:.3f}] cap {c['capture20']:.3f} "
+                      f"AP {c['ap']:.3f} | LR AUC {l['auc']:.3f} cap {l['capture20']:.3f} AP {l['ap']:.3f} | "
+                      f"memo AUC {m['auc']:.3f} cap {m['capture20']:.3f} AP {m['ap']:.3f} | base {c['base_rate']:.3f}")
+        print("wrote", png)
+        return
     from src.predict import load_runs
 
     device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")

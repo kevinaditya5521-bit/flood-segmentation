@@ -489,3 +489,39 @@ def test_validate_terrain_fills_open_sea_beyond_worldcover(tmp_path):
     arr[TERRAIN_BANDS.index("elev")][:4, :] = 12.0                 # same gap, but on land
     with pytest.raises(ValueError, match="NoData where the DEM is defined"):
         rg.validate_terrain(_write(tmp_path / "land.tif", arr, t, TERRAIN_BANDS))
+
+
+def test_split_new_repeat_and_memorizer_scores():
+    from src import susceptibility_experiments as sx
+
+    y1 = np.array([[1, 1, 0, 0, 0, -1]], np.int8)
+    y2 = np.array([[1, 0, 1, 0, 0, 1]], np.int8)   # cell 0 repeat, cell 2 + 5 new, cells 1/3/4 dry
+    s = sx.split_new_repeat(y2, y1)
+    assert s["repeat"].tolist() == [[1, 0, -1, 0, 0, -1]]
+    assert s["new"].tolist() == [[-1, 0, 1, 0, 0, 1]]
+    where = np.ones_like(y1, bool)
+    memo = (y1 == 1).astype(np.float32)
+    rep = sx.scores_with_ties(memo, s["repeat"], where, frac=0.5)
+    assert rep["auc"] > 0.5 and rep["capture20"] == 1.0          # top half (2 of 4 cells) holds the one repeat cell
+    new = sx.scores_with_ties(memo, s["new"], where)
+    assert new["auc"] < 0.5                                       # new flooding is exactly what wave 1 lacks
+    # ties: with a constant score the expected capture equals the fraction of cells taken
+    flat = sx.scores_with_ties(np.zeros((1, 10), np.float32), np.array([[1] * 5 + [0] * 5], np.int8),
+                               np.ones((1, 10), bool), frac=0.2)
+    assert abs(flat["capture20"] - 0.2) < 1e-9 and abs(flat["auc"] - 0.5) < 1e-9 and abs(flat["ap"] - 0.5) < 1e-9
+
+
+def test_labels_from_masks_follow_the_region_rule():
+    from src import susceptibility_experiments as sx
+
+    n = 6
+    before = np.zeros((n, n), np.uint8)
+    before[:, :3] = 1                                  # west already wet
+    flood = np.ones((n, n), np.uint8)
+    flood[0, 0] = MASK_NODATA
+    perm = np.zeros((n, n), np.uint8)
+    hand10 = np.zeros((n, n), np.float32)
+    hand10[3:, 3:] = 50.0                              # one 30 m cell high above the river
+    y, f10 = sx.labels_from_masks(flood, before, perm, hand10, np.ones((2, 2), bool))
+    assert f10[0, 0] == MASK_NODATA and not f10[:, :3][f10[:, :3] != MASK_NODATA].any()
+    assert y.tolist() == [[-1, 1], [-1, 0]]            # west = already water, south-east = HAND-filtered
