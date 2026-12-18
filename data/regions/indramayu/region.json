@@ -1,0 +1,39 @@
+{
+  "title": "Indramayu, West Java (April 2019): the lower Cimanuk floodplain",
+  "short": "Indramayu 2019",
+  "group": "Pantura Jawa",
+  "bbox": [
+    107.9,
+    -6.6,
+    108.35,
+    -6.15
+  ],
+  "flood_date": "2019-04-08",
+  "flood_acq_utc": "2019-04-16T22:25",
+  "flood_acq_local": "2019-04-17 05:25 WIB (within the 8-21 Apr 2019 flood)",
+  "before_date": "2019-03-24",
+  "before_acq_utc": "2019-03-23T22:25",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "DESCENDING",
+  "relative_orbit": 149,
+  "platform": "Sentinel-1",
+  "source": "Sentinel-1 GRD track 149 (descending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-19 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD and news reports: flooding in Indramayu on 8-21 Apr 2019 along the lower Cimanuk (Indramayu, Lohbener, Sindang, Jatibarang and nearby districts).",
+  "verified": true,
+  "verification": "Flood dates checked by the project author against BPBD and news reports. Radar passes screened from 7 to 25 Apr 2019 and Oct 2018 - Mar 2019: low-lying land with VH < -20 dB rose from 5.4% (24 Mar, after the rainy-season harvest) to 10.6% (17 Apr), with little local rain (30 mm in the week before), consistent with water from upstream.",
+  "event_choice": "April 2019 was chosen over the February 2021 Cimanuk flood (8-10 Feb 2021): in February the radar showed no more water than in late January (25.3% vs 25.5% of low-lying land), so that flood could not be separated from the rainy-season planting water in the paddies.",
+  "notes": "A new Pantura area: no model has seen Indramayu (the main model was trained on Demak wave 1 only). The April 2019 flood was used because the February 2021 flood could not be separated from rice-planting water. April is the start of dry-season planting, and here that dominates: 89% of the new water falls on cropland, and that cropland lies higher than the dry cropland (median 27 m vs 10 m above sea level), so it is most likely irrigation, not river flooding. The models rank low ground near rivers, so they score below a random map on this label; on the new water outside cropland (about 12 km²) they score AUC 0.85-0.88. The box's east edge touches the Cirebon box (108.35° E) without overlapping it.",
+  "limitations": [
+    "the February 2021 flood could not be separated from planting water, so April 2019 is used",
+    "April is the start of dry-season planting: most of the new water on cropland looks like irrigation (it lies higher than dry cropland)",
+    "so the susceptibility scores here test irrigation, not flooding, and fall below a random map",
+    "the east edge touches the Cirebon box (108.35° E) without overlapping it"
+  ],
+  "trained_here": false,
+  "files": {
+    "s1_flood": "indramayu_flood_s1.tif",
+    "s1_before": "indramayu_before_s1.tif",
+    "terrain": "indramayu_terrain30m.tif",
+    "jrc": "indramayu_jrc.tif"
+  }
+}
