@@ -327,3 +327,61 @@ def test_region_api_run_cache_download(region_dirs, bundle, monkeypatch):
     names = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
     assert "summary.json" in names and any(n.endswith("_new_flood_water.tif") for n in names)
     assert client.get("/api/region/nowhere/download").status_code == 404
+
+
+def test_region_api_refresh_recomputes_and_plain_run_uses_cache(region_dirs, bundle, monkeypatch):
+    """'Run again (no cache)' sends refresh=true: the whole pipeline runs again; a plain run reads the cache."""
+    from fastapi.testclient import TestClient
+
+    import app.server as srv
+
+    data, root, cache = region_dirs
+    make_region(root)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    monkeypatch.setattr(srv, "get_models", lambda exp: FAKE_E1)
+    b = load_saved_model(bundle[0], CPU)
+    monkeypatch.setattr(srv, "susceptibility_bundle", lambda: b)
+    calls = []
+    real_run = rg.run_region
+    monkeypatch.setattr(rg, "run_region", lambda *a, **k: calls.append(1) or real_run(*a, **k))
+    client = TestClient(srv.app)
+
+    first = client.post("/api/region/run", json={"name": "testland"}).json()
+    cached = client.post("/api/region/run", json={"name": "testland"}).json()
+    assert len(calls) == 1 and first["cached"] is False and cached["cached"] is True and "cache_ms" in cached
+    again = client.post("/api/region/run", json={"name": "testland", "refresh": True}).json()
+    assert len(calls) == 2 and again["cached"] is False
+    assert {"validate", "water_flood", "susceptibility", "render", "total"} <= set(again["timings_s"])
+    assert again["areas_km2"] == first["areas_km2"]
+    # the refreshed result replaces the cache, so the next plain run is instant again
+    assert client.post("/api/region/run", json={"name": "testland"}).json()["cached"] is True and len(calls) == 2
+
+
+def test_site_has_the_no_cache_button():
+    from app.build_assets import REPO
+
+    html = (REPO / "app" / "static" / "index.html").read_text(encoding="utf-8")
+    js = (REPO / "app" / "static" / "app.js").read_text(encoding="utf-8")
+    assert 'id="rg-refresh"' in html and "Run again (no cache)" in html
+    assert 'runRegion(true)' in js and "refresh" in js
+
+
+def test_open_water_beyond_jrc_is_not_ranked(region_dirs, bundle, monkeypatch):
+    """Sea that JRC misses (WorldCover says water) must not be ranked or fall in the top-20% zone."""
+    data, root, cache = region_dirs
+    terrain = _terrain()
+    sea = np.s_[:, -4:]                                            # east strip: open sea, no JRC water
+    for c in TERRAIN_BANDS:
+        if c.startswith("wc_"):
+            terrain[TERRAIN_BANDS.index(c)][sea] = 0.0
+    terrain[TERRAIN_BANDS.index("wc_80")][sea] = 1.0
+    terrain[TERRAIN_BANDS.index("elev")][sea] = 0.0
+    terrain[TERRAIN_BANDS.index("slope")][sea] = 0.0
+    terrain[TERRAIN_BANDS.index("hand")][sea] = np.nan
+    make_region(root, terrain=terrain)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    s = rg.run_region("testland", FAKE_E1, load_saved_model(bundle[0], CPU), None, root, data, log=lambda *_: None)
+    for k in ("cnn", "logreg"):
+        assert np.isnan(s["arrays"][f"rank_{k}"][sea]).all()
+        assert not s["arrays"][f"zone_{k}"][sea].any()
+    assert s["open_water_not_ranked_km2"] > 0
