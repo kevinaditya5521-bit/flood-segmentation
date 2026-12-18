@@ -1,0 +1,26 @@
+{
+  "title": "Cirebon, West Java (17-18 January 2025)",
+  "short": "Cirebon 2025",
+  "bbox": [108.35, -6.80, 108.80, -6.35],
+  "flood_date": "2025-01-17",
+  "flood_acq_utc": "2025-01-18T11:07",
+  "flood_acq_local": "2025-01-18 18:07 WIB (one day after the flood began)",
+  "before_date": "2024-12-25",
+  "before_acq_utc": "2024-12-25T11:07",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "ASCENDING",
+  "relative_orbit": 25,
+  "platform": "Sentinel-1A",
+  "source": "Sentinel-1 GRD track 25 (ascending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-18 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD Kota Cirebon and news reports, 17-18 Jan 2025: Kota Cirebon (Harjamukti, Kesambi, Lemahwungkuk, Pekalipan) and Kabupaten Cirebon (Tengah Tani, Weru, Sumber, Gegesik, Plered, Arjawinangun); BPBD Kota called it the worst flood in 5 years. The water receded quickly.",
+  "verified": true,
+  "verification": "Flood dates and affected districts checked by the project author against BPBD and news reports (2026-12-18). The radar pass was chosen by a screening of passes from H-1 to H+4: low-lying land with VH < -20 dB rose from 11.6% (25 Dec 2024) to 33.4% (18 Jan 2025), with 156 mm of CHIRPS rain in the 7 days before.",
+  "notes": "A new area for the models: they were trained only on Demak. The radar pass is one day after the flood began and the water receded quickly, so part of it may already be gone. January is rice-planting season, so flooded paddies can count as flood water, and the pre-flood scene (25 Dec, 61 mm of rain in the week before) was already partly wet. Ascending (evening) orbit, unlike Demak's descending (morning) passes.",
+  "trained_here": false,
+  "files": {
+    "s1_flood": "cirebon_flood_s1.tif",
+    "s1_before": "cirebon_before_s1.tif",
+    "terrain": "cirebon_terrain30m.tif",
+    "jrc": "cirebon_jrc.tif"
+  }
+}
