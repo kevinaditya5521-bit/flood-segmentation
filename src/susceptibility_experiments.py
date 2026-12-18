@@ -1,0 +1,241 @@
+"""Susceptibility experiments: do areas with a similar landscape help each other?
+
+    python -m src.susceptibility_experiments            # -> outputs/susceptibility_experiments/
+
+Every model is the same recipe as the main model (src.susceptibility.train_saved_model:
+terrain only, CNN 3 seeds + logistic regression, standardized on its own training data),
+saved under outputs/susceptibility_experiments/<train_...>/. The main model in
+outputs/susceptibility_model/ is only read, never overwritten.
+
+Labels of a prepared region (data/regions/<name>/) are built exactly as src.region does:
+E1 water on the flood date minus JRC permanent water and the pre-flood water, minus water
+with HAND > 15 m; a 30 m cell is flooded when at least half of its 10 m pixels are.
+"Demak wave 1" (the main model's training data) uses src.susceptibility.load_case.
+
+Also the rice-field analysis: which WorldCover classes the new flood water falls on, and
+the scores with cropland-dominated cells left out.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+from rasterio.warp import Resampling
+
+from src import region as rg
+from src.predict import MASK_NODATA, _check_same_grid, predict_array
+from src.susceptibility import (MODEL_DIR, PATCH, coarsen, derive_features, flood_labels, load_case,
+                                load_saved_model, prepare_features, score_map, train_saved_model)
+
+REPO = Path(__file__).resolve().parents[1]
+EXP_ROOT = REPO / "outputs" / "susceptibility_experiments"
+CROPLAND = "wc_40"
+CROPLAND_SHARE = 0.5          # cells at least this share cropland count as "cropland" in the sensitivity test
+WC_LABELS = {"wc_10": "tree", "wc_20": "shrub", "wc_30": "grass", "wc_40": "cropland", "wc_50": "built-up",
+             "wc_60": "bare", "wc_80": "water", "wc_90": "wetland", "wc_95": "mangrove"}
+
+
+# --------------------------------------------------------------------------- cases (features + labels)
+
+
+def region_case(name: str, loaded_e1, root: Path | None = None, data_root: Path | None = None) -> dict:
+    """Features, labels and land-cover layers of a prepared region, by the same steps as src.region.run_region."""
+    root = root or rg.REGIONS_ROOT
+    data_root = data_root or rg.DATA_ROOT
+    files = rg.region_files(rg.get_region(name, root), root, data_root)
+    p_flood = rg.validate_s1(files["s1_flood"])
+    if files["s1_before"] is not None:
+        _check_same_grid(p_flood, rg.validate_s1(files["s1_before"]), files["s1_flood"], files["s1_before"])
+    terrain, t_names, p_terrain = rg.validate_terrain(files["terrain"])
+    shape30, transform30 = rg.grid30(p_flood)
+    shape10 = (shape30[0] * 3, shape30[1] * 3)
+    crs, transform10 = p_flood["crs"], p_flood["transform"]
+    terrain = rg.resample(terrain, p_terrain, shape30, transform30, crs, Resampling.bilinear)
+    if files["jrc"] is not None:
+        import rasterio
+        with rasterio.open(files["jrc"]) as src:
+            jrc_raw, p_jrc = src.read(1).astype(np.float32)[None], src.profile.copy()
+        jrc = rg.resample(jrc_raw, p_jrc, shape10, transform10, crs, Resampling.nearest)[0]
+        permanent = (np.nan_to_num(jrc, nan=0.0) >= 0.5).astype(np.uint8)
+    else:
+        occ = terrain[t_names.index("occurrence")]
+        permanent = rg.upsample((np.nan_to_num(occ, nan=0.0) >= rg.JRC_OCCURRENCE_MIN).astype(np.uint8))
+    hand10 = rg.upsample(np.nan_to_num(terrain[t_names.index("hand")], nan=0.0, neginf=0.0, posinf=0.0))
+    water = rg._crop(rg.water_mask(loaded_e1, files["s1_flood"]), shape10)
+    before = rg._crop(rg.water_mask(loaded_e1, files["s1_before"]), shape10) if files["s1_before"] else None
+    nodata = water == MASK_NODATA
+    if before is not None:
+        nodata |= before == MASK_NODATA
+    already = permanent == 1
+    if before is not None:
+        already = already | (before == 1)
+    new = (water == 1) & ~nodata & ~already
+    flood = np.where(nodata, MASK_NODATA, (new & ~(hand10 > rg.HAND_MAX_M)).astype(np.uint8)).astype(np.uint8)
+    feats, names, valid = derive_features(terrain, t_names)
+    base = before if before is not None else np.where(nodata, MASK_NODATA, 0).astype(np.uint8)
+    y = flood_labels(base, [flood], permanent)
+    y[~valid] = -1
+    perm30 = coarsen(permanent.astype(np.float32)) >= 0.5
+    open30 = np.nan_to_num(terrain[t_names.index("wc_80")], nan=0.0) >= rg.OPEN_WATER_SHARE
+    return {"event": name, "features": feats, "names": names, "valid": valid, "labels": {"flood": y},
+            "land": valid & ~perm30 & ~open30, "terrain": terrain, "terrain_names": t_names,
+            "flood10": flood, "before10": before, "water10": water, "permanent10": permanent}
+
+
+def demak_wave1_case() -> dict:
+    """The main model's training data: Demak wave 1 labels from the saved E1 masks (src.susceptibility.load_case)."""
+    d = REPO / "data" / "indonesia" / "demak_2024"
+    case = load_case(d / "demak_2024_terrain30m.tif", REPO / "outputs" / "indonesia" / "demak_2024",
+                     d / "demak_2024_jrc.tif")
+    case["labels"] = {"flood": case["labels"]["wave1"]}
+    return case
+
+
+def combine_cases(cases: list[dict], gap: int = PATCH) -> dict:
+    """Several training areas side by side in one raster, separated by `gap` unlabelled, invalid columns
+    (so no training patch mixes two places across the seam more than the CNN's padding would)."""
+    if len({tuple(c["names"]) for c in cases}) != 1:
+        raise ValueError("the cases have different feature sets")
+    h = max(c["valid"].shape[0] for c in cases)
+    feats, valid, labels = [], [], []
+    for i, c in enumerate(cases):
+        f, v, y = c["features"], c["valid"], c["labels"]["flood"]
+        ph = h - v.shape[0]
+        f = np.pad(f, ((0, 0), (0, ph), (0, 0)))
+        v = np.pad(v, ((0, ph), (0, 0)), constant_values=False)
+        y = np.pad(y, ((0, ph), (0, 0)), constant_values=-1)
+        if i:
+            feats.append(np.zeros((f.shape[0], h, gap), f.dtype))
+            valid.append(np.zeros((h, gap), bool))
+            labels.append(np.full((h, gap), -1, y.dtype))
+        feats.append(f)
+        valid.append(v)
+        labels.append(y)
+    return {"event": "+".join(c["event"] for c in cases), "features": np.concatenate(feats, axis=2),
+            "names": list(cases[0]["names"]), "valid": np.concatenate(valid, axis=1),
+            "labels": {"flood": np.concatenate(labels, axis=1)}}
+
+
+# --------------------------------------------------------------------------- scoring
+
+
+def score_bundle(bundle: dict, case: dict, exclude: np.ndarray | None = None) -> dict:
+    """AUC / AP / capture top 20% of the CNN ensemble (plus each seed) and the logistic regression on a case."""
+    x, clip = prepare_features(bundle, case["features"], case["names"], case["valid"])
+    dev = bundle["device"]
+    where = case["valid"] if exclude is None else case["valid"] & ~exclude
+    y = case["labels"]["flood"]
+    seeds = [predict_array([m], x, dev, tile=512, overlap=128, batch_size=4) for m in bundle["cnn"]]
+    ens = np.mean(seeds, axis=0)
+    lr = predict_array([bundle["logreg"]], x, dev, tile=512, overlap=128, batch_size=4)
+    out = {"cnn": score_map(ens, y, where), "logreg": score_map(lr, y, where), "clip": clip}
+    per_seed = [score_map(s, y, where) for s in seeds]
+    for k in ("auc", "ap", "capture20"):
+        vals = [s[k] for s in per_seed]
+        out["cnn"][f"{k}_seeds"] = [float(min(vals)), float(max(vals))]
+    return out
+
+
+def landcover_shares(case: dict) -> dict:
+    """Share of the new flood water, and of the ranked land, on each WorldCover class (area-weighted at 30 m)."""
+    t, names = case["terrain"], case["terrain_names"]
+    n_flood = coarsen((case["flood10"] == 1).astype(np.float32))        # 0..1 share of each 30 m cell
+    land = case["land"]
+    out = {}
+    for c, label in WC_LABELS.items():
+        share = np.nan_to_num(t[names.index(c)], nan=0.0)
+        out[label] = {"flood": float((n_flood * share).sum() / max(n_flood.sum(), 1e-9)),
+                      "land": float(share[land].mean()) if land.any() else float("nan")}
+    return out
+
+
+def wet_share(mask10: np.ndarray | None, share30: np.ndarray, where30: np.ndarray, min_share: float = CROPLAND_SHARE):
+    """Share of 10 m pixels that are water inside the 30 m cells where share30 >= min_share (and where30)."""
+    if mask10 is None:
+        return None
+    cells = rg.upsample((share30 >= min_share) & where30)
+    valid = cells & (mask10 != MASK_NODATA)
+    return float(((mask10 == 1) & valid).sum() / max(valid.sum(), 1))
+
+
+# --------------------------------------------------------------------------- experiments
+
+
+def get_model(name: str, case_fn, device, seeds=(0, 1, 2), log=print) -> dict:
+    """Load outputs/susceptibility_experiments/<name>/ or train it (terrain only, same recipe as the main model)."""
+    d = EXP_ROOT / name
+    if not (d / "model.json").exists():
+        t0 = time.perf_counter()
+        case = case_fn()
+        meta = train_saved_model(case, d, "terrain_only", seeds, wave="flood", device=device, log=log)
+        meta["train_areas"] = case["event"]
+        (d / "model.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+        log(f"trained {name} in {time.perf_counter() - t0:.0f} s")
+    return load_saved_model(d, device)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--device", default=None)
+    args = ap.parse_args()
+    from src.predict import load_runs
+
+    device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], device)
+    EXP_ROOT.mkdir(parents=True, exist_ok=True)
+    cases = {"cirebon": region_case("cirebon", e1), "demak_w2": region_case("demak_2024", e1)}
+
+    main_model = load_saved_model(MODEL_DIR, device)
+    models = {
+        "main (Demak w1)": main_model,
+        "train_cirebon": get_model("train_cirebon", lambda: cases["cirebon"], device),
+        "train_demak_w1+cirebon": get_model("train_demak_w1+cirebon",
+                                            lambda: combine_cases([demak_wave1_case(), cases["cirebon"]]), device),
+    }
+    runs = [  # (no, kind, model, test case, same group)
+        ("ref", "place", "main (Demak w1)", "cirebon", True),
+        ("B1.1", "place", "train_cirebon", "demak_w2", True),
+        ("ref", "time", "main (Demak w1)", "demak_w2", True),
+        ("B2.6", "time", "train_demak_w1+cirebon", "demak_w2", True),
+    ]
+    rows = []
+    for no, kind, m, test, same in runs:
+        s = score_bundle(models[m], cases[test])
+        for k in ("cnn", "logreg"):
+            rows.append({"no": no, "kind": kind, "train": m, "test": test, "same_group": same, "model": k,
+                         **{x: s[k][x] for x in s[k]}, "clip": s["clip"]})
+        print(f"{no:5s} {kind:5s} {m:24s} -> {test:9s} CNN AUC {s['cnn']['auc']:.3f} "
+              f"[{s['cnn']['auc_seeds'][0]:.3f}-{s['cnn']['auc_seeds'][1]:.3f}] cap {s['cnn']['capture20']:.3f} | "
+              f"LR AUC {s['logreg']['auc']:.3f} cap {s['logreg']['capture20']:.3f}", flush=True)
+
+    # rice fields: land cover of the new flood water, wet cropland on each date, scores without cropland
+    rice = {}
+    for test in ("cirebon", "demak_w2"):
+        c = cases[test]
+        crop = np.nan_to_num(c["terrain"][c["terrain_names"].index(CROPLAND)], nan=0.0)
+        s_all = score_bundle(main_model, c)
+        s_nocrop = score_bundle(main_model, c, exclude=crop >= CROPLAND_SHARE)
+        rice[test] = {
+            "landcover": landcover_shares(c),
+            "cropland_wet_before": wet_share(c["before10"], crop, c["land"]),
+            "cropland_wet_flood": wet_share(c["water10"], crop, c["land"]),
+            "cropland_new_flood": wet_share(c["flood10"], crop, c["land"]),
+            "scores_all": {k: {x: s_all[k][x] for x in ("auc", "ap", "capture20", "base_rate", "n_cells")}
+                           for k in ("cnn", "logreg")},
+            "scores_without_cropland": {k: {x: s_nocrop[k][x] for x in ("auc", "ap", "capture20", "base_rate", "n_cells")}
+                                        for k in ("cnn", "logreg")},
+        }
+    out = {"rows": rows, "rice": rice, "cropland_share_threshold": CROPLAND_SHARE,
+           "note": "Kalimantan events are not on this machine, so B1.2-B1.5 were not run."}
+    (EXP_ROOT / "results.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+    print(json.dumps(rice, indent=1, default=float))
+    print("wrote", EXP_ROOT / "results.json")
+
+
+if __name__ == "__main__":
+    main()

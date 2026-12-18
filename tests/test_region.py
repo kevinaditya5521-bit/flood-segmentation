@@ -385,3 +385,49 @@ def test_open_water_beyond_jrc_is_not_ranked(region_dirs, bundle, monkeypatch):
         assert np.isnan(s["arrays"][f"rank_{k}"][sea]).all()
         assert not s["arrays"][f"zone_{k}"][sea].any()
     assert s["open_water_not_ranked_km2"] > 0
+
+
+# --------------------------------------------------------------------------- susceptibility experiments
+
+
+def test_experiment_case_matches_the_region_pipeline(region_dirs, bundle, monkeypatch):
+    from src import susceptibility_experiments as sx
+
+    data, root, cache = region_dirs
+    make_region(root)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    b = load_saved_model(bundle[0], CPU)
+    s = rg.run_region("testland", FAKE_E1, b, None, root, data, log=lambda *_: None)
+    case = sx.region_case("testland", FAKE_E1, root, data)
+    np.testing.assert_array_equal(case["flood10"], s["arrays"]["flood"])
+    y = case["labels"]["flood"]
+    assert s["label_counts"] == {"flooded": int((y == 1).sum()), "dry": int((y == 0).sum())}
+    sc = sx.score_bundle(b, case)
+    assert abs(sc["cnn"]["auc"] - s["scores"]["cnn"]["auc"]) < 1e-6
+    assert abs(sc["logreg"]["auc"] - s["scores"]["logreg"]["auc"]) < 1e-6
+    lo, hi = sc["cnn"]["auc_seeds"]
+    assert lo <= hi
+    # leaving cells out of the scoring
+    crop = np.zeros_like(case["valid"])
+    crop[:, : N30 // 2] = True
+    assert sx.score_bundle(b, case, exclude=crop)["cnn"]["n_cells"] < sc["cnn"]["n_cells"]
+    lc = sx.landcover_shares(case)
+    assert abs(sum(v["flood"] for v in lc.values()) - 1) < 1e-3 and abs(sum(v["land"] for v in lc.values()) - 1) < 1e-3
+    share = sx.wet_share(case["flood10"], np.ones(case["valid"].shape, np.float32), case["land"])
+    assert 0 < share < 1 and sx.wet_share(None, crop, crop) is None
+
+
+def test_combine_cases_side_by_side_with_a_gap():
+    from src import susceptibility_experiments as sx
+
+    def case(h, w, v):
+        return {"event": f"e{v}", "names": ["a", "b"], "features": np.full((2, h, w), v, np.float32),
+                "valid": np.ones((h, w), bool), "labels": {"flood": np.full((h, w), 1, np.int8)}}
+
+    c = sx.combine_cases([case(10, 6, 1), case(8, 5, 2)], gap=4)
+    assert c["features"].shape == (2, 10, 6 + 4 + 5) and c["event"] == "e1+e2"
+    assert not c["valid"][:, 6:10].any() and (c["labels"]["flood"][:, 6:10] == -1).all()
+    assert not c["valid"][8:, 10:].any() and (c["labels"]["flood"][8:, 10:] == -1).all()   # padded rows
+    assert (c["features"][:, :8, 10:] == 2).all()
+    with pytest.raises(ValueError):
+        sx.combine_cases([case(4, 4, 1), {**case(4, 4, 2), "names": ["a", "c"]}])
