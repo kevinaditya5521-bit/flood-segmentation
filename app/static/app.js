@@ -457,7 +457,11 @@ function loadMaps(d) {
   const has = (id) => id in mapState.byId;
   ["lay-a", "lay-b"].forEach((id) => $(id).replaceChildren(...opts.map((o) => el("option", { value: o.id }, o.text))));
   const presets = [];
-  d.changes.forEach((c) => presets.push([`${changeName(c)}: before vs during`, `water_${c.from}`, `water_${c.to}`]));
+  // an event can name its own comparisons (Demak: wave 2 began with rain before the breach)
+  if (d.map_presets) d.map_presets.forEach(([label, a, b]) => presets.push([label, a, b]));
+  else d.changes.forEach((c) => presets.push([`${changeName(c)}: before vs during`, `water_${c.from}`, `water_${c.to}`]));
+  $("presets-note").textContent = d.map_presets_note || "";
+  $("presets-note").classList.toggle("hidden", !d.map_presets_note);
   const opt = d.layers.find((l) => l.kind === "optical" && has(`sar_${l.phase}`));
   if (opt) presets.push(["Radar vs optical", `sar_${opt.phase}`, opt.id]);
   const lastTo = d.changes.length ? d.changes[d.changes.length - 1].to : null;

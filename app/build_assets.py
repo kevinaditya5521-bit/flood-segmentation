@@ -220,6 +220,8 @@ def build_event(name: str, out_dir: Path, scenes: Path, case_dir: Path, assets: 
         "water_table": rows, "rainfall": rain.to_dict("records"),
         "agreement": json.loads(agree.to_json(orient="records", date_format="iso")) if len(agree) else [],
         "optical": optical, "layers": layers, "changes": changes, "missing_inputs": missing,
+        **({"map_presets": ev["map_presets"]} if ev.get("map_presets") else {}),
+        **({"map_presets_note": " ".join(str(ev["map_presets_note"]).split())} if ev.get("map_presets_note") else {}),
     }
 
 

@@ -83,8 +83,16 @@ events:
     baseline: before
     changes: {wave1: [before, during], wave2: [before2, during2]}
     susceptibility_waves: {wave1: [during], wave2: [before2, during2]}   # flood dates, each vs baseline
-    phase_labels: {before: Before, during: During wave 1, receding: Receding, before2: Before wave 2,
-                   during2: During wave 2, after: After}
+    phase_labels: {before: Before, during: During wave 1, receding: "dry, before wave 2",
+                   before2: "wave 2: rain flood, day before breach 2",
+                   during2: "wave 2: 11 days after breach 2", after: After}
+    # the map viewer's comparison buttons (wave 2 began with rain before breach 2, so 16 Mar is not "before")
+    map_presets:
+      - ["Wave 1: before vs during", water_before, water_during]
+      - ["Wave 2: before vs during", water_receding, water_before2]
+      - ["Wave 2: rain flood vs after breach", water_before2, water_during2]
+    map_presets_note: "Wave 2 started with heavy rain before the breach: by 16 Mar the plain was already flooded.
+      By 28 Mar the rain water had drained in the west, while water from the breach stayed in the east."
     markers:
       - {label: Breach 1, date: 2024-02-08}
       - {label: Breach 2, date: 2024-03-17}

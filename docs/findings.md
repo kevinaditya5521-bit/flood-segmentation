@@ -93,7 +93,7 @@ The ">10% water" row covers 5 chips, but those chips hold most of the water pixe
 
 **Setup:**
 - **Area:** a 0.45° × 0.45° box (`[110.45, -7.15, 110.90, -6.70]`, 2,486 km², 5010 × 5010 px at 10 m) covering the regency. Config: `configs/indonesia_events.yaml`.
-- **Radar:** Sentinel-1 GRD, descending relative orbit 76. Every pass is at 22:17 UTC, 05:17 WIB the next morning. Six dates: 28 Jan (before), 9 Feb (during), 21 Feb (receding), 16 Mar (before wave 2), 28 Mar (during wave 2), 21 Apr (after).
+- **Radar:** Sentinel-1 GRD, descending relative orbit 76. Every pass is at 22:17 UTC, 05:17 WIB the next morning. Six dates: 28 Jan (before), 9 Feb (during), 21 Feb (receding, before wave 2), 16 Mar (wave 2: rain flood, the day before breach 2), 28 Mar (wave 2: 11 days after breach 2), 21 Apr (after).
 - **Models:** the E1 U-Net (S1 only), a 3-seed ensemble, 512 px tiles with 64 px overlap. The E2 U-Net (S2 only), also 3 seeds, was used as a check on the optical dates.
 - **Other layers:** JRC GSW seasonality ≥ 12 months marks permanent water. CHIRPS gives daily rain.
 - **Areas:** cell areas on the sphere. All layers share one pixel grid.
@@ -111,7 +111,7 @@ Then run `notebooks/04_indonesia_case_study.ipynb` on Colab. Outputs go to `outp
 | 28 Jan | before | 165.0 | – | 85 |
 | 9 Feb | during (1 day after breach 1) | 187.3 | **87.9** | 169 |
 | 21 Feb | receding | 123.0 | 42.2 | 36 |
-| 16 Mar | before wave 2 | 533.0 | 430.8 | 186 |
+| 16 Mar | wave 2: rain flood (day before breach 2) | 533.0 | 430.8 | 186 |
 | 28 Mar | during (11 days after breach 2) | 370.6 | 286.0 | – |
 | 21 Apr | after | 334.3 | 251.7 | – |
 
@@ -122,7 +122,7 @@ Figure: `demak_timeline.png`.
 - 415.0 km² was permanent or already water, and 66.6 km² receded.
 - By 21 Feb, 42 km² was still wet compared with 28 Jan, which fits the reported two-week duration.
 
-**Wave 2** (16 Mar → 28 Mar):
+**Wave 2** (rain flood on 16 Mar → 28 Mar, 11 days after breach 2):
 - **Rain had already flooded the plain before the breach:** about 186 mm in the week to 16 Mar, and 431 km² more water than on 28 Jan.
 - The change map against 16 Mar therefore shows only **74.0 km² of new water** from the breach, with 237.2 km² receding. The total for the wave is better read against 28 Jan: **286 km²** still wet 11 days after the breach.
 - **No radar pass falls on the first days after the breach** (orbit 76 repeats every 12 days), so the wave-2 peak is not observed.

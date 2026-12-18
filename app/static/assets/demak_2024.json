@@ -38,9 +38,9 @@
  "phase_labels": {
   "before": "Before",
   "during": "During wave 1",
-  "receding": "Receding",
-  "before2": "Before wave 2",
-  "during2": "During wave 2",
+  "receding": "dry, before wave 2",
+  "before2": "wave 2: rain flood, day before breach 2",
+  "during2": "wave 2: 11 days after breach 2",
   "after": "After"
  },
  "notes": {
@@ -82,7 +82,7 @@
    "local_time": "21 Feb 05:17 WIB",
    "new_vs_before_km2": 42.223336127092566,
    "rain_7d_mm": 36.27,
-   "label": "Receding",
+   "label": "dry, before wave 2",
    "acq_time_utc": "2024-02-20T22:17"
   },
   {
@@ -94,7 +94,7 @@
    "local_time": "16 Mar 05:17 WIB",
    "new_vs_before_km2": 430.75264419108,
    "rain_7d_mm": 185.8,
-   "label": "Before wave 2",
+   "label": "wave 2: rain flood, day before breach 2",
    "acq_time_utc": "2024-03-15T22:17"
   },
   {
@@ -106,7 +106,7 @@
    "local_time": "28 Mar 05:17 WIB",
    "new_vs_before_km2": 286.02612264071263,
    "rain_7d_mm": 16.63,
-   "label": "During wave 2",
+   "label": "wave 2: 11 days after breach 2",
    "acq_time_utc": "2024-03-27T22:17"
   },
   {
@@ -1135,5 +1135,23 @@
     "std": 0.013223089
    }
   ]
- }
+ },
+ "map_presets": [
+  [
+   "Wave 1: before vs during",
+   "water_before",
+   "water_during"
+  ],
+  [
+   "Wave 2: before vs during",
+   "water_receding",
+   "water_before2"
+  ],
+  [
+   "Wave 2: rain flood vs after breach",
+   "water_before2",
+   "water_during2"
+  ]
+ ],
+ "map_presets_note": "Wave 2 started with heavy rain before the breach: by 16 Mar the plain was already flooded. By 28 Mar the rain water had drained in the west, while water from the breach stayed in the east."
 }
