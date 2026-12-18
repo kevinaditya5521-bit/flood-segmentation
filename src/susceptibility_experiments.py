@@ -84,7 +84,8 @@ def region_case(name: str, loaded_e1, root: Path | None = None, data_root: Path 
     open30 = np.nan_to_num(terrain[t_names.index("wc_80")], nan=0.0) >= rg.OPEN_WATER_SHARE
     return {"event": name, "features": feats, "names": names, "valid": valid, "labels": {"flood": y},
             "land": valid & ~perm30 & ~open30, "terrain": terrain, "terrain_names": t_names,
-            "flood10": flood, "before10": before, "water10": water, "permanent10": permanent}
+            "flood10": flood, "before10": before, "water10": water, "permanent10": permanent,
+            "transform30": transform30, "crs": crs}
 
 
 def demak_wave1_case() -> dict:
@@ -281,6 +282,7 @@ def new_vs_repeat(bundle: dict, case: dict, wave1: str = "during", wave2s=("duri
     """Can the susceptibility model predict flooding that did NOT happen in wave 1? Compared with a
     'memorizer' that scores each cell 1 if it flooded in wave 1, else 0."""
     from src.predict import area_km2
+    from src.susceptibility import capture
 
     x, _ = prepare_features(bundle, case["features"], case["names"], case["valid"])
     dev = bundle["device"]
@@ -302,12 +304,15 @@ def new_vs_repeat(bundle: dict, case: dict, wave1: str = "during", wave2s=("duri
             flooded = ys == 1
             row = {"flooded_cells": int(flooded.sum()), "flooded_km2": area_km2(flooded, t, crs),
                    "dry_cells": int((ys == 0).sum())}
+            sel = valid & (ys >= 0)
             for k in ("cnn", "logreg"):
                 row[k] = score_map(maps[k], ys, valid)
-            per = [score_map(sd, ys, valid) for sd in seeds]
-            for m in ("auc", "ap", "capture20"):
+                row[k]["capture10"] = capture(maps[k][sel & np.isfinite(maps[k])], ys[sel & np.isfinite(maps[k])], 0.1)
+            per = [score_map(sd, ys, valid) | {"capture10": capture(sd[sel], ys[sel], 0.1)} for sd in seeds]
+            for m in ("auc", "ap", "capture20", "capture10"):
                 row["cnn"][f"{m}_seeds"] = [float(min(p[m] for p in per)), float(max(p[m] for p in per))]
             row["memorizer"] = scores_with_ties(memo, ys, valid)
+            row["memorizer"]["capture10"] = scores_with_ties(memo, ys, valid, 0.1)["capture20"]
             res["subsets"][name] = row
         out[w2] = res
     out["_maps"] = maps
@@ -394,10 +399,64 @@ def zone_stats(score: np.ndarray, y1: np.ndarray, y2: np.ndarray, universe: np.n
     return out
 
 
+def _no_nan(obj):
+    """NaN -> None (JSON null), since browsers can't parse NaN; recursively."""
+    if isinstance(obj, dict):
+        return {k: _no_nan(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_no_nan(v) for v in obj]
+    if isinstance(obj, (float, np.floating)) and not np.isfinite(obj):
+        return None
+    return obj
+
+
+DEMAK_PANEL = {
+    "key": "demak_2024", "json": "demak_new_vs_repeat.json", "tab": "Demak 2024",
+    "title": "Did it predict new places, or just remember wave 1?",
+    "intro": "Most of wave 2 flooded land that stayed dry in wave 1, so a map that only remembered wave 1 would miss "
+             "it. Left: what the model learned from. Middle: the CNN's flood potential, from the landscape alone. "
+             "Right: wave 2, split into places that flooded again and places that flooded for the first time.",
+    "first": "wave 1", "second": "wave 2", "first_date": "2024-02-09", "second_date": "2024-03-28",
+    "baseline_date": "2024-01-28", "second_baseline_date": "2024-01-28",
+    "model": "main model (trained on Demak wave 1 only), CNN 3 seeds", "notes": [],
+}
+
+
+CIREBON_PANEL = {
+    "key": "cirebon_2025_12", "json": "cirebon_new_vs_repeat.json", "tab": "Cirebon 2025",
+    "title": "Did it predict new places, or just remember the January flood?",
+    "intro": "A model trained only on Cirebon's January 2025 flood, asked where its second flood (13-15 December "
+             "2025) would go. Left: what the model learned from. Middle: its flood potential, from the landscape "
+             "alone. Right: December, split into places that flooded again and places that flooded for the first time.",
+    "first": "January", "second": "December", "first_date": "2025-01-18", "second_date": "2025-12-17",
+    "baseline_date": "2024-12-25", "second_baseline_date": "2025-11-11",
+    "model": "Cirebon model (trained on the January 2025 flood only), CNN 3 seeds",
+    "notes": ["Weak signal: about 41 km² of new water in December (45,000 cells of 30 m), so these numbers are noisy.",
+              "Different orbits: the January labels come from ascending track 25 (evening), the December labels from "
+              "descending track 149 (morning, four days after the flood began).",
+              "January was rice-planting season, so the training labels include a lot of paddy water."],
+}
+PANELS = {"demak": DEMAK_PANEL, "cirebon": CIREBON_PANEL}
+
+
+def first_second_case(first: str, second: str, loaded_e1, second_root: Path | None = None) -> dict:
+    """One area, two floods: the features of the second region (same grid as the first) with labels
+    {"first": ..., "second": ...}, each built by the region rule against its own pre-flood scene."""
+    a = region_case(first, loaded_e1)
+    b = region_case(second, loaded_e1, root=second_root)
+    same = a["valid"].shape == b["valid"].shape and a["crs"] == b["crs"] and \
+        np.allclose(tuple(a["transform30"])[:6], tuple(b["transform30"])[:6], rtol=0, atol=1e-9)
+    if not same:
+        raise ValueError(f"{first} and {second} are not on the same grid")
+    return {**b, "event": f"{first}->{second}", "labels": {"first": a["labels"]["flood"], "second": b["labels"]["flood"]}}
+
+
 def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wave2: str = "during2",
-              fracs=(0.2, 0.1), layer_px: int = 900) -> dict:
-    """The website's 'wave 1 -> wave 2' panel for Demak: three PNG maps + the numbers, written to
-    assets/demak_2024/nvr_*.png and assets/demak_new_vs_repeat.json (new files only)."""
+              fracs=(0.2, 0.1), layer_px: int = 900, panel: dict | None = None) -> dict:
+    """A website 'first flood -> second flood' panel: three PNG maps + the numbers, written to
+    assets/<key>/nvr_*.png and assets/<json> (new files only), and listed in assets/new_vs_repeat_panels.json.
+    `panel`: texts and dates (default: Demak wave 1 -> wave 2, DEMAK_PANEL)."""
+    panel = {**DEMAK_PANEL, **(panel or {})}
     from app.render import NODATA_COLOR, RISK_RAMP, hex_rgb, png_bytes, prob_map, thin, zone_outline
 
     res = new_vs_repeat(bundle, case, wave1, (wave2,))
@@ -425,7 +484,7 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
                       "cnn": {"new_flood_captured": capture_new(maps["cnn"], f, False), **z_cnn},
                       "memorizer": {"new_flood_captured": capture_new(memo, f, True), **z_memo}}
 
-    d = Path(assets) / "demak_2024"
+    d = Path(assets) / panel["key"]
     d.mkdir(parents=True, exist_ok=True)
     grey, dry_c = hex_rgb(NODATA_COLOR), hex_rgb("#f2efe6")
 
@@ -452,18 +511,28 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
     (d / files["risk"]).write_bytes(png_bytes(risk_t))
     (d / files["wave2"]).write_bytes(png_bytes(thin(w2, layer_px)))
     sub = res[wave2]["subsets"]
-    out = {"event": "demak_2024", "wave1_date": "2024-02-09", "wave2_date": "2024-03-28", "baseline_date": "2024-01-28",
-           "model": "main model (trained on Demak wave 1 only), CNN 3 seeds", "thin": k,
-           "images": {k2: f"assets/demak_2024/{v}" for k2, v in files.items()},
+    out = {"event": panel["key"], "tab": panel["tab"], "title": panel["title"], "intro": panel["intro"],
+           "first": panel["first"], "second": panel["second"],
+           "wave1_date": panel["first_date"], "wave2_date": panel["second_date"],
+           "baseline_date": panel["baseline_date"], "second_baseline_date": panel["second_baseline_date"],
+           "model": panel["model"], "notes": panel["notes"], "thin": k,
+           "images": {k2: f"assets/{panel['key']}/{v}" for k2, v in files.items()},
            "cards": cards, "iou_wave1_wave2": res[wave2]["iou_wave1_wave2"],
            "share_of_wave2_also_wave1": res[wave2]["share_of_wave2_also_wave1"],
            "cells": {"new": sub["new"]["flooded_cells"], "repeat": sub["repeat"]["flooded_cells"],
                      "new_km2": sub["new"]["flooded_km2"], "repeat_km2": sub["repeat"]["flooded_km2"]},
            "new_flood_auc": {"cnn": sub["new"]["cnn"]["auc"], "logreg": sub["new"]["logreg"]["auc"],
                              "memorizer": sub["new"]["memorizer"]["auc"]},
-           "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water vs 28 Jan (E1, minus "
-                   "JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the CNN."}
-    (Path(assets) / "demak_new_vs_repeat.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+           "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water against the pre-flood "
+                   "scene (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked "
+                   "land by the CNN."}
+    (Path(assets) / panel["json"]).write_text(json.dumps(_no_nan(out), indent=1, default=float), encoding="utf-8")
+    idx_path = Path(assets) / "new_vs_repeat_panels.json"
+    idx = json.loads(idx_path.read_text(encoding="utf-8")) if idx_path.exists() else []
+    idx = [i for i in idx if i["json"] != panel["json"]] + [{"key": panel["key"], "tab": panel["tab"], "json": panel["json"]}]
+    order = {"demak_2024": 0}
+    idx.sort(key=lambda i: order.get(i["key"], 1))
+    idx_path.write_text(json.dumps(idx, indent=1), encoding="utf-8")
     return out
 
 
@@ -517,7 +586,47 @@ def main() -> None:
                          "-> results_demak_new_vs_repeat.json + demak_new_vs_repeat.png")
     ap.add_argument("--web-panel", action="store_true",
                     help="write the website's Demak wave 1 -> wave 2 panel (3 PNGs + JSON) into app/static/assets/")
+    ap.add_argument("--repeat-test", nargs=2, default=None, metavar=("FIRST", "SECOND"),
+                    help="one area, two floods: score --models on SECOND split into repeated / new flooding vs FIRST")
+    ap.add_argument("--models", nargs="+", default=["main"], help="with --repeat-test ('main' = the main model)")
+    ap.add_argument("--second-root", default=None, type=Path, help="regions folder of SECOND (default data/regions)")
+    ap.add_argument("--panel", default=None, choices=sorted(PANELS),
+                    help="with --repeat-test: also write that website panel, with the first of --models")
     args = ap.parse_args()
+    if args.repeat_test:
+        from src.predict import load_runs
+
+        device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], device)
+        first, second = args.repeat_test
+        case = first_second_case(first, second, e1, args.second_root)
+        out = {}
+        for m in args.models:
+            bundle = load_saved_model(model_dir(m), device)
+            r = new_vs_repeat(bundle, case, "first", ("second",))
+            r.pop("_maps")
+            out[m] = r["second"]
+            print(f"== {m}: IoU first/second {r['second']['iou_wave1_wave2']:.3f}, "
+                  f"{r['second']['share_of_wave2_also_wave1']:.1%} of the second flood also flooded in the first")
+            for name, row in r["second"]["subsets"].items():
+                c, l, mm = row["cnn"], row["logreg"], row["memorizer"]
+                print(f"  {name:6s} {row['flooded_cells']:>8,} cells {row['flooded_km2']:6.1f} km2 | CNN AUC {c['auc']:.3f} "
+                      f"[{c['auc_seeds'][0]:.3f}-{c['auc_seeds'][1]:.3f}] top20 {c['capture20']:.3f} top10 {c['capture10']:.3f} "
+                      f"AP {c['ap']:.3f} | LR {l['auc']:.3f} {l['capture20']:.3f} {l['capture10']:.3f} {l['ap']:.3f} | "
+                      f"memo {mm['auc']:.3f} {mm['capture20']:.3f} {mm['capture10']:.3f} {mm['ap']:.3f} | base {c['base_rate']:.3f}",
+                      flush=True)
+        EXP_ROOT.mkdir(parents=True, exist_ok=True)
+        dest = EXP_ROOT / f"results_{first}_to_{second}.json"
+        dest.write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+        print("wrote", dest)
+        if args.panel:
+            panel = web_panel(load_saved_model(model_dir(args.models[0]), device), case, REPO / "app" / "static" / "assets",
+                              "first", "second", panel=PANELS[args.panel])
+            for key, c in panel["cards"].items():
+                print(f"panel {key}: new in zone CNN {c['cnn']['new_flood_captured']:.1%} (memo "
+                      f"{c['memorizer']['new_flood_captured']:.1%}) | dry {c['cnn']['dry_share']:.1%} | hit "
+                      f"{c['cnn']['hit_rate']:.1%} (memo {c['memorizer']['hit_rate']:.1%}) vs chance {c['cnn']['base_rate']:.1%}")
+        return
     if args.web_panel:
         device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
         out = web_panel(load_saved_model(MODEL_DIR, device), demak_masks_case(), REPO / "app" / "static" / "assets")

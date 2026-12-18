@@ -1,0 +1,12 @@
+[
+ {
+  "key": "demak_2024",
+  "tab": "Demak 2024",
+  "json": "demak_new_vs_repeat.json"
+ },
+ {
+  "key": "cirebon_2025_12",
+  "tab": "Cirebon 2025",
+  "json": "cirebon_new_vs_repeat.json"
+ }
+]

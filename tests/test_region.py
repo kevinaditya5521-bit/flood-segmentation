@@ -541,3 +541,48 @@ def test_zone_stats_model_and_memorizer():
     m = sx.zone_stats((y1 == 1).astype(np.float32), y1, y2, u, 0.3, ties=True)
     # the memorizer's zone: cell 0 + 2 random others, which hit at the chance rate
     assert abs(m["dry_share"] - 2 / 3) < 1e-9 and abs(m["hit_rate"] - m["base_rate"]) < 1e-9
+
+
+def test_first_second_case_and_a_generic_web_panel(region_dirs, bundle, monkeypatch, tmp_path):
+    from src import susceptibility_experiments as sx
+
+    data, root, cache = region_dirs
+    make_region(root, name="area_jan")
+    make_region(root, name="area_dec")
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    case = sx.first_second_case("area_jan", "area_dec", FAKE_E1)
+    assert set(case["labels"]) == {"first", "second"} and case["event"] == "area_jan->area_dec"
+    b = load_saved_model(bundle[0], CPU)
+    res = sx.new_vs_repeat(b, case, "first", ("second",))
+    row = res["second"]["subsets"]["all"]
+    assert {"capture10", "capture10_seeds"} <= set(row["cnn"]) and "capture10" in row["memorizer"]
+    assets = tmp_path / "assets"
+    out = sx.web_panel(b, case, assets, "first", "second", panel=sx.CIREBON_PANEL)
+    assert out["tab"] == "Cirebon 2025" and out["first"] == "January" and set(out["cards"]) == {"top20", "top10"}
+    for f in out["images"].values():
+        assert (assets / f.removeprefix("assets/")).exists()
+    idx = json.loads((assets / "new_vs_repeat_panels.json").read_text())
+    assert [i["json"] for i in idx] == ["cirebon_new_vs_repeat.json"]
+    sx.web_panel(b, case, assets, "first", "second")                     # Demak defaults: listed first
+    assert [i["key"] for i in json.loads((assets / "new_vs_repeat_panels.json").read_text())] == ["demak_2024", "cirebon_2025_12"]
+    # two floods on different grids are refused
+    make_region(root, name="area_off", terrain_transform=from_origin(LON0 + 1, LAT0, 3 * DEG10, 3 * DEG10))
+    d = root / "area_off"
+    with rasterio.open(d / "s1_flood.tif") as src:
+        arr, prof = src.read(), src.profile
+    prof.update(transform=from_origin(LON0 + 1, LAT0, DEG10, DEG10))
+    for f in ("s1_flood.tif", "s1_before.tif"):
+        with rasterio.open(d / f, "w", **prof) as dst:
+            dst.write(arr)
+    perm = np.zeros((1, N10, N10), np.uint8)
+    _write(d / "jrc.tif", perm, from_origin(LON0 + 1, LAT0, DEG10, DEG10), ["permanent_water"])
+    with pytest.raises(ValueError, match="same grid"):
+        sx.first_second_case("area_jan", "area_off", FAKE_E1)
+
+
+def test_panel_json_has_no_nan():
+    from src import susceptibility_experiments as sx
+
+    out = sx._no_nan({"a": float("nan"), "b": [1.0, np.float32("nan")], "c": {"d": 2}})
+    assert out == {"a": None, "b": [1.0, None], "c": {"d": 2}}
+    json.loads(json.dumps(out))

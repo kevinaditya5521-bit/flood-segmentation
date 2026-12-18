@@ -274,22 +274,24 @@
           rates most at risk (a random map: 20%). Both models use all features, and the CNN is the mean of 3 seeds.</p>
       </div>
       <div id="nvr" class="hidden">
-        <h3 class="h3gap">Did it predict new places, or just remember wave 1?</h3>
-        <p class="sub">Most of wave 2 flooded land that stayed dry in wave 1, so a map that only remembered wave 1
-          would miss it. Left: what the model learned from. Middle: the CNN's flood potential, from the landscape
-          alone. Right: wave 2, split into places that flooded again and places that flooded for the first time.</p>
+        <div class="case-head">
+          <h3 class="h3gap" id="nvr-title">Did it predict new places, or just remember wave 1?</h3>
+          <span class="event-tabs hidden" id="nvr-tabs" role="tablist" aria-label="Area"></span>
+        </div>
+        <p class="sub" id="nvr-intro"></p>
+        <ul class="msg warn hidden" id="nvr-notes"></ul>
         <div class="panels nvr-panels">
           <figure><div class="img-box"><img id="nvr-w1" alt="Wave 1 flooding, 9 Feb"></div>
             <figcaption id="nvr-cap-w1">Wave 1 flood (9 Feb vs 28 Jan): the training data</figcaption></figure>
           <figure><div class="img-box"><img id="nvr-risk" alt="Flood potential, CNN"></div>
-            <figcaption>Flood potential · CNN (main model) <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
+            <figcaption><span id="nvr-cap-risk">Flood potential · CNN (main model)</span> <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
           <figure><div class="img-box"><img id="nvr-w2" alt="Wave 2 flooding, 28 Mar"></div>
             <figcaption id="nvr-cap-w2">Wave 2 flood (28 Mar vs 28 Jan)</figcaption></figure>
         </div>
         <ul class="legend">
-          <li><i style="background:var(--water)"></i>flooded in wave 1</li>
-          <li><i style="background:var(--perm)"></i>wave 2: flooded again (also in wave 1)</li>
-          <li><i style="background:var(--new)"></i>wave 2: new flooding (dry in wave 1)</li>
+          <li><i style="background:var(--water)"></i><span id="nvr-lg-1">flooded in wave 1</span></li>
+          <li><i style="background:var(--perm)"></i><span id="nvr-lg-2">wave 2: flooded again (also in wave 1)</span></li>
+          <li><i style="background:var(--new)"></i><span id="nvr-lg-3">wave 2: new flooding (dry in wave 1)</span></li>
           <li><i style="background:var(--dry)"></i>dry</li>
           <li><i style="background:var(--nodata)"></i>permanent or open water, not ranked</li>
           <li><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: top-20% zone</li>

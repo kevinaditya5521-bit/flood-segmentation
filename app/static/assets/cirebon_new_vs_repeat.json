@@ -1,0 +1,78 @@
+{
+ "event": "cirebon_2025_12",
+ "tab": "Cirebon 2025",
+ "title": "Did it predict new places, or just remember the January flood?",
+ "intro": "A model trained only on Cirebon's January 2025 flood, asked where its second flood (13-15 December 2025) would go. Left: what the model learned from. Middle: its flood potential, from the landscape alone. Right: December, split into places that flooded again and places that flooded for the first time.",
+ "first": "January",
+ "second": "December",
+ "wave1_date": "2025-01-18",
+ "wave2_date": "2025-12-17",
+ "baseline_date": "2024-12-25",
+ "second_baseline_date": "2025-11-11",
+ "model": "Cirebon model (trained on the January 2025 flood only), CNN 3 seeds",
+ "notes": [
+  "Weak signal: about 41 km\u00b2 of new water in December (45,000 cells of 30 m), so these numbers are noisy.",
+  "Different orbits: the January labels come from ascending track 25 (evening), the December labels from descending track 149 (morning, four days after the flood began).",
+  "January was rice-planting season, so the training labels include a lot of paddy water."
+ ],
+ "thin": 2,
+ "images": {
+  "wave1": "assets/cirebon_2025_12/nvr_wave1.png",
+  "risk": "assets/cirebon_2025_12/nvr_risk_cnn.png",
+  "wave2": "assets/cirebon_2025_12/nvr_wave2.png"
+ },
+ "cards": {
+  "top20": {
+   "frac": 0.2,
+   "cnn": {
+    "new_flood_captured": 0.6576335406284749,
+    "frac": 0.2,
+    "zone_cells": 211769,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.4373161322006526,
+    "hit_rate": 0.15477810171687723
+   },
+   "memorizer": {
+    "new_flood_captured": 0.02568611354689453,
+    "frac": 0.2,
+    "zone_cells": 211769,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.02348313492531957,
+    "hit_rate": 0.0261452406437196
+   }
+  },
+  "top10": {
+   "frac": 0.1,
+   "cnn": {
+    "new_flood_captured": 0.4449569622338454,
+    "frac": 0.1,
+    "zone_cells": 105884,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.37938687620414796,
+    "hit_rate": 0.24963281969580045
+   },
+   "memorizer": {
+    "new_flood_captured": 0.0,
+    "frac": 0.1,
+    "zone_cells": 105884,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.0,
+    "hit_rate": null
+   }
+  }
+ },
+ "iou_wave1_wave2": 0.09700911979454686,
+ "share_of_wave2_also_wave1": 0.4601943042617994,
+ "cells": {
+  "new": 24281,
+  "repeat": 20700,
+  "new_km2": 21.65924285922106,
+  "repeat_km2": 18.464986183657757
+ },
+ "new_flood_auc": {
+  "cnn": 0.8351308787670565,
+  "logreg": 0.8260986592335428,
+  "memorizer": 0.40841619582733757
+ },
+ "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water against the pre-flood scene (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the CNN."
+}

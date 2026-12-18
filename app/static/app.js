@@ -707,23 +707,32 @@ function renderTransfer(demakBest, toMap) {
   ], rows, { rowClass: (r) => (r.ev.hard_case ? "muted" : "") }));
 }
 
-// ------------------------------------------------------------------ Demak: new places vs remembering wave 1
-async function renderNewVsRepeat() {
-  const d = await fetch("assets/demak_new_vs_repeat.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (!d) return;
-  $("nvr").classList.remove("hidden");
+// ------------------------------------------------------------------ new places vs remembering the first flood
+const nvrState = { panels: [] };
+
+function renderNvrPanel(d) {
+  const first = d.first || "wave 1", second = d.second || "wave 2";
+  $("nvr-title").textContent = d.title || `Did it predict new places, or just remember ${first}?`;
+  $("nvr-intro").textContent = d.intro || "";
+  $("nvr-notes").replaceChildren(...(d.notes || []).map((n) => el("li", {}, n)));
+  $("nvr-notes").classList.toggle("hidden", !(d.notes || []).length);
   $("nvr-w1").src = d.images.wave1; $("nvr-risk").src = d.images.risk; $("nvr-w2").src = d.images.wave2;
-  $("nvr-cap-w1").textContent = `Wave 1 flood (${dayLabel(d.wave1_date)} vs ${dayLabel(d.baseline_date)}): the training data`;
-  $("nvr-cap-w2").textContent = `Wave 2 flood (${dayLabel(d.wave2_date)} vs ${dayLabel(d.baseline_date)}): ` +
-    `${km2(d.cells.new_km2, 0)} new, ${km2(d.cells.repeat_km2, 0)} again`;
+  $("nvr-cap-w1").textContent = `${first[0].toUpperCase() + first.slice(1)} flood (${dayLabel(d.wave1_date)} vs ` +
+    `${dayLabel(d.baseline_date)}): the training data`;
+  $("nvr-cap-risk").textContent = `Flood potential · CNN, ${d.model.split(" (")[0]}`;
+  $("nvr-cap-w2").textContent = `${second[0].toUpperCase() + second.slice(1)} flood (${dayLabel(d.wave2_date)} vs ` +
+    `${dayLabel(d.second_baseline_date || d.baseline_date)}): ${km2(d.cells.new_km2, 0)} new, ${km2(d.cells.repeat_km2, 0)} again`;
+  $("nvr-lg-1").textContent = `flooded in ${first}`;
+  $("nvr-lg-2").textContent = `${second}: flooded again (also in ${first})`;
+  $("nvr-lg-3").textContent = `${second}: new flooding (dry in ${first})`;
   const cards = Object.values(d.cards).sort((a, b) => b.frac - a.frac).map((c) => {
     const box = el("article", { class: "card" });
     const zone = pct(c.frac);
     box.appendChild(el("h3", {}, `Top-${zone} zone`));
     const rows = [
-      ["a", `of wave 2's new flooding fell in the zone`, c.cnn.new_flood_captured, c.memorizer.new_flood_captured, `random map: ${zone}`],
-      ["b", "of the zone stayed dry in wave 1 (the model's guesses for new places)", c.cnn.dry_share, c.memorizer.dry_share, ""],
-      ["c", "of those dry-in-wave-1 cells flooded in wave 2", c.cnn.hit_rate, c.memorizer.hit_rate, `chance: ${pct(c.cnn.base_rate)}`],
+      ["a", `of the ${second} new flooding fell in the zone`, c.cnn.new_flood_captured, c.memorizer.new_flood_captured, `random map: ${zone}`],
+      ["b", `of the zone stayed dry in ${first} (the model's guesses for new places)`, c.cnn.dry_share, c.memorizer.dry_share, ""],
+      ["c", `of those dry-in-${first} cells flooded in ${second}`, c.cnn.hit_rate, c.memorizer.hit_rate, `chance: ${pct(c.cnn.base_rate)}`],
     ];
     box.appendChild(table([
       { label: "", render: (r) => r[1] },
@@ -735,11 +744,29 @@ async function renderNewVsRepeat() {
   });
   $("nvr-cards").replaceChildren(...cards);
   const t20 = d.cards.top20 || Object.values(d.cards)[0];
-  $("nvr-sentence").textContent = `Of the areas the model rated most at risk (top 20%) that stayed dry in wave 1, ` +
-    `${pct(t20.cnn.hit_rate)} flooded in wave 2 (${pct(t20.cnn.base_rate)} expected by chance). The memorizer, which ` +
-    `simply marks where wave 1 flooded, can only guess new places at random (${pct(t20.memorizer.hit_rate)}).`;
-  $("nvr-rule").textContent = `The memorizer is the wave-1 flood map used as the prediction. ${d.rule} ` +
-    `Row a uses the cells scored for new flooding (cells that flooded again are left out). Main model, no retraining.`;
+  $("nvr-sentence").textContent = `Of the areas the model rated most at risk (top 20%) that stayed dry in ${first}, ` +
+    `${pct(t20.cnn.hit_rate)} flooded in ${second} (${pct(t20.cnn.base_rate)} expected by chance). The memorizer, which ` +
+    `simply marks where ${first} flooded, can only guess new places at random (${pct(t20.memorizer.hit_rate)}).`;
+  $("nvr-rule").textContent = `The memorizer is the ${first} flood map used as the prediction. ${d.rule} ` +
+    `Row a uses the cells scored for new flooding (cells that flooded again are left out). Model: ${d.model}; no retraining. ` +
+    `${km2(d.cells.new_km2, 0)} of new flooding (${d.cells.new.toLocaleString("en-GB")} cells of 30 m).`;
+  [...$("nvr-tabs").children].forEach((b) => b.setAttribute("aria-selected", String(b.dataset.key === d.event)));
+}
+
+async function renderNewVsRepeat() {
+  const getJSON = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const index = (await getJSON("assets/new_vs_repeat_panels.json")) || [{ key: "demak_2024", tab: "Demak 2024", json: "demak_new_vs_repeat.json" }];
+  nvrState.panels = (await Promise.all(index.map(async (i) => ({ ...i, data: await getJSON(`assets/${i.json}`) })))).filter((p) => p.data);
+  if (!nvrState.panels.length) return;
+  $("nvr").classList.remove("hidden");
+  const tabs = $("nvr-tabs");
+  tabs.replaceChildren(...nvrState.panels.map((p) => {
+    const b = el("button", { role: "tab", "data-key": p.data.event }, p.tab);
+    b.onclick = () => renderNvrPanel(p.data);
+    return b;
+  }));
+  tabs.classList.toggle("hidden", nvrState.panels.length < 2);
+  renderNvrPanel(nvrState.panels[0].data);
 }
 
 // ------------------------------------------------------------------ test a new area

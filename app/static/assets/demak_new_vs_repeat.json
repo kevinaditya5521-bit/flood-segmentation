@@ -1,9 +1,16 @@
 {
  "event": "demak_2024",
+ "tab": "Demak 2024",
+ "title": "Did it predict new places, or just remember wave 1?",
+ "intro": "Most of wave 2 flooded land that stayed dry in wave 1, so a map that only remembered wave 1 would miss it. Left: what the model learned from. Middle: the CNN's flood potential, from the landscape alone. Right: wave 2, split into places that flooded again and places that flooded for the first time.",
+ "first": "wave 1",
+ "second": "wave 2",
  "wave1_date": "2024-02-09",
  "wave2_date": "2024-03-28",
  "baseline_date": "2024-01-28",
+ "second_baseline_date": "2024-01-28",
  "model": "main model (trained on Demak wave 1 only), CNN 3 seeds",
+ "notes": [],
  "thin": 2,
  "images": {
   "wave1": "assets/demak_2024/nvr_wave1.png",
@@ -63,5 +70,5 @@
   "logreg": 0.791768810919361,
   "memorizer": 0.48690691696643074
  },
- "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water vs 28 Jan (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the CNN."
+ "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water against the pre-flood scene (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the CNN."
 }
