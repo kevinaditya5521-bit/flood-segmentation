@@ -428,6 +428,142 @@ def summarize(cv: pd.DataFrame) -> dict:
     return {"results": out}
 
 
+# --------------------------------------------------------------------------- saved model (predict anywhere, no labels)
+
+MODEL_DIR = REPO / "outputs" / "susceptibility_model"
+MODEL_VERSION = 1
+CLIP_FEATURES = ("elev", "slope")   # clipped to the training range before prediction (no extrapolation)
+
+
+def variant_names(names: list[str], variant: str) -> list[str]:
+    """Feature names of a variant: 'all', or 'terrain_only' (without the water-history features)."""
+    if variant == "all":
+        return list(names)
+    if variant == "terrain_only":
+        return [n for n in names if n not in HISTORY_FEATURES]
+    raise ValueError(f"unknown variant {variant!r}; use 'all' or 'terrain_only'")
+
+
+def train_saved_model(case: dict, out_dir, variant: str = "terrain_only", seeds=(0, 1, 2), epochs: int = 30,
+                      steps: int = 40, wave: str = "wave1", device: torch.device | None = None, log=print) -> dict:
+    """Train the CNN (one per seed) and the logistic-regression baseline on all of one wave, and save them.
+
+    Same recipe as the maps in run() (all valid cells, features standardized over the
+    event's valid cells), so the saved models predict any area with predict_susceptibility().
+    Writes cnn_seed<k>.pt, logreg.json and model.json (features, mean/std, clip ranges).
+    """
+    device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    names = variant_names(case["names"], variant)
+    idx = [case["names"].index(n) for n in names]
+    valid = case["valid"]
+    raw = case["features"][idx]
+    ranges = {n: [float(raw[names.index(n)][valid].min()), float(raw[names.index(n)][valid].max())]
+              for n in CLIP_FEATURES if n in names}
+    x, mean, std = standardize(raw, valid)
+    x[:, ~valid] = 0.0
+    y = np.where(valid, case["labels"][wave], -1).astype(np.int8)
+
+    t0 = time.perf_counter()
+    logreg = train_model("logreg", x, y, device, seeds[0], epochs, steps)
+    lr_s = time.perf_counter() - t0
+    (out_dir / "logreg.json").write_text(json.dumps({
+        "weights": logreg.lin.weight.detach().cpu().numpy().ravel().tolist(),
+        "bias": float(logreg.lin.bias.detach().cpu().item()), "features": names,
+        "mean": mean.tolist(), "std": std.tolist(), "seed": int(seeds[0])}, indent=1), encoding="utf-8")
+    log(f"logreg trained in {lr_s:.0f} s")
+
+    cnn_files, cnn_s = [], []
+    for seed in seeds:
+        t0 = time.perf_counter()
+        model = train_model("cnn", x, y, device, seed, epochs, steps)
+        cnn_s.append(time.perf_counter() - t0)
+        f = f"cnn_seed{seed}.pt"
+        torch.save(model.state_dict(), out_dir / f)
+        cnn_files.append(f)
+        log(f"cnn seed {seed} trained in {cnn_s[-1]:.0f} s")
+
+    meta = {
+        "version": MODEL_VERSION, "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "train_event": case.get("event"), "train_wave": wave, "variant": variant, "features": names,
+        "mean": mean.tolist(), "std": std.tolist(), "clip_ranges": ranges,
+        "cnn": {"arch": "smp Unet resnet18, encoder_depth 4, decoder (128, 64, 32, 16)", "files": cnn_files,
+                "seeds": [int(s) for s in seeds]},
+        "logreg": "logreg.json", "epochs": epochs, "steps_per_epoch": steps,
+        "label_rule": {"flood_share": FLOOD_SHARE, "factor": FACTOR, "baseline": "before"},
+        "label_counts": {"flooded": int((y == 1).sum()), "dry": int((y == 0).sum())},
+        "train_seconds": {"logreg": lr_s, "cnn": cnn_s},
+    }
+    (out_dir / "model.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    return meta
+
+
+def load_saved_model(model_dir=MODEL_DIR, device: torch.device | None = None) -> dict:
+    """The models written by train_saved_model: {"meta", "cnn": [modules], "logreg": module, "device"}."""
+    model_dir = Path(model_dir)
+    device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    meta_path = model_dir / "model.json"
+    if not meta_path.exists():
+        raise FileNotFoundError(f"no saved susceptibility model in {model_dir}; run "
+                                "python -m src.susceptibility --save-model")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta.get("version") != MODEL_VERSION:
+        raise ValueError(f"{meta_path}: model version {meta.get('version')}, this code reads {MODEL_VERSION}")
+    n = len(meta["features"])
+    cnns = []
+    for f in meta["cnn"]["files"]:
+        m = build("cnn", n)
+        m.load_state_dict(torch.load(model_dir / f, map_location=device, weights_only=True))
+        cnns.append(m.to(device).eval())
+    lr = json.loads((model_dir / meta["logreg"]).read_text(encoding="utf-8"))
+    if lr["features"] != meta["features"]:
+        raise ValueError(f"{model_dir}: logreg.json and model.json list different features")
+    logreg = LogReg(n)
+    with torch.no_grad():
+        logreg.lin.weight.copy_(torch.tensor(lr["weights"], dtype=torch.float32).view(1, n, 1, 1))
+        logreg.lin.bias.fill_(lr["bias"])
+    return {"meta": meta, "cnn": cnns, "logreg": logreg.to(device).eval(), "device": device}
+
+
+def prepare_features(bundle: dict, feats: np.ndarray, names: list[str], valid: np.ndarray) -> tuple[np.ndarray, dict]:
+    """Select the model's features by name, clip CLIP_FEATURES to the training range, standardize with the
+    training mean/std. Returns (x [F, H, W], clip report: share of valid cells outside the range per feature)."""
+    meta = bundle["meta"] if "meta" in bundle else bundle
+    missing = [n for n in meta["features"] if n not in names]
+    if missing:
+        raise ValueError(f"the feature stack lacks {missing}")
+    x = np.stack([feats[names.index(n)] for n in meta["features"]]).astype(np.float32)
+    report = {}
+    n_valid = max(1, int(valid.sum()))
+    for n, (lo, hi) in (meta.get("clip_ranges") or {}).items():
+        i = meta["features"].index(n)
+        outside = valid & ((x[i] < lo) | (x[i] > hi))
+        report[n] = {"range": [lo, hi], "outside_frac": float(outside.sum() / n_valid)}
+        x[i] = np.clip(x[i], lo, hi)
+    mean, std = np.asarray(meta["mean"], np.float32), np.asarray(meta["std"], np.float32)
+    x = ((x - mean[:, None, None]) / std[:, None, None]).astype(np.float32)
+    x[:, ~valid] = 0.0
+    return x, report
+
+
+def predict_susceptibility(bundle: dict, feats: np.ndarray, names: list[str], valid: np.ndarray) -> dict:
+    """Susceptibility maps from landscape features alone (no flood labels needed).
+
+    Returns {"cnn": mean of the seed CNNs, "logreg": baseline, "clip": prepare_features report};
+    maps are float32 [H, W] probabilities with NaN outside `valid`.
+    """
+    x, report = prepare_features(bundle, feats, names, valid)
+    dev = bundle["device"]
+    out = {"cnn": predict_array(bundle["cnn"], x, dev, tile=512, overlap=128, batch_size=4),
+           "logreg": predict_array([bundle["logreg"]], x, dev, tile=512, overlap=128, batch_size=4)}
+    for k in ("cnn", "logreg"):
+        out[k] = out[k].astype(np.float32)
+        out[k][~valid] = np.nan
+    out["clip"] = report
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Flood susceptibility: train on wave 1, predict wave 2.")
     ap.add_argument("--terrain", default=REPO / "data" / "indonesia" / EVENT / f"{EVENT}_terrain30m.tif", type=Path)
@@ -441,7 +577,21 @@ def main() -> None:
     ap.add_argument("--device", default=None)
     ap.add_argument("--transfer-to", default=None, metavar="EVENT",
                     help="instead of the CV: train on all of Demak wave 1 and predict this event (e.g. kalsel_2021)")
+    ap.add_argument("--save-model", nargs="?", const=MODEL_DIR, default=None, type=Path, metavar="DIR",
+                    help=f"instead of the CV: train the CNN seeds + logreg on all of wave 1 and save them "
+                         f"(default {MODEL_DIR.relative_to(REPO)}) for predict_susceptibility()")
+    ap.add_argument("--variant", default="terrain_only", choices=["terrain_only", "all"],
+                    help="features of the saved model (--save-model only)")
     args = ap.parse_args()
+    if args.save_model:
+        if args.quick:
+            args.seeds, args.epochs, args.steps = [0], 2, 10
+        case = load_case(args.terrain, args.masks, args.permanent)
+        meta = train_saved_model(case, args.save_model, args.variant, tuple(args.seeds), args.epochs, args.steps,
+                                 device=torch.device(args.device) if args.device else None)
+        print(f"saved {args.variant} model ({len(meta['features'])} features, CNN seeds {meta['cnn']['seeds']}) "
+              f"-> {args.save_model}")
+        return
     if args.transfer_to:
         if args.quick:
             args.seeds, args.epochs, args.steps = [0], 2, 10
