@@ -1,7 +1,11 @@
 # Data and run outputs (large, never committed)
 # (anchored with / so src/data/ is still tracked)
-/data/
+/data/*
 /outputs/
+# ...except the small region descriptions of the "test a new area" feature (src/region.py)
+!/data/regions/
+/data/regions/*/*
+!/data/regions/*/region.json
 *.pt
 *.pth
 *.ckpt
