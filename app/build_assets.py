@@ -298,7 +298,13 @@ def main() -> None:
     ap.add_argument("--scenes", default=REPO / "data" / "indonesia" / EVENT, type=Path)
     ap.add_argument("--case-dir", default=REPO / "docs" / "case_study", type=Path)
     ap.add_argument("--susceptibility", default=REPO / "outputs" / "demak_2024" / "susceptibility", type=Path)
+    ap.add_argument("--sample-only", action="store_true",
+                    help="only (re)build the upload sample in app/samples/; app/static/assets/ is left untouched")
     args = ap.parse_args()
+    if args.sample_only:
+        sample = build_sample(args.scenes, SAMPLES / "demak_2024_09feb_s1_crop.tif")
+        print("upload sample:", sample or f"skipped (no {EVENT}_during_s1.tif in {args.scenes})")
+        return
 
     _write_json(ASSETS / "results.json", build_results(args.results))
     chips = build_chips(args.data_root)

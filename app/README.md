@@ -9,6 +9,7 @@ A local website for presenting the project. It runs on the laptop with no intern
 | **Results** | Test IoU per experiment, with each seed shown, the thresholding baselines, and the RQ1/RQ2 conclusions. |
 | **Flood risk** | The susceptibility model trained on Demak wave 1, scored on wave 2 and on South Kalimantan: the metrics, what raises the risk, and the risk maps in the map viewer. It needs `python -m src.susceptibility` before `build_assets`. |
 | **Case studies** | One tab per event (Demak 2024 and South, Central and West Kalimantan 2021; West is marked as a hard case for radar). Each has the water timeline against daily rain, plus a zoomable side-by-side map viewer with water, radar, optical and change layers for both waves. Also the radar-vs-optical agreement and the cloud cover. |
+| **Test a new area** | Pick a prepared area (`data/regions/<name>/region.json`). One run maps the flood with E1 (minus JRC permanent water and the pre-flood water, then a HAND > 15 m filter, km² before and after it), rates flood potential from the landscape alone (CNN, 3 seeds, main model; logistic regression as the baseline; top-20% zone outlined), scores it against the radar flood (AUC, top 20%, AP) and times every step. Results are cached in `outputs/regions/<name>/`. Needs the saved susceptibility model (below). |
 
 ## Run it
 
@@ -33,6 +34,12 @@ Then open http://127.0.0.1:8000.
   - the runs' `per_chip_test.csv`;
   - `data/work`;
   - `outputs/<event>` and `data/indonesia/<event>` for each case study (`EVENTS` in `build_assets.py`).
+- **Test a new area** needs the saved susceptibility models once (~2 min on the GPU):
+  `python -m src.susceptibility --masks outputs/indonesia/demak_2024 --save-model`
+  (writes `outputs/susceptibility_model/`: 3 CNN seeds + `logreg.json` + `model.json`). The same pipeline runs from
+  the shell: `python -m src.region --region demak_2024`.
+- **Upload sample only:** `python -m app.build_assets --sample-only` writes `app/samples/` and leaves
+  `app/static/assets/` untouched.
 - **`server`** loads E1 at start-up. Other models load the first time they're used, which takes a few seconds once.
 - **Options:**
   - `--device cpu` forces the CPU.

@@ -1,0 +1,329 @@
+"""'Test a new area': validation, resampling, the risk zone, saved susceptibility models, the pipeline and API."""
+
+import io
+import json
+import zipfile
+
+import numpy as np
+import pytest
+import rasterio
+import torch
+from rasterio.transform import from_origin
+
+from src import region as rg
+from src.gee.export_indonesia import METERS_PER_DEGREE
+from src.gee.terrain import TERRAIN_BANDS
+from src.predict import MASK_NODATA
+from src.susceptibility import (MODEL_VERSION, derive_features, load_saved_model, predict_susceptibility,
+                                prepare_features, train_saved_model)
+
+DEG10 = 10 / METERS_PER_DEGREE
+N30 = 32                       # 30 m cells per side (patches must divide by 16 for the CNN)
+N10 = N30 * 3
+LON0, LAT0 = 110.0, -6.0
+CPU = torch.device("cpu")
+
+
+def _write(path, arr, transform, names=None, nodata=None, dtype=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    arr = np.asarray(arr)
+    with rasterio.open(path, "w", driver="GTiff", width=arr.shape[2], height=arr.shape[1], count=arr.shape[0],
+                       dtype=dtype or arr.dtype, crs="EPSG:4326", transform=transform, nodata=nodata) as dst:
+        dst.write(arr.astype(dtype or arr.dtype))
+        if names:
+            dst.descriptions = tuple(names)
+    return path
+
+
+def _terrain(n=N30, seed=0):
+    """A synthetic 14-band stack: low ground in the west, a river column, some built-up land."""
+    rng = np.random.default_rng(seed)
+    x = np.linspace(0, 1, n)[None, :].repeat(n, 0)
+    b = {"elev": 2 + 80 * x + rng.normal(0, 1, (n, n)), "slope": 1 + 10 * x, "hand": 1 + 30 * x,
+         "upa": np.where(np.arange(n)[None, :] == n // 3, 500.0, 1.0).repeat(n, 0), "occurrence": np.zeros((n, n))}
+    b["occurrence"][:, : n // 8] = 95.0          # permanent water strip on the west edge
+    wc = {c: np.zeros((n, n)) for c in TERRAIN_BANDS if c.startswith("wc_")}
+    wc["wc_40"][:] = 0.7
+    wc["wc_50"][:] = 0.3
+    b.update(wc)
+    return np.stack([b[k] for k in TERRAIN_BANDS]).astype(np.float32)
+
+
+def _s1(flood: bool, n=N10):
+    """VV/VH in dB: water (-25 dB) on the west side; more of it on the flood date."""
+    s1 = np.full((2, n, n), -8.0, np.float32)
+    wet = n // 8 + (n // 3 if flood else 0)
+    s1[:, :, :wet] = -25.0
+    return s1
+
+
+@pytest.fixture
+def region_dirs(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    root = data / "regions"
+    cache = tmp_path / "outputs" / "regions"
+    monkeypatch.setattr(rg, "REGIONS_ROOT", root)
+    monkeypatch.setattr(rg, "CACHE_ROOT", cache)
+    monkeypatch.setattr(rg, "DATA_ROOT", data)
+    return data, root, cache
+
+
+def make_region(root, name="testland", before=True, jrc=True, terrain_transform=None, terrain=None, names=None):
+    d = root / name
+    t10 = from_origin(LON0, LAT0, DEG10, DEG10)
+    t30 = terrain_transform or from_origin(LON0, LAT0, 3 * DEG10, 3 * DEG10)
+    files = {"s1_flood": "s1_flood.tif", "terrain": "terrain.tif"}
+    _write(d / "s1_flood.tif", _s1(True), t10, ["VV", "VH"])
+    _write(d / "terrain.tif", _terrain() if terrain is None else terrain, t30, names or TERRAIN_BANDS)
+    if before:
+        _write(d / "s1_before.tif", _s1(False), t10, ["VV", "VH"])
+        files["s1_before"] = "s1_before.tif"
+    if jrc:
+        perm = np.zeros((1, N10, N10), np.uint8)
+        perm[0, :, : N10 // 8] = 1
+        _write(d / "jrc.tif", perm, t10, ["permanent_water"])
+        files["jrc"] = "jrc.tif"
+    (d / "region.json").write_text(json.dumps({"title": "Test land", "flood_date": "2024-01-02", "files": files}),
+                                   encoding="utf-8")
+    return d
+
+
+def fake_water_mask(loaded, s1_path, batch_size=4, lock=None):
+    """Stands in for E1: water where VH < -18 dB."""
+    with rasterio.open(s1_path) as src:
+        vh = src.read(2)
+    return (vh < -18).astype(np.uint8)
+
+
+FAKE_E1 = ([object(), object(), object()], {"name": "e1_unet_s1"}, CPU)
+
+
+@pytest.fixture(scope="module")
+def bundle(tmp_path_factory):
+    """A tiny saved susceptibility model (1 CNN seed, a few steps), trained on the synthetic stack."""
+    raw = _terrain(seed=1)
+    feats, names, valid = derive_features(raw, list(TERRAIN_BANDS))
+    y = (raw[TERRAIN_BANDS.index("elev")] < 30).astype(np.int8)
+    case = {"features": feats, "names": names, "valid": valid, "labels": {"wave1": y}, "event": "synthetic"}
+    d = tmp_path_factory.mktemp("sus_model")
+    meta = train_saved_model(case, d, "terrain_only", seeds=(0,), epochs=1, steps=2, device=CPU, log=lambda *_: None)
+    return d, meta
+
+
+# --------------------------------------------------------------------------- saved susceptibility model
+
+
+def test_saved_model_round_trip(bundle):
+    d, meta = bundle
+    assert meta["version"] == MODEL_VERSION and meta["variant"] == "terrain_only"
+    assert "occurrence" not in meta["features"] and len(meta["features"]) == 14
+    assert set(meta["clip_ranges"]) == {"elev", "slope"}
+    lr = json.loads((d / "logreg.json").read_text())
+    assert len(lr["weights"]) == len(meta["features"]) and isinstance(lr["bias"], float)
+    b = load_saved_model(d, CPU)
+    assert len(b["cnn"]) == 1
+    assert torch.allclose(b["logreg"].lin.bias, torch.tensor([lr["bias"]]))
+    feats, names, valid = derive_features(_terrain(seed=2), list(TERRAIN_BANDS))
+    valid[0, 0] = False
+    out = predict_susceptibility(b, feats, names, valid)
+    for k in ("cnn", "logreg"):
+        assert out[k].shape == valid.shape and np.isnan(out[k][0, 0])
+        assert np.all((out[k][valid] >= 0) & (out[k][valid] <= 1))
+
+
+def test_prepare_features_clips_and_needs_every_feature(bundle):
+    d, meta = bundle
+    feats, names, valid = derive_features(_terrain(), list(TERRAIN_BANDS))
+    feats[names.index("elev")][:] = 5000.0       # far above anything in training
+    _, report = prepare_features(meta, feats, names, valid)
+    assert report["elev"]["outside_frac"] == 1.0
+    with pytest.raises(ValueError, match="lacks"):
+        prepare_features(meta, feats[1:], names[1:], valid)
+
+
+def test_saved_model_version_is_checked(bundle, tmp_path):
+    d, meta = bundle
+    for f in d.iterdir():
+        (tmp_path / f.name).write_bytes(f.read_bytes())
+    (tmp_path / "model.json").write_text(json.dumps(meta | {"version": 999}))
+    with pytest.raises(ValueError, match="version"):
+        load_saved_model(tmp_path, CPU)
+    with pytest.raises(FileNotFoundError):
+        load_saved_model(tmp_path / "nope", CPU)
+
+
+# --------------------------------------------------------------------------- validation and grids
+
+
+def test_validate_terrain_by_name_not_order(tmp_path):
+    t = from_origin(LON0, LAT0, 3 * DEG10, 3 * DEG10)
+    arr = _terrain()
+    order = list(reversed(TERRAIN_BANDS))
+    p = _write(tmp_path / "shuffled.tif", arr[[TERRAIN_BANDS.index(n) for n in order]], t, order)
+    got, names, _ = rg.validate_terrain(p)
+    assert names == order
+    np.testing.assert_array_equal(got[names.index("elev")], arr[0])
+
+
+@pytest.mark.parametrize("case, match", [
+    ("13 bands", "expected 14 bands"),
+    ("no names", "no names"),
+    ("wrong name", "missing"),
+    ("land cover out of range", "class shares"),
+    ("negative slope", "slope"),
+])
+def test_validate_terrain_rejects_bad_stacks(tmp_path, case, match):
+    t = from_origin(LON0, LAT0, 3 * DEG10, 3 * DEG10)
+    arr, names = _terrain(), list(TERRAIN_BANDS)
+    if case == "13 bands":
+        arr, names = arr[:13], names[:13]
+    elif case == "no names":
+        names = None
+    elif case == "wrong name":
+        names[0] = "dem"
+    elif case == "land cover out of range":
+        arr[TERRAIN_BANDS.index("wc_40")] = 5.0
+    elif case == "negative slope":
+        arr[TERRAIN_BANDS.index("slope")] = -3.0
+    p = _write(tmp_path / "bad.tif", arr, t, names)
+    with pytest.raises(ValueError, match=match):
+        rg.validate_terrain(p)
+
+
+def test_validate_s1_needs_two_bands(tmp_path):
+    t = from_origin(LON0, LAT0, DEG10, DEG10)
+    with pytest.raises(ValueError, match="2 bands"):
+        rg.validate_s1(_write(tmp_path / "x.tif", np.zeros((3, 30, 30), np.float32), t))
+
+
+def test_resample_identity_and_mismatched_grid():
+    prof = {"height": N10, "width": N10, "crs": rasterio.crs.CRS.from_epsg(4326),
+            "transform": from_origin(LON0, LAT0, DEG10, DEG10)}
+    shape30, t30 = rg.grid30(prof)
+    assert shape30 == (N30, N30) and np.isclose(t30.a, 3 * DEG10) and t30.c == LON0
+    arr = _terrain()
+    same = {"height": N30, "width": N30, "crs": prof["crs"], "transform": t30}
+    assert rg.resample(arr, same, shape30, t30, prof["crs"], rg.Resampling.bilinear) is arr
+    # a 15 m stack covering the same box -> resampled onto the 30 m grid
+    fine = {"height": 2 * N30, "width": 2 * N30, "crs": prof["crs"],
+            "transform": from_origin(LON0, LAT0, 1.5 * DEG10, 1.5 * DEG10)}
+    big = np.repeat(np.repeat(arr, 2, axis=1), 2, axis=2)
+    out = rg.resample(big, fine, shape30, t30, prof["crs"], rg.Resampling.bilinear)
+    assert out.shape == (14, N30, N30)
+    np.testing.assert_allclose(out[TERRAIN_BANDS.index("slope")], arr[TERRAIN_BANDS.index("slope")], atol=0.2)
+
+
+def test_rank_and_top_zone_is_twenty_percent():
+    rng = np.random.default_rng(0)
+    score = rng.random((50, 50)).astype(np.float32)
+    where = np.ones((50, 50), bool)
+    where[:10] = False
+    r = rg.rank_within(score, where)
+    assert np.isnan(r[:10]).all() and np.nanmax(r) == 1.0
+    z = rg.top_zone(r)
+    assert abs(z.sum() / where.sum() - 0.2) < 0.01
+    assert score[z].min() >= score[where & ~z].max()
+
+
+# --------------------------------------------------------------------------- regions and the pipeline
+
+
+def test_region_lookup_and_paths_stay_inside_data(region_dirs):
+    data, root, _ = region_dirs
+    make_region(root)
+    assert list(rg.list_regions(root)) == ["testland"]
+    with pytest.raises(KeyError):
+        rg.get_region("../testland", root)
+    bad = root / "escape"
+    bad.mkdir(parents=True)
+    (bad / "region.json").write_text(json.dumps({"files": {"s1_flood": "../../../secret.tif", "terrain": "t.tif"}}))
+    with pytest.raises(ValueError, match="outside"):
+        rg.region_files(rg.get_region("escape", root), root, data)
+
+
+def test_run_region_end_to_end(region_dirs, bundle, monkeypatch):
+    data, root, cache = region_dirs
+    make_region(root)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    b = load_saved_model(bundle[0], CPU)
+    s = rg.run_region("testland", FAKE_E1, b, cache / "testland", root, data, log=lambda *_: None)
+    a = s["areas_km2"]
+    assert s["has_before"] and not s["permanent_water_estimate"] and not s["terrain_resampled"]
+    assert a["new_water_km2"] > 0 and a["new_water_hand_km2"] <= a["new_water_km2"]
+    assert abs(a["new_water_km2"] - a["new_water_hand_km2"] - a["removed_by_hand_km2"]) < 1e-6
+    flood = s["arrays"]["flood"]
+    assert flood.shape == (N10, N10) and not flood[:, : N10 // 8].any()     # permanent / before water removed
+    assert s["scores"] is not None and 0 <= s["scores"]["cnn"]["auc"] <= 1
+    assert set(s["timings_s"]) >= {"validate", "resample", "water_flood", "water_before", "susceptibility", "score", "total"}
+    assert abs(s["zone_km2"]["cnn"] / s["land_km2"] - 0.2) < 0.05
+    written = json.loads((cache / "testland" / "summary.json").read_text())
+    for f in written["files"].values():
+        assert (cache / "testland" / f).exists()
+    with rasterio.open(cache / "testland" / written["files"]["flood"]) as src:
+        assert src.crs.to_epsg() == 4326 and src.nodata == MASK_NODATA
+
+
+def test_run_region_without_before_or_jrc_and_offset_terrain(region_dirs, bundle, monkeypatch):
+    data, root, cache = region_dirs
+    # terrain shifted by half a 30 m cell: must be resampled, not rejected
+    make_region(root, before=False, jrc=False,
+                terrain_transform=from_origin(LON0 - 1.5 * DEG10, LAT0 + 1.5 * DEG10, 3 * DEG10, 3 * DEG10))
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    s = rg.run_region("testland", FAKE_E1, load_saved_model(bundle[0], CPU), None, root, data, log=lambda *_: None)
+    assert s["terrain_resampled"] and s["permanent_water_estimate"] and not s["has_before"]
+    assert any("estimate" in w for w in s["warnings"]) and any("pre-flood" in w for w in s["warnings"])
+    assert "water_before" not in s["timings_s"]
+
+
+def test_hand_filter_drops_high_water(region_dirs, bundle, monkeypatch):
+    data, root, cache = region_dirs
+    terrain = _terrain()
+    terrain[TERRAIN_BANDS.index("hand")] = 50.0                    # everything far above the river
+    make_region(root, terrain=terrain)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    s = rg.run_region("testland", FAKE_E1, load_saved_model(bundle[0], CPU), None, root, data, log=lambda *_: None)
+    assert s["areas_km2"]["new_water_km2"] > 0 and s["areas_km2"]["new_water_hand_km2"] == 0
+    assert s["scores"] is None
+
+
+# --------------------------------------------------------------------------- API
+
+
+fastapi = pytest.importorskip("fastapi")
+
+
+def test_region_api_run_cache_download(region_dirs, bundle, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app.server as srv
+
+    data, root, cache = region_dirs
+    make_region(root)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    monkeypatch.setattr(srv, "get_models", lambda exp: FAKE_E1)
+    b = load_saved_model(bundle[0], CPU)
+    monkeypatch.setattr(srv, "susceptibility_bundle", lambda: b)
+    client = TestClient(srv.app)
+
+    lst = client.get("/api/regions").json()
+    assert [r["name"] for r in lst] == ["testland"] and lst[0]["cached"] is False
+    assert client.post("/api/region/run", json={"name": "nowhere"}).status_code == 404
+    assert client.post("/api/region/run", json={"name": "../regions/testland"}).status_code == 404
+
+    r = client.post("/api/region/run", json={"name": "testland"})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["cached"] is False and set(j["images"]) == {"flood", "radar", "risk_cnn", "risk_logreg"}
+    assert j["images"]["risk_cnn"].startswith("data:image/png;base64,")
+    assert {"load_e1", "render", "total"} <= set(j["timings_s"])
+    assert "arrays" not in j
+
+    r2 = client.post("/api/region/run", json={"name": "testland"}).json()
+    assert r2["cached"] is True and r2["areas_km2"] == j["areas_km2"]
+    assert client.get("/api/regions").json()[0]["cached"] is True
+
+    z = client.get(j["download"])
+    assert z.status_code == 200
+    names = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+    assert "summary.json" in names and any(n.endswith("_new_flood_water.tif") for n in names)
+    assert client.get("/api/region/nowhere/download").status_code == 404
