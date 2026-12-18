@@ -725,7 +725,7 @@ function renderRegion(r) {
     m.before_date ? `before ${m.before_date}` : "no pre-flood scene", r.permanent_water_source,
     `${r.shape_10m[1]} × ${r.shape_10m[0]} px at 10 m`].filter(Boolean).join(" · ");
   $("rg-trained").textContent = m.trained_here
-    ? "The susceptibility models were trained on Demak wave 1 (8 Feb breach). This run scores them on wave 2 (28 Mar), " +
+    ? `The susceptibility models were trained on Demak wave 1 (8 Feb breach). This run scores them on wave 2 (${m.flood_date ? dayLabel(m.flood_date) : "wave 2"}), ` +
       "a test in time but not in space, because the models have already seen this landscape."
     : (m.notes || "");
   $("rg-trained").classList.toggle("hidden", !$("rg-trained").textContent);

@@ -1,0 +1,22 @@
+{
+  "title": "Demak, Central Java (wave 2 rain flood, 16 March 2024)",
+  "short": "Demak 2024 · wave 2 (16 Mar, rain flood)",
+  "bbox": [110.45, -7.15, 110.90, -6.70],
+  "flood_date": "2024-03-16",
+  "flood_acq_utc": "2024-03-15T22:17",
+  "flood_acq_local": "2024-03-16 05:17 WIB (the day before breach 2)",
+  "before_date": "2024-01-28",
+  "before_acq_utc": "2024-01-27T22:17",
+  "timezone": "WIB (UTC+7)",
+  "source": "Sentinel-1 GRD track 76 (descending) via Google Earth Engine; Copernicus DEM, MERIT Hydro, ESA WorldCover, JRC GSW. Same files as the Demak case study (data/indonesia/demak_2024).",
+  "verified": true,
+  "verification": "Breach dates from Kompas reports, checked 2026-12-05 (configs/indonesia_events.yaml). About 186 mm of rain fell in the week to 16 Mar (CHIRPS).",
+  "notes": "Wave 2 began with heavy rain before the 17 Mar breach: by 16 Mar the plain was already flooded, the widest water of the whole event. The susceptibility models were trained on Demak wave 1 (9 Feb pass), so this is a test in time, not in space.",
+  "trained_here": true,
+  "files": {
+    "s1_flood": "../../indonesia/demak_2024/demak_2024_before2_s1.tif",
+    "s1_before": "../../indonesia/demak_2024/demak_2024_before_s1.tif",
+    "terrain": "../../indonesia/demak_2024/demak_2024_terrain30m.tif",
+    "jrc": "../../indonesia/demak_2024/demak_2024_jrc.tif"
+  }
+}
