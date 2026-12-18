@@ -126,3 +126,39 @@ def prob_map(prob: np.ndarray, invalid: np.ndarray | None = None, ramp_hex: list
     if invalid.any():
         rgb[invalid] = hex_rgb(NODATA_COLOR)
     return rgb
+
+
+# ---------------------------------------------------------------- "test a new area" (src/region.py)
+
+OUTLINE_COLOR = "#ffffff"     # edge of the top-20% risk zone (white: the zone edge sits on dark orange)
+HAND_REMOVED_COLOR = "#a35fc4"  # new water dropped by the HAND filter
+
+
+def zone_outline(zone: np.ndarray, width: int = 1) -> np.ndarray:
+    """Boolean edge pixels of a zone mask (inner boundary, `width` px thick)."""
+    from scipy import ndimage
+
+    zone = np.asarray(zone, bool)
+    return zone & ~ndimage.binary_erosion(zone, iterations=width, border_value=0)
+
+
+def risk_map(rank: np.ndarray, zone: np.ndarray | None = None) -> np.ndarray:
+    """Within-region risk rank [0, 1] on the susceptibility ramp, with the high-risk zone outlined."""
+    rgb = prob_map(rank, ramp_hex=RISK_RAMP)
+    if zone is not None:
+        rgb[zone_outline(zone)] = hex_rgb(OUTLINE_COLOR)
+    return rgb
+
+
+def flood_map(flood: np.ndarray, already: np.ndarray | None = None, removed: np.ndarray | None = None) -> np.ndarray:
+    """New flood water orange, water that was already there (permanent / before) navy, water dropped by
+    the HAND filter purple, dry beige, NoData grey."""
+    rgb = np.empty(flood.shape + (3,), np.uint8)
+    rgb[:] = hex_rgb(DRY_COLOR)
+    if already is not None:
+        rgb[already] = hex_rgb(PERMANENT_COLOR)
+    if removed is not None:
+        rgb[removed] = hex_rgb(HAND_REMOVED_COLOR)
+    rgb[flood == 1] = hex_rgb(CHANGE_COLORS[2])
+    rgb[flood == MASK_NODATA] = hex_rgb(NODATA_COLOR)
+    return rgb

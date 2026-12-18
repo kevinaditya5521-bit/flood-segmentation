@@ -703,6 +703,100 @@ function renderTransfer(demakBest, toMap) {
   ], rows, { rowClass: (r) => (r.ev.hard_case ? "muted" : "") }));
 }
 
+// ------------------------------------------------------------------ test a new area
+const STAGE_LABEL = {
+  load_e1: "Load radar model (E1, 3 seeds)", load_susceptibility: "Load susceptibility models",
+  validate: "Check the input files", resample: "Line up the landscape layers with the radar grid",
+  water_flood: "Radar water, flood date (E1)", water_before: "Radar water, before the flood (E1)",
+  flood_map: "New water − permanent − before, HAND filter", susceptibility: "Flood potential (CNN 3 seeds + baseline)",
+  score: "Score against the radar flood", write: "Write the GeoTIFFs", render: "Draw the maps", total: "Total",
+};
+const regionState = { list: [] };
+
+function renderRegion(r) {
+  const a = r.areas_km2, m = r.region_meta || {};
+  $("rg-body").classList.remove("hidden");
+  $("rg-hand").textContent = r.hand_max_m;
+  $("rg-meta").textContent = [m.title, m.flood_date && `flood date ${m.flood_date}`,
+    m.before_date ? `before ${m.before_date}` : "no pre-flood scene", r.permanent_water_source,
+    `${r.shape_10m[1]} × ${r.shape_10m[0]} px at 10 m`].filter(Boolean).join(" · ");
+  $("rg-trained").textContent = m.trained_here
+    ? "The susceptibility models were trained on Demak wave 1 (8 Feb breach). This run scores them on wave 2 (28 Mar), " +
+      "a test in time but not in space, because the models have already seen this landscape."
+    : (m.notes || "");
+  $("rg-trained").classList.toggle("hidden", !$("rg-trained").textContent);
+  $("rg-new").textContent = km2(a.new_water_hand_km2, 0);
+  $("rg-new-raw").textContent = km2(a.new_water_km2, 0);
+  $("rg-new-raw").nextElementSibling.textContent =
+    `new flood water before the HAND filter (${km2(a.removed_by_hand_km2, 1)} dropped)`;
+  $("rg-zone").textContent = km2(r.zone_km2.cnn, 0);
+  $("rg-capture").textContent = r.scores ? pct(r.scores.cnn.capture20) : "–";
+  const warn = $("rg-warn");
+  warn.replaceChildren(...(r.warnings || []).map((w) => el("li", {}, w)));
+  warn.classList.toggle("hidden", !(r.warnings || []).length);
+  $("rg-im-flood").src = r.images.flood; $("rg-im-cnn").src = r.images.risk_cnn; $("rg-im-lr").src = r.images.risk_logreg;
+  $("rg-a").src = r.images.risk_cnn; $("rg-b").src = r.images.flood;
+  if (r.scores) {
+    const s = r.scores;
+    $("rg-scores").replaceChildren(table([
+      { label: "Model", render: (x) => x.label },
+      { label: "AUC", num: true, render: (x) => fmt(x.auc) },
+      { label: "In top 20%", num: true, render: (x) => pct(x.capture20) },
+      { label: "AP", num: true, render: (x) => fmt(x.ap, 2) },
+    ], [
+      { label: "CNN (main, 3 seeds)", ...s.cnn, main: true },
+      { label: "Logistic regression (baseline)", ...s.logreg },
+      { label: "Random map", auc: 0.5, capture20: 0.2, ap: s.cnn.base_rate },
+    ], { rowClass: (x) => (x.main ? "best" : "") }));
+    $("rg-score-note").classList.remove("hidden");
+  } else {
+    $("rg-scores").replaceChildren(el("p", { class: "note" }, "No flooded cells in the radar map, so there is nothing to score."));
+  }
+  const t = r.timings_s || {};
+  const rows = Object.keys(STAGE_LABEL).filter((k) => k in t).map((k) => ({ k, s: t[k] }));
+  $("rg-times").replaceChildren(table([
+    { label: "Step", render: (x) => STAGE_LABEL[x.k] },
+    { label: "Time", num: true, render: (x) => (x.k.startsWith("load") && x.s < 0.005 ? "already in memory"
+      : x.s < 1 ? `${Math.round(x.s * 1000)} ms` : `${x.s.toFixed(1)} s`) },
+  ], rows, { rowClass: (x) => (x.k === "total" ? "best" : "") }));
+  $("rg-time-note").textContent = (r.cached
+    ? `Shown from the saved result (read in ${Math.round(r.cache_ms)} ms). The times above are from the run that made it. `
+    : "") + `Measured on ${String(r.device).toUpperCase()}${state.status?.gpu ? ` (${state.status.gpu})` : ""}.`;
+  $("rg-dl").href = r.download; $("rg-dl").classList.remove("hidden");
+}
+
+async function runRegion(refresh = false) {
+  const name = $("rg-select").value;
+  if (!name) return;
+  $("rg-run").disabled = $("rg-refresh").disabled = true;
+  setMsg("rg-msg", refresh ? "Running everything again…" : "Running… (about 20 s the first time; then the result is saved)");
+  try {
+    const r = await api("/api/region/run", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, refresh }) });
+    renderRegion(r);
+    setMsg("rg-msg", r.cached ? "Saved result." : `Done in ${r.timings_s.total.toFixed(1)} s.`);
+    const it = regionState.list.find((x) => x.name === name); if (it) it.cached = true;
+  } catch (e) {
+    setMsg("rg-msg", e.message, true);
+  } finally {
+    $("rg-run").disabled = $("rg-refresh").disabled = false;
+  }
+}
+
+async function setupRegions() {
+  bindCompare("rg-view", "rg-slider");
+  let list = [];
+  try { list = await api("/api/regions"); } catch (e) { setMsg("rg-msg", e.message, true); return; }
+  regionState.list = list;
+  if (!list.length) { setMsg("rg-msg", "No prepared areas: add data/regions/<name>/region.json."); return; }
+  list.forEach((r) => $("rg-select").appendChild(el("option", { value: r.name }, r.short || r.title || r.name)));
+  $("rg-run").disabled = $("rg-refresh").disabled = false;
+  $("rg-run").onclick = () => runRegion(false);
+  $("rg-refresh").onclick = () => runRegion(true);
+  $("rg-select").onchange = () => { const it = list.find((x) => x.name === $("rg-select").value); if (it?.cached) runRegion(false); };
+  if (list[0].cached) runRegion(false);
+}
+
 // ------------------------------------------------------------------ boot
 async function boot() {
   const getJSON = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -729,5 +823,6 @@ async function boot() {
   $("run-btn").onclick = onRun;
   $("all-btn").onclick = onCompareAll;
   setupUpload();
+  setupRegions();
 }
 boot();

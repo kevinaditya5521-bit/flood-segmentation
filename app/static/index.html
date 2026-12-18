@@ -15,6 +15,7 @@
     <a href="#results">Results</a>
     <a href="#demak">Case studies</a>
     <a href="#risk">Flood risk</a>
+    <a href="#region">New area</a>
     <a href="#limits">Limits</a>
   </nav>
   <span id="status" class="status" title="Model server status">connecting…</span>
@@ -285,8 +286,91 @@
     </div>
   </section>
 
+  <!-- ---------------------------------------------------------- new area -->
+  <section id="region">
+    <h2>Test a new area</h2>
+    <p class="sub">One run, start to finish, on this laptop: the radar model (E1) maps the water on the flood date,
+      permanent water and water that was already there are removed, then water high above the nearest river
+      (HAND &gt; <span id="rg-hand">15</span> m) is dropped as false water. Separately, the susceptibility models
+      rate every 30 m cell from the landscape alone (elevation, slope, height above the river, drainage area,
+      distance to a river and land cover), without looking at the radar. Then we check how much of the real
+      flood fell where they said.</p>
+    <div class="map-tools">
+      <label>Area <select id="rg-select" aria-label="Prepared area"></select></label>
+      <button id="rg-run" class="primary" disabled>Run</button>
+      <button id="rg-refresh" class="small" disabled title="Ignore the saved result and run everything again">Run again (no cache)</button>
+      <a id="rg-dl" class="button hidden" download>Download results (ZIP of GeoTIFFs)</a>
+    </div>
+    <p class="msg" id="rg-msg" role="status"></p>
+    <p class="msg warn hidden" id="rg-trained"></p>
+    <div id="rg-body" class="hidden">
+      <p class="meta" id="rg-meta"></p>
+      <div class="tiles">
+        <div class="tile"><span class="tile-num" id="rg-new">–</span><span class="tile-lab">new flood water (radar), after the HAND filter</span></div>
+        <div class="tile"><span class="tile-num" id="rg-new-raw">–</span><span class="tile-lab">new flood water before the HAND filter</span></div>
+        <div class="tile"><span class="tile-num" id="rg-zone">–</span><span class="tile-lab">high-risk zone: the 20% of land the CNN rates most at risk</span></div>
+        <div class="tile"><span class="tile-num" id="rg-capture">–</span><span class="tile-lab">of the real flood fell inside that zone (a random map: 20%)</span></div>
+      </div>
+      <ul class="msg warn hidden" id="rg-warn"></ul>
+      <div class="panels rg-panels">
+        <figure><div class="img-box"><img id="rg-im-flood" alt="Radar flood map"></div>
+          <figcaption>Flood water seen by radar (E1)</figcaption></figure>
+        <figure><div class="img-box"><img id="rg-im-cnn" alt="Flood potential, CNN"></div>
+          <figcaption>Flood potential · <b>CNN</b> (main model) <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
+        <figure><div class="img-box"><img id="rg-im-lr" alt="Flood potential, logistic regression"></div>
+          <figcaption>Flood potential · logistic regression (baseline)</figcaption></figure>
+      </div>
+      <ul class="legend">
+        <li><i style="background:var(--new)"></i>new flood water</li>
+        <li><i style="background:var(--perm)"></i>water already there (permanent or before the flood)</li>
+        <li><i style="background:#a35fc4"></i>dropped by the HAND filter</li>
+        <li><i style="background:var(--nodata)"></i>no radar data; on the potential maps, permanent water (not ranked)</li>
+        <li><i style="background:linear-gradient(90deg,#fbf3ec,#f49565,#74290c)"></i>lower → higher flood potential (rank within this area)</li>
+        <li><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: edge of the top-20% zone</li>
+      </ul>
+      <div class="two-col">
+        <div>
+          <h3>Potential vs the real flood</h3>
+          <div class="compare-view" id="rg-view">
+            <img id="rg-a" alt="Flood potential (CNN)">
+            <img id="rg-b" alt="Radar flood map" class="top">
+            <input type="range" min="0" max="100" value="50" class="slider" id="rg-slider" aria-label="Potential vs flood slider">
+            <span class="tag left">potential (CNN)</span><span class="tag right">radar flood</span>
+          </div>
+        </div>
+        <div>
+          <h3>How well did the potential map predict this flood?</h3>
+          <div id="rg-scores"></div>
+          <p class="note" id="rg-score-note">AUC 0.5 = guessing, 1 = perfect. "In top 20%" = the share of flooded
+            30 m cells inside the 20% of cells the model rates most at risk. Flooded = at least half of a cell's
+            10 m pixels are new flood water.</p>
+          <p class="note"><b>The CNN is the main model and logistic regression is the baseline</b>, as Otsu
+            thresholding is for water detection. Be aware that on the three Kalimantan floods (Flood risk, above), the simpler
+            logistic regression transferred better: AUC 0.83 / 0.96 / 0.90 against the CNN's 0.77 / 0.89 / 0.87.
+            With a single training event, the CNN learns Demak-specific patterns. It would need more events to train on.</p>
+          <h3 class="h3gap">Time per step</h3>
+          <div id="rg-times"></div>
+          <p class="note" id="rg-time-note"></p>
+        </div>
+      </div>
+    </div>
+    <div class="cards">
+      <article class="card"><h3>Trained in one place</h3><p>The susceptibility models were trained on a single
+        flood: Demak wave 1, a flat coastal rice plain. They have been checked on Demak wave 2 and on three
+        Kalimantan lowlands, never in hilly terrain. Elevation and slope are clipped to Demak's range.</p></article>
+      <article class="card"><h3>Radar has blind spots</h3><p>Radar sees little water between buildings and under
+        forest, so in dense cities and forests the flood map, and the score built on it, undercount.</p></article>
+      <article class="card"><h3>Potential, not a flood line</h3><p>The potential map ranks places by how likely
+        they are to go under. It is not a forecast of where the water will stop. The top 20% is relative to this
+        box: every box has one, even if nothing in it floods.</p></article>
+      <article class="card"><h3>New water isn't always flood</h3><p>Without a pre-flood scene, flooded paddies, fish
+        ponds and seasonal ponding count as new water. Even with one, the labels come from the radar model
+        (land IoU about 0.5 against optical), so its errors become noise in the score.</p></article>
+    </div>
+  </section>
+
   <!-- ------------------------------------------------------------- limits -->
-  <section id="limits">
+  <section id="limits" class="band">
     <h2>What this can't tell you</h2>
     <div class="cards">
       <article class="card"><h3>No ground truth for the case studies</h3><p>There are no hand labels for Demak or South Kalimantan. The optical

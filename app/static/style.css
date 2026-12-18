@@ -182,3 +182,12 @@ tr.best td { font-weight: 650; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
   .topbar nav { display: none; }
 }
+
+/* ---------------------------------------------------------------- test a new area */
+.ramp.risk { background: linear-gradient(90deg, #fbf3ec, #fbd9c4, #f8b994, #f49565, #ec6c35, #cf511c, #a33e14, #74290c); }
+.rg-panels { margin-top: 8px; }
+.rg-panels .img-box img { object-fit: contain; image-rendering: auto; }
+ul.msg.warn { list-style: disc; padding-left: 28px; }
+ul.msg.warn li { margin: 2px 0; }
+#rg-view { max-width: 640px; }
+#region .tiles { margin-top: 12px; }

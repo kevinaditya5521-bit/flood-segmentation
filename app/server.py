@@ -274,6 +274,155 @@ def samples():
     return [{"name": p.name, "mb": p.stat().st_size / 1e6} for p in sorted(SAMPLES.glob("*.tif"))]
 
 
+# --------------------------------------------------------------------------- test a new area (src/region.py)
+
+REGION_CACHE_VERSION = 1   # bump when the response format or the pipeline changes
+
+
+@lru_cache(maxsize=1)
+def susceptibility_bundle():
+    from src.susceptibility import MODEL_DIR, load_saved_model
+
+    try:
+        return load_saved_model(MODEL_DIR, device())
+    except FileNotFoundError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+def _region_cache_key(name: str) -> str:
+    import hashlib
+
+    from src import region as rg
+    from src.susceptibility import MODEL_DIR
+
+    parts = [str(REGION_CACHE_VERSION), json.dumps(rg.get_region(name, rg.REGIONS_ROOT), sort_keys=True)]
+    meta = MODEL_DIR / "model.json"
+    parts.append(meta.read_text(encoding="utf-8") if meta.exists() else "")
+    parts.append(f"{rg.HAND_MAX_M}|{rg.JRC_OCCURRENCE_MIN}|{rg.TOP_FRAC}")
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+
+
+def _region_public(meta: dict) -> dict:
+    keys = ("name", "title", "short", "bbox", "flood_date", "before_date", "timezone", "source", "verified",
+            "verification", "notes", "trained_here")
+    return {k: meta.get(k) for k in keys}
+
+
+@app.get("/api/regions")
+def regions():
+    from src import region as rg
+
+    out = []
+    for name, meta in rg.list_regions(rg.REGIONS_ROOT).items():
+        cache = rg.CACHE_ROOT / name / "web.json"
+        cached = False
+        if cache.exists():
+            try:
+                cached = json.loads(cache.read_text(encoding="utf-8")).get("cache_key") == _region_cache_key(name)
+            except (OSError, json.JSONDecodeError):
+                cached = False
+        out.append(_region_public(meta) | {"cached": cached})
+    return out
+
+
+class RegionRequest(BaseModel):
+    name: str
+    refresh: bool = False
+
+
+def _region_images(s: dict) -> dict:
+    from app.render import flood_map, risk_map
+
+    a = s["arrays"]
+    already = a["permanent"] == 1
+    if a["before"] is not None:
+        already = already | (a["before"] == 1)
+    already &= a["water"] == 1
+    raw, _ = _read_s1(a["s1_flood"])
+    vh = raw[S1_BANDS.index("VH")][:a["flood"].shape[0], :a["flood"].shape[1]]
+    imgs = {
+        "flood": data_url(flood_map(thin(a["flood"], DISPLAY_PX), thin(already, DISPLAY_PX), thin(a["removed_hand"], DISPLAY_PX))),
+        "radar": data_url(sar_grey(thin(vh, DISPLAY_PX))),
+    }
+    for k in ("cnn", "logreg"):
+        imgs[f"risk_{k}"] = data_url(risk_map(thin(a[f"rank_{k}"], DISPLAY_PX), thin(a[f"zone_{k}"], DISPLAY_PX)))
+    return imgs
+
+
+@app.post("/api/region/run")
+def region_run(req: RegionRequest):
+    """Flood map + susceptibility for a prepared region (data/regions/<name>/); cached per region."""
+    from src import region as rg
+
+    try:
+        meta = rg.get_region(req.name, rg.REGIONS_ROOT)   # lookup in the list: names never become paths
+    except KeyError:
+        raise HTTPException(404, f"unknown region {req.name!r}") from None
+    name = meta["name"]
+    cache = rg.CACHE_ROOT / name / "web.json"
+    key = _region_cache_key(name)
+    if cache.exists() and not req.refresh:
+        t0 = time.perf_counter()
+        try:
+            out = json.loads(cache.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            out = {}
+        if out.get("cache_key") == key:
+            out["cached"] = True
+            out["cache_ms"] = (time.perf_counter() - t0) * 1000
+            return out
+    load = {}
+    t0 = time.perf_counter()
+    loaded = get_models("e1_unet_s1")
+    _loaded.add("e1_unet_s1")
+    load["load_e1"] = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    bundle = susceptibility_bundle()
+    load["load_susceptibility"] = time.perf_counter() - t0
+    try:
+        with _model_lock:   # one GPU job at a time
+            s = rg.run_region(name, loaded, bundle, rg.CACHE_ROOT / name, rg.REGIONS_ROOT, rg.DATA_ROOT, log=lambda *_: None)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(400, str(e)) from None
+    t0 = time.perf_counter()
+    images = _region_images(s)
+    render_s = time.perf_counter() - t0
+    s.pop("arrays")
+    s["timings_s"] = load | s["timings_s"] | {"render": render_s}
+    s["timings_s"]["total"] = sum(v for k, v in s["timings_s"].items() if k != "total")
+    out = s | {"region_meta": _region_public(meta), "images": images, "device": str(device()),
+               "download": f"/api/region/{name}/download", "cache_key": key, "cached": False}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(out), encoding="utf-8")
+    return out
+
+
+@app.get("/api/region/{name}/download")
+def region_download(name: str):
+    """ZIP of the region's result GeoTIFFs + summary.json (after /api/region/run)."""
+    import io
+    import zipfile
+
+    from src import region as rg
+
+    if name not in rg.list_regions(rg.REGIONS_ROOT):
+        raise HTTPException(404, "unknown region")
+    d = rg.CACHE_ROOT / name
+    summary = d / "summary.json"
+    if not summary.exists():
+        raise HTTPException(404, "no results yet; run the region first")
+    files = json.loads(summary.read_text(encoding="utf-8")).get("files", {})
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(summary, "summary.json")
+        for fname in files.values():
+            p = d / Path(fname).name   # names from our own summary, still kept inside the folder
+            if p.exists():
+                z.write(p, p.name)
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}_results.zip"'})
+
+
 @app.middleware("http")
 async def _revalidate_static(request, call_next):
     """Make browsers re-check the page, script and data on each load, so a rebuild always shows."""
