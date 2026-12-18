@@ -196,3 +196,4 @@ ul.msg.warn li { margin: 2px 0; }
 /* ---------------------------------------------------------------- Demak: new vs repeat */
 .nvr-panels .img-box img { object-fit: contain; image-rendering: auto; }
 .nvr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-top: 18px; }
+button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }

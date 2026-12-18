@@ -176,17 +176,18 @@
     <p class="sub" id="ev-summary"></p>
     <p class="msg err hidden" id="ev-unverified">The dates for this event come from the radar data itself and
       haven't yet been checked against official reports.</p>
+    <ul class="msg warn hidden" id="ev-notes"></ul>
     <p class="msg warn hidden" id="ev-hard">Hard case: radar is known to miss much of this flood (water under
       forest, between buildings and in narrow valleys). Read the maps as a lower bound, not the flood extent.</p>
 
-    <div class="chart-card">
+    <div class="chart-card" id="ev-timeline">
       <h3 class="chart-title">Water outside permanent water bodies, per radar pass (km²)</h3>
       <div id="water-chart" class="chart" role="img" aria-label="Water extent per radar date"></div>
       <h3 class="chart-title">Daily rainfall, CHIRPS (mm)</h3>
       <div id="rain-chart" class="chart short" role="img" aria-label="Daily rainfall"></div>
       <div class="tooltip hidden" id="tl-tip"></div>
     </div>
-    <details class="table-view"><summary>Show as a table</summary><div id="demak-table"></div></details>
+    <details class="table-view" id="ev-table"><summary>Show as a table</summary><div id="demak-table"></div></details>
 
     <h3 class="h3gap">Explore the maps</h3>
     <p class="sub">Drag the slider to compare two layers. Scroll or use + / − to zoom, and drag to pan.</p>
@@ -211,7 +212,7 @@
     </div>
 
     <div class="cards" id="change-cards"></div>
-    <div class="two-col">
+    <div class="two-col" id="ev-optical">
       <div>
         <h3>Agreement with optical (clear pixels)</h3>
         <div id="agree-table"></div>
@@ -279,6 +280,7 @@
           <span class="event-tabs hidden" id="nvr-tabs" role="tablist" aria-label="Area"></span>
         </div>
         <p class="sub" id="nvr-intro"></p>
+        <div class="map-tools"><span class="note">Potential map:</span><span class="presets" id="nvr-models" role="group" aria-label="Potential map"></span></div>
         <ul class="msg warn hidden" id="nvr-notes"></ul>
         <div class="panels nvr-panels">
           <figure><div class="img-box"><img id="nvr-w1" alt="Wave 1 flooding, 9 Feb"></div>

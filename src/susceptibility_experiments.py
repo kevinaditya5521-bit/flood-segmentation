@@ -415,11 +415,12 @@ def _no_nan(obj):
 
 
 DEMAK_PANEL = {
-    "key": "demak_2024", "json": "demak_new_vs_repeat.json", "tab": "Demak 2024",
+    "key": "demak_2024", "json": "demak_new_vs_repeat.json", "tab": "Demak 2024 · 28 Mar",
     "title": "Did it predict new places, or just remember wave 1?",
     "intro": "Most of wave 2 flooded land that stayed dry in wave 1, so a map that only remembered wave 1 would miss "
-             "it. Left: what the model learned from. Middle: the CNN's flood potential, from the landscape alone. "
-             "Right: wave 2, split into places that flooded again and places that flooded for the first time.",
+             "it. Left: what the model learned from (wave 1). Middle: the flood potential from the landscape alone "
+             "(main model: Ensemble of CNN + logistic regression; switch to compare). Right: wave 2 (28 Mar), split "
+             "into places that flooded again and places that flooded for the first time.",
     "first": "wave 1", "second": "wave 2", "first_date": "2024-02-09", "second_date": "2024-03-28",
     "baseline_date": "2024-01-28", "second_baseline_date": "2024-01-28",
     "model": "main model (trained on Demak wave 1 only): CNN 3 seeds + logistic regression", "notes": [],
@@ -429,9 +430,11 @@ DEMAK_PANEL = {
 CIREBON_PANEL = {
     "key": "cirebon_2025_12", "json": "cirebon_new_vs_repeat.json", "tab": "Cirebon 2025",
     "title": "Did it predict new places, or just remember the January flood?",
-    "intro": "A model trained only on Cirebon's January 2025 flood, asked where its second flood (13-15 December "
-             "2025) would go. Left: what the model learned from. Middle: its flood potential, from the landscape "
-             "alone. Right: December, split into places that flooded again and places that flooded for the first time.",
+    "intro": "A model trained only on Cirebon's January 2025 flood, asked where its December flood (13-15 December "
+             "2025) would go. Left: what the model learned from (the January flood). Middle: the flood potential "
+             "from the landscape alone (main model: Ensemble of CNN + logistic regression; switch to compare). "
+             "Right: the December flood, split into places that flooded again and places that flooded for the "
+             "first time.",
     "first": "January", "second": "December", "first_date": "2025-01-18", "second_date": "2025-12-17",
     "baseline_date": "2024-12-25", "second_baseline_date": "2025-11-11",
     "model": "Cirebon model (trained on the January 2025 flood only): CNN 3 seeds + logistic regression",
@@ -440,7 +443,19 @@ CIREBON_PANEL = {
               "descending track 149 (morning, four days after the flood began).",
               "January was rice-planting season, so the training labels include a lot of paddy water."],
 }
-PANELS = {"demak": DEMAK_PANEL, "cirebon": CIREBON_PANEL}
+DEMAK16_PANEL = {
+    **DEMAK_PANEL, "key": "demak_2024_16mar", "json": "demak16_new_vs_repeat.json",
+    "tab": "Demak 2024 · 16 Mar (rain flood)",
+    "intro": "Wave 2 began with heavy rain before breach 2: by 16 Mar the plain was already flooded, the widest water "
+             "of the event. Left: what the model learned from (wave 1). Middle: the flood potential from the "
+             "landscape alone (main model: Ensemble of CNN + logistic regression; switch to compare). Right: the "
+             "16 Mar rain flood (against 28 Jan), split into places that flooded again (also in wave 1) and places "
+             "that flooded for the first time.",
+    "second": "wave 2 (16 Mar)", "second_date": "2024-03-16",
+}
+PANELS = {"demak": DEMAK_PANEL, "demak16": DEMAK16_PANEL, "cirebon": CIREBON_PANEL}
+PANEL_ORDER = ["demak_2024", "demak_2024_16mar", "cirebon_2025_12"]   # tab order on the website
+PANEL_KINDS = ("ensemble", "cnn", "logreg")                            # the maps a visitor can switch between
 
 
 def first_second_case(first: str, second: str, loaded_e1, second_root: Path | None = None) -> dict:
@@ -480,18 +495,17 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
 
     from src.susceptibility import MAIN_MAP
 
-    main = MAIN_MAP if MAIN_MAP in ("cnn", "ensemble") else "ensemble"   # the panel's map and headline cards
-    zones, cards = {}, {}
+    main = MAIN_MAP if MAIN_MAP in PANEL_KINDS else "ensemble"   # the panel's default map and cards
+    zones, cards = {kind: {} for kind in PANEL_KINDS}, {}
     for f in fracs:
         key = f"top{int(round(f * 100))}"
-        z_cnn = zone_stats(maps["cnn"], y1, y2, universe, f)
-        z_ens = zone_stats(maps["ensemble"], y1, y2, universe, f)
-        zones[key] = {"cnn": z_cnn.pop("zone"), "ensemble": z_ens.pop("zone")}[main]
+        cards[key] = {"frac": f}
+        for kind in PANEL_KINDS:
+            z = zone_stats(maps[kind], y1, y2, universe, f)
+            zones[kind][key] = z.pop("zone")
+            cards[key][kind] = {"new_flood_captured": capture_new(maps[kind], f, False), **z}
         z_memo = zone_stats(memo, y1, y2, universe, f, ties=True)
-        cards[key] = {"frac": f,
-                      "cnn": {"new_flood_captured": capture_new(maps["cnn"], f, False), **z_cnn},
-                      "ensemble": {"new_flood_captured": capture_new(maps["ensemble"], f, False), **z_ens},
-                      "memorizer": {"new_flood_captured": capture_new(memo, f, True), **z_memo}}
+        cards[key]["memorizer"] = {"new_flood_captured": capture_new(memo, f, True), **z_memo}
 
     d = Path(assets) / panel["key"]
     d.mkdir(parents=True, exist_ok=True)
@@ -505,19 +519,20 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
 
     w1 = base_rgb()
     w1[y1 == 1] = hex_rgb("#2a78d6")
-    rank = rg.rank_within(maps[main], universe)
-    risk = prob_map(rank, ramp_hex=RISK_RAMP)
-    k = max(1, int(np.ceil(max(rank.shape) / layer_px)))
-    risk_t = thin(risk, layer_px).copy()
-    for key, color in (("top20", "#ffffff"), ("top10", "#ffd84d")):
-        if key in zones:
-            risk_t[zone_outline(thin(zones[key], layer_px))] = hex_rgb(color)
+    k = max(1, int(np.ceil(max(y1.shape) / layer_px)))
+    risk_files = {}
+    for kind in PANEL_KINDS:
+        risk_t = thin(prob_map(rg.rank_within(maps[kind], universe), ramp_hex=RISK_RAMP), layer_px).copy()
+        for key, color in (("top20", "#ffffff"), ("top10", "#ffd84d")):
+            if key in zones[kind]:
+                risk_t[zone_outline(thin(zones[kind][key], layer_px))] = hex_rgb(color)
+        risk_files[kind] = f"nvr_risk_{kind}.png"
+        (d / risk_files[kind]).write_bytes(png_bytes(risk_t))
     w2 = base_rgb()
     w2[(y2 == 1) & (y1 == 1)] = hex_rgb("#1b3a5c")
     w2[(y2 == 1) & (y1 != 1)] = hex_rgb("#eb6834")
-    files = {"wave1": "nvr_wave1.png", "risk": f"nvr_risk_{main}.png", "wave2": "nvr_wave2.png"}
+    files = {"wave1": "nvr_wave1.png", "risk": risk_files[main], "wave2": "nvr_wave2.png"}
     (d / files["wave1"]).write_bytes(png_bytes(thin(w1, layer_px)))
-    (d / files["risk"]).write_bytes(png_bytes(risk_t))
     (d / files["wave2"]).write_bytes(png_bytes(thin(w2, layer_px)))
     sub = res[wave2]["subsets"]
     out = {"event": panel["key"], "tab": panel["tab"], "title": panel["title"], "intro": panel["intro"],
@@ -527,21 +542,21 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
            "model": panel["model"], "notes": panel["notes"], "thin": k, "main": main,
            "ensemble_cnn_weight": ENSEMBLE_CNN_WEIGHT,
            "images": {k2: f"assets/{panel['key']}/{v}" for k2, v in files.items()},
+           "risk_images": {kind: f"assets/{panel['key']}/{f}" for kind, f in risk_files.items()},
+           "kinds": list(PANEL_KINDS),
            "cards": cards, "iou_wave1_wave2": res[wave2]["iou_wave1_wave2"],
            "share_of_wave2_also_wave1": res[wave2]["share_of_wave2_also_wave1"],
            "cells": {"new": sub["new"]["flooded_cells"], "repeat": sub["repeat"]["flooded_cells"],
                      "new_km2": sub["new"]["flooded_km2"], "repeat_km2": sub["repeat"]["flooded_km2"]},
-           "new_flood_auc": {"cnn": sub["new"]["cnn"]["auc"], "logreg": sub["new"]["logreg"]["auc"],
-                             "memorizer": sub["new"]["memorizer"]["auc"]},
+           "new_flood_auc": {kind: sub["new"][kind]["auc"] for kind in (*PANEL_KINDS, "memorizer")},
            "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water against the pre-flood "
                    "scene (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked "
-                   "land by the CNN."}
+                   "land by the selected map."}
     (Path(assets) / panel["json"]).write_text(json.dumps(_no_nan(out), indent=1, default=float), encoding="utf-8")
     idx_path = Path(assets) / "new_vs_repeat_panels.json"
     idx = json.loads(idx_path.read_text(encoding="utf-8")) if idx_path.exists() else []
     idx = [i for i in idx if i["json"] != panel["json"]] + [{"key": panel["key"], "tab": panel["tab"], "json": panel["json"]}]
-    order = {"demak_2024": 0}
-    idx.sort(key=lambda i: order.get(i["key"], 1))
+    idx.sort(key=lambda i: PANEL_ORDER.index(i["key"]) if i["key"] in PANEL_ORDER else len(PANEL_ORDER))
     idx_path.write_text(json.dumps(idx, indent=1), encoding="utf-8")
     return out
 
@@ -634,18 +649,24 @@ def main() -> None:
             panel = web_panel(load_saved_model(model_dir(args.models[0]), device), case, REPO / "app" / "static" / "assets",
                               "first", "second", panel=PANELS[args.panel])
             for key, c in panel["cards"].items():
-                print(f"panel {key}: new in zone CNN {c['cnn']['new_flood_captured']:.1%} (memo "
-                      f"{c['memorizer']['new_flood_captured']:.1%}) | dry {c['cnn']['dry_share']:.1%} | hit "
-                      f"{c['cnn']['hit_rate']:.1%} (memo {c['memorizer']['hit_rate']:.1%}) vs chance {c['cnn']['base_rate']:.1%}")
+                for kind in (*PANEL_KINDS, "memorizer"):
+                    z = c[kind]
+                    hit = "–" if z["hit_rate"] is None or not np.isfinite(z["hit_rate"]) else f"{z['hit_rate']:.1%}"
+                    print(f"  panel {key} {kind:9s} new in zone {z['new_flood_captured']:.1%} | dry in first "
+                          f"{z['dry_share']:.1%} | hit {hit} | chance {z['base_rate']:.1%}")
         return
     if args.web_panel:
         device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        out = web_panel(load_saved_model(MODEL_DIR, device), demak_masks_case(), REPO / "app" / "static" / "assets")
-        for key, c in out["cards"].items():
-            m, z = c["memorizer"], c["cnn"]
-            print(f"{key}: new flood in zone CNN {z['new_flood_captured']:.1%} (memorizer {m['new_flood_captured']:.1%}) | "
-                  f"zone dry in wave 1 CNN {z['dry_share']:.1%} (memo {m['dry_share']:.1%}) | of those flooded in wave 2 "
-                  f"CNN {z['hit_rate']:.1%} (memo {m['hit_rate']:.1%}) vs chance {z['base_rate']:.1%}")
+        bundle, case = load_saved_model(MODEL_DIR, device), demak_masks_case()
+        for wave2, panel in (("during2", DEMAK_PANEL), ("before2", DEMAK16_PANEL)):
+            out = web_panel(bundle, case, REPO / "app" / "static" / "assets", "during", wave2, panel=panel)
+            print(f"== {panel['tab']}")
+            for key, c in out["cards"].items():
+                for kind in (*PANEL_KINDS, "memorizer"):
+                    z = c[kind]
+                    hit = "–" if z["hit_rate"] is None or not np.isfinite(z["hit_rate"]) else f"{z['hit_rate']:.1%}"
+                    print(f"  {key} {kind:9s} new in zone {z['new_flood_captured']:.1%} | dry in first {z['dry_share']:.1%} "
+                          f"| hit {hit} | chance {z['base_rate']:.1%}")
         print("wrote", REPO / "app" / "static" / "assets" / "demak_new_vs_repeat.json")
         return
     if args.new_vs_repeat:

@@ -644,3 +644,48 @@ def test_main_map_is_named_in_one_place(region_dirs, bundle, monkeypatch, tmp_pa
                        panel=sx.CIREBON_PANEL)
     assert out["main"] == su.MAIN_MAP and out["images"]["risk"].endswith(f"nvr_risk_{su.MAIN_MAP}.png")
     assert {"cnn", "ensemble", "memorizer"} <= set(out["cards"]["top20"])
+
+
+# --------------------------------------------------------------------------- Case studies tab for prepared regions
+
+
+def test_change_from_masks_follows_the_region_rule():
+    from app.build_region_case import change_from_masks
+
+    before = np.array([[1, 0, 0, 0, 1, MASK_NODATA]], np.uint8)
+    water = np.array([[1, 1, 1, 0, 0, 1]], np.uint8)
+    perm = np.array([[0, 0, 0, 0, 0, 0]], np.uint8)
+    hand = np.array([[0, 0, 30, 0, 0, 0]], np.float32)
+    c = change_from_masks(before, water, perm, hand)
+    # already water | new | new but high above the river -> dry | dry | receded | no data
+    assert c.tolist() == [[1, 2, 0, 0, 3, MASK_NODATA]]
+
+
+def test_build_region_case_writes_one_event(region_dirs, bundle, monkeypatch, tmp_path):
+    from app import build_region_case as brc
+
+    data, root, cache = region_dirs
+    d = make_region(root, name="area")
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "events.json").write_text(json.dumps([{"event": "demak_2024", "short": "Demak 2024", "title": "x"}]))
+    spec = {**brc.CIREBON_CASE, "event": "area_case", "short": "Area",
+            "phases": {"before_jan": (d / "s1_before.tif", "2024-12-25", "before"), "jan": (d / "s1_flood.tif", "2025-01-18", "flood")},
+            "changes": {"january": ("before_jan", "jan")}, "permanent": d / "jrc.tif", "terrain": d / "terrain.tif",
+            "map_presets": [["January: before vs during", "water_before_jan", "water_jan"]]}
+    out = brc.build_region_case(spec, FAKE_E1, assets, log=lambda *_: None)
+    assert {l["id"] for l in out["layers"]} == {"water_before_jan", "sar_before_jan", "water_jan", "sar_jan"}
+    for l in out["layers"] + out["changes"]:
+        assert (assets / l["file"].removeprefix("assets/")).exists()
+    # the change map's new flood water equals the region pipeline's (Test a new area) number
+    s = rg.run_region("area", FAKE_E1, load_saved_model(bundle[0], CPU), None, root, data, log=lambda *_: None)
+    jan = out["changes"][0]["areas_km2"]["new flood water"]
+    assert abs(jan - s["areas_km2"]["new_water_hand_km2"]) < 1e-9
+    row = next(r for r in out["water_table"] if r["phase"] == "jan")
+    assert jan > 0 and abs(row["new_vs_before_km2"] - jan) < 1e-9
+    ev = json.loads((assets / "events.json").read_text())
+    assert [e["event"] for e in ev] == ["demak_2024", "area_case"]
+    brc.build_region_case(spec, FAKE_E1, assets, log=lambda *_: None)            # rebuilding adds no duplicate
+    assert len(json.loads((assets / "events.json").read_text())) == 2
+    assert out["hide_timeline"] and out["show_year"] and out["notes_box"]

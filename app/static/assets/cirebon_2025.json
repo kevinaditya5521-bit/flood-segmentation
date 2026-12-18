@@ -1,0 +1,206 @@
+{
+ "event": "cirebon_2025",
+ "title": "Cirebon, West Java: two floods in 2025 (January and December)",
+ "short": "Cirebon 2025",
+ "summary": "Two floods in the same box, eleven months apart. In January 2025 (17-18 Jan) rivers overflowed in Kota and Kabupaten Cirebon, which BPBD Kota called the worst flood in five years. In December 2025 (13-15 Dec) 22 villages in 10 districts flooded, including Arjawinangun, Panguragan and Gunung Jati. Each flood is compared with its own dry scene before it, with the radar model (E1).",
+ "description": "Box [108.35, -6.80, 108.80, -6.35]: Kota Cirebon and the north of the regency. January: Sentinel-1A ascending track 25 (18:07 local time); December: descending track 149 (05:25).",
+ "verified": true,
+ "hard_case": false,
+ "bbox": [
+  108.35,
+  -6.8,
+  108.8,
+  -6.35
+ ],
+ "timezone": {
+  "name": "WIB",
+  "utc_offset": 7
+ },
+ "baseline": "before_jan",
+ "markers": [],
+ "phases": [
+  "before_jan",
+  "jan",
+  "before_dec",
+  "dec",
+  "dec29"
+ ],
+ "phase_labels": {
+  "before_jan": "before January flood",
+  "jan": "January flood",
+  "before_dec": "before December flood",
+  "dec": "December flood",
+  "dec29": "likely mixed with planting water"
+ },
+ "notes": {},
+ "water_table": [
+  {
+   "phase": "before_jan",
+   "date": "2024-12-25",
+   "label": "before January flood",
+   "local_time": "2024-12-25",
+   "water_outside_permanent_km2": 277.1705154269045,
+   "new_vs_before_km2": null,
+   "nodata_frac": 0.0
+  },
+  {
+   "phase": "jan",
+   "date": "2025-01-18",
+   "label": "January flood",
+   "local_time": "2025-01-18",
+   "water_outside_permanent_km2": 452.3676818874866,
+   "new_vs_before_km2": 189.16167385242974,
+   "nodata_frac": 0.0
+  },
+  {
+   "phase": "before_dec",
+   "date": "2025-11-11",
+   "label": "before December flood",
+   "local_time": "2025-11-11",
+   "water_outside_permanent_km2": 229.77466184868103,
+   "new_vs_before_km2": null,
+   "nodata_frac": 0.0
+  },
+  {
+   "phase": "dec",
+   "date": "2025-12-17",
+   "label": "December flood",
+   "local_time": "2025-12-17",
+   "water_outside_permanent_km2": 264.5417728208298,
+   "new_vs_before_km2": 41.09269641376163,
+   "nodata_frac": 0.0
+  },
+  {
+   "phase": "dec29",
+   "date": "2025-12-29",
+   "label": "likely mixed with planting water",
+   "local_time": "2025-12-29",
+   "water_outside_permanent_km2": 322.8344295957327,
+   "new_vs_before_km2": 95.48272999427873,
+   "nodata_frac": 0.0
+  }
+ ],
+ "rainfall": [],
+ "agreement": [],
+ "optical": [],
+ "layers": [
+  {
+   "id": "water_before_jan",
+   "phase": "before_jan",
+   "kind": "water",
+   "file": "assets/cirebon_2025/water_before_jan.png"
+  },
+  {
+   "id": "sar_before_jan",
+   "phase": "before_jan",
+   "kind": "sar",
+   "file": "assets/cirebon_2025/sar_before_jan.jpg"
+  },
+  {
+   "id": "water_jan",
+   "phase": "jan",
+   "kind": "water",
+   "file": "assets/cirebon_2025/water_jan.png"
+  },
+  {
+   "id": "sar_jan",
+   "phase": "jan",
+   "kind": "sar",
+   "file": "assets/cirebon_2025/sar_jan.jpg"
+  },
+  {
+   "id": "water_before_dec",
+   "phase": "before_dec",
+   "kind": "water",
+   "file": "assets/cirebon_2025/water_before_dec.png"
+  },
+  {
+   "id": "sar_before_dec",
+   "phase": "before_dec",
+   "kind": "sar",
+   "file": "assets/cirebon_2025/sar_before_dec.jpg"
+  },
+  {
+   "id": "water_dec",
+   "phase": "dec",
+   "kind": "water",
+   "file": "assets/cirebon_2025/water_dec.png"
+  },
+  {
+   "id": "sar_dec",
+   "phase": "dec",
+   "kind": "sar",
+   "file": "assets/cirebon_2025/sar_dec.jpg"
+  },
+  {
+   "id": "water_dec29",
+   "phase": "dec29",
+   "kind": "water",
+   "file": "assets/cirebon_2025/water_dec29.png"
+  },
+  {
+   "id": "sar_dec29",
+   "phase": "dec29",
+   "kind": "sar",
+   "file": "assets/cirebon_2025/sar_dec29.jpg"
+  }
+ ],
+ "changes": [
+  {
+   "id": "change_january",
+   "wave": "january",
+   "from": "before_jan",
+   "to": "jan",
+   "file": "assets/cirebon_2025/change_january.png",
+   "note": "New water against 25 Dec 2024, ascending track 25. Mostly on rice fields west of the city; little is seen in Kota Cirebon itself, where radar misses water between buildings.",
+   "areas_km2": {
+    "permanent / already water": 1569.1667547104148,
+    "new flood water": 189.16167385242974,
+    "water receded": 14.548005961630535
+   },
+   "nodata_km2": 0.0
+  },
+  {
+   "id": "change_december",
+   "wave": "december",
+   "from": "before_dec",
+   "to": "dec",
+   "file": "assets/cirebon_2025/change_december.png",
+   "note": "New water against 11 Nov 2025, descending track 149, four days after the flood began. A weak signal: part of the water may already have drained.",
+   "areas_km2": {
+    "permanent / already water": 1529.3784365374001,
+    "new flood water": 41.09269641376163,
+    "water receded": 7.046116705611901
+   },
+   "nodata_km2": 0.0
+  }
+ ],
+ "missing_inputs": [],
+ "map_presets": [
+  [
+   "January: before vs during",
+   "water_before_jan",
+   "water_jan"
+  ],
+  [
+   "December: before vs during",
+   "water_before_dec",
+   "water_dec"
+  ],
+  [
+   "January flood vs December flood",
+   "water_jan",
+   "water_dec"
+  ]
+ ],
+ "notes_box": [
+  "The labels can include rice-paddy water: about 94% of the new water falls on cropland (ESA WorldCover).",
+  "Radar sees little water among buildings, so flooding in Kota Cirebon is undercounted.",
+  "Different orbits: January is ascending track 25 (evening), December descending track 149 (morning).",
+  "29 Dec 2025 is shown for comparison only: it is probably mixed with late-December planting water."
+ ],
+ "show_year": true,
+ "hide_timeline": true,
+ "hide_optical": true,
+ "rule": "New flood water as in Test a new area: E1 water minus JRC permanent water, minus the water of the flood's own pre-flood scene, minus water with HAND > 15 m."
+}

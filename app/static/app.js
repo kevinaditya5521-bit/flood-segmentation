@@ -421,19 +421,23 @@ const view = { s: 1, tx: 0, ty: 0 };
 const mapState = { byId: {} };
 const changeName = (c) => (c.wave.startsWith("wave") ? `Wave ${c.wave.slice(4)}` : c.wave[0].toUpperCase() + c.wave.slice(1));
 
+// events that span two seasons show the year with their dates
+const evDay = (d, iso) => (d.show_year && iso ? `${dayLabel(iso)} ${yearOf(iso)}` : dayLabel(iso));
+
 function layerOptions(d) {
   const dates = Object.fromEntries(d.water_table.map((r) => [r.phase, r.date]));
+
   const optDate = Object.fromEntries(d.optical.map((o) => [o.phase, o.acq_time.slice(0, 10)]));
   const opts = d.layers.map((l) => {
     const when = l.kind === "optical" ? optDate[l.phase] : dates[l.phase];
     const kind = { water: "Water", sar: "Radar", optical: "Optical" }[l.kind];
-    return { id: l.id, kind: l.kind, file: l.file, text: `${kind} · ${when ? dayLabel(when) : "?"} (${d.phase_labels[l.phase]})` };
+    return { id: l.id, kind: l.kind, file: l.file, text: `${kind} · ${when ? evDay(d, when) : "?"} (${d.phase_labels[l.phase]})` };
   });
   (d.susceptibility?.layers || []).forEach((l) => opts.push({ id: l.id, kind: "susceptibility", file: l.file,
     text: `${l.text} (trained on wave 1)` }));
   (d.transfer?.layers || []).forEach((l) => opts.push({ id: l.id, kind: "susceptibility", file: l.file, text: l.text }));
   d.changes.forEach((c) => opts.push({ id: c.id, kind: "change", file: c.file,
-    text: `Change · ${changeName(c).toLowerCase()} (${dayLabel(dates[c.from])} → ${dayLabel(dates[c.to])})` }));
+    text: `Change · ${c.wave.startsWith("wave") ? changeName(c).toLowerCase() : changeName(c)} (${evDay(d, dates[c.from])} → ${evDay(d, dates[c.to])})` }));
   return opts;
 }
 
@@ -536,7 +540,7 @@ function renderCaseCards(d) {
   const cards = d.changes.map((c) => {
     const box = el("article", { class: "card" });
     const a = c.areas_km2;
-    box.appendChild(el("h3", {}, `${changeName(c)} · ${dayLabel(dates[c.from])} → ${dayLabel(dates[c.to])}`));
+    box.appendChild(el("h3", {}, `${changeName(c)} · ${evDay(d, dates[c.from])} → ${evDay(d, dates[c.to])}`));
     const p = el("p"); p.appendChild(el("b", {}, `${km2(a["new flood water"])} of new flood water`));
     p.appendChild(document.createTextNode(`; ${km2(a["permanent / already water"], 0)} permanent or already water; ${km2(a["water receded"])} receded.`));
     box.appendChild(p);
@@ -552,7 +556,7 @@ function renderCaseCards(d) {
   const ac = el("article", { class: "card" });
   ac.appendChild(el("h3", {}, "Do radar and optical agree?"));
   ac.appendChild(el("p", {}, agreeText));
-  $("change-cards").replaceChildren(...cards, ac);
+  $("change-cards").replaceChildren(...cards, ...(d.hide_optical ? [] : [ac]));
 
   const scoped = d.agreement.some((r) => r.scope === "land only") ? d.agreement.filter((r) => r.scope === "land only") : d.agreement;
   const ag = scoped.filter((r) => r.reference.startsWith("S2"));
@@ -588,7 +592,11 @@ async function selectEvent(name) {
   $("ev-summary").textContent = d.summary || d.description;
   $("ev-unverified").classList.toggle("hidden", d.verified);
   $("ev-hard").classList.toggle("hidden", !d.hard_case);
-  renderTimeline(d);
+  $("ev-notes").replaceChildren(...(d.notes_box || []).map((n) => el("li", {}, n)));
+  $("ev-notes").classList.toggle("hidden", !(d.notes_box || []).length);
+  ["ev-timeline", "ev-table"].forEach((id) => $(id).classList.toggle("hidden", !!d.hide_timeline));
+  $("ev-optical").classList.toggle("hidden", !!d.hide_optical);
+  if (!d.hide_timeline) renderTimeline(d);
   loadMaps(d);
   renderCaseCards(d);
 }
@@ -710,39 +718,47 @@ function renderTransfer(demakBest, toMap) {
 // ------------------------------------------------------------------ new places vs remembering the first flood
 const nvrState = { panels: [] };
 
-function renderNvrPanel(d) {
+function renderNvrPanel(d, kind) {
   const first = d.first || "wave 1", second = d.second || "wave 2";
-  const main = d.main && d.cards[Object.keys(d.cards)[0]][d.main] ? d.main : "cnn";
+  const kinds = (d.kinds || ["cnn"]).filter((k) => d.cards[Object.keys(d.cards)[0]][k]);
+  const main = kinds.includes(d.main) ? d.main : kinds[0];
+  const sel = kinds.includes(kind) ? kind : main;
+  nvrState.current = { d, kind: sel };
   const w = d.ensemble_cnn_weight;
+  const lab = (k) => `${potentialLabel(k, w)}${k === main ? ` · ${MAIN_TAG}` : ""}`;
+  const cap = (x) => x[0].toUpperCase() + x.slice(1);
   $("nvr-title").textContent = d.title || `Did it predict new places, or just remember ${first}?`;
   $("nvr-intro").textContent = d.intro || "";
   $("nvr-notes").replaceChildren(...(d.notes || []).map((n) => el("li", {}, n)));
   $("nvr-notes").classList.toggle("hidden", !(d.notes || []).length);
-  $("nvr-w1").src = d.images.wave1; $("nvr-risk").src = d.images.risk; $("nvr-w2").src = d.images.wave2;
-  $("nvr-cap-w1").textContent = `${first[0].toUpperCase() + first.slice(1)} flood (${dayLabel(d.wave1_date)} vs ` +
-    `${dayLabel(d.baseline_date)}): the training data`;
+  // model switch: the main model by default, the others to compare
+  $("nvr-models").replaceChildren(...kinds.map((k) => {
+    const b = el("button", { class: "small", "aria-pressed": String(k === sel) }, lab(k));
+    b.onclick = () => renderNvrPanel(d, k);
+    return b;
+  }));
+  $("nvr-w1").src = d.images.wave1; $("nvr-w2").src = d.images.wave2;
+  $("nvr-risk").src = (d.risk_images && d.risk_images[sel]) || d.images.risk;
+  $("nvr-cap-w1").textContent = `${cap(first)} flood (${dayLabel(d.wave1_date)} vs ${dayLabel(d.baseline_date)}): the training data`;
   const trained = /\(([^)]*)\)/.exec(d.model || "");
-  $("nvr-cap-risk").textContent = `Flood potential · ${potentialLabel(main, w)} · ${MAIN_TAG}` + (trained ? ` (${trained[1]})` : "");
-  $("nvr-cap-w2").textContent = `${second[0].toUpperCase() + second.slice(1)} flood (${dayLabel(d.wave2_date)} vs ` +
+  $("nvr-cap-risk").textContent = `Flood potential · ${lab(sel)}` + (trained ? ` (${trained[1]})` : "");
+  $("nvr-cap-w2").textContent = `${cap(second)} flood (${dayLabel(d.wave2_date)} vs ` +
     `${dayLabel(d.second_baseline_date || d.baseline_date)}): ${km2(d.cells.new_km2, 0)} new, ${km2(d.cells.repeat_km2, 0)} again`;
   $("nvr-lg-1").textContent = `flooded in ${first}`;
   $("nvr-lg-2").textContent = `${second}: flooded again (also in ${first})`;
   $("nvr-lg-3").textContent = `${second}: new flooding (dry in ${first})`;
-  // columns: the main model first, then the CNN (when it is not the main one) and the memorizer
-  const kinds = [main, ...["cnn"].filter((k) => k !== main)];
   const cards = Object.values(d.cards).sort((a, b) => b.frac - a.frac).map((c) => {
     const box = el("article", { class: "card" });
     const zone = pct(c.frac);
-    box.appendChild(el("h3", {}, `Top-${zone} zone (${potentialLabel(main, w)})`));
+    box.appendChild(el("h3", {}, `Top-${zone} zone · ${potentialLabel(sel, w)}`));
     const rows = [
       [`of the ${second} new flooding fell in the zone`, "new_flood_captured", `random map: ${zone}`],
       [`of the zone stayed dry in ${first} (the model's guesses for new places)`, "dry_share", ""],
-      [`of those dry-in-${first} cells flooded in ${second}`, "hit_rate", `chance: ${pct(c[main].base_rate)}`],
+      [`of those dry-in-${first} cells flooded in ${second}`, "hit_rate", `chance: ${pct(c[sel].base_rate)}`],
     ];
     box.appendChild(table([
       { label: "", render: (r) => r[0] },
-      ...kinds.filter((k) => c[k]).map((k) => ({ label: k === main ? `${potentialLabel(k, w)} · ${MAIN_TAG}` : potentialLabel(k, w),
-        num: true, render: (r) => pct(c[k][r[1]]) })),
+      { label: lab(sel), num: true, render: (r) => pct(c[sel][r[1]]) },
       { label: "Memorizer", num: true, render: (r) => pct(c.memorizer[r[1]]) },
       { label: "", render: (r) => (r[2] ? el("small", {}, r[2]) : null) },
     ], rows));
@@ -750,10 +766,10 @@ function renderNvrPanel(d) {
   });
   $("nvr-cards").replaceChildren(...cards);
   const t20 = d.cards.top20 || Object.values(d.cards)[0];
-  $("nvr-sentence").textContent = `Of the areas the main model (${potentialLabel(main, w)}) rated most at risk (top 20%) ` +
-    `that stayed dry in ${first}, ${pct(t20[main].hit_rate)} flooded in ${second} (${pct(t20[main].base_rate)} expected by chance)` +
-    (main !== "cnn" ? `; ${pct(t20.cnn.hit_rate)} for the CNN alone. ` : ". ") + `The memorizer, which ` +
-    `simply marks where ${first} flooded, can only guess new places at random (${pct(t20.memorizer.hit_rate)}).`;
+  $("nvr-sentence").textContent = `Of the areas ${potentialLabel(sel, w)}${sel === main ? ` (${MAIN_TAG})` : ""} rated most ` +
+    `at risk (top 20%) that stayed dry in ${first}, ${pct(t20[sel].hit_rate)} flooded in ${second} ` +
+    `(${pct(t20[sel].base_rate)} expected by chance). The memorizer, which simply marks where ${first} flooded, can only ` +
+    `guess new places at random (${pct(t20.memorizer.hit_rate)}).`;
   $("nvr-rule").textContent = `The memorizer is the ${first} flood map used as the prediction. ${d.rule} ` +
     `Row a uses the cells scored for new flooding (cells that flooded again are left out). Model: ${d.model}; no retraining. ` +
     `${km2(d.cells.new_km2, 0)} of new flooding (${d.cells.new.toLocaleString("en-GB")} cells of 30 m).`;
@@ -769,7 +785,7 @@ async function renderNewVsRepeat() {
   const tabs = $("nvr-tabs");
   tabs.replaceChildren(...nvrState.panels.map((p) => {
     const b = el("button", { role: "tab", "data-key": p.data.event }, p.tab);
-    b.onclick = () => renderNvrPanel(p.data);
+    b.onclick = () => renderNvrPanel(p.data, nvrState.current?.kind);
     return b;
   }));
   tabs.classList.toggle("hidden", nvrState.panels.length < 2);

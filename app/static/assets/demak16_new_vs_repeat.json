@@ -1,0 +1,119 @@
+{
+ "event": "demak_2024_16mar",
+ "tab": "Demak 2024 \u00b7 16 Mar (rain flood)",
+ "title": "Did it predict new places, or just remember wave 1?",
+ "intro": "Wave 2 began with heavy rain before breach 2: by 16 Mar the plain was already flooded, the widest water of the event. Left: what the model learned from (wave 1). Middle: the flood potential from the landscape alone (main model: Ensemble of CNN + logistic regression; switch to compare). Right: the 16 Mar rain flood (against 28 Jan), split into places that flooded again (also in wave 1) and places that flooded for the first time.",
+ "first": "wave 1",
+ "second": "wave 2 (16 Mar)",
+ "wave1_date": "2024-02-09",
+ "wave2_date": "2024-03-16",
+ "baseline_date": "2024-01-28",
+ "second_baseline_date": "2024-01-28",
+ "model": "main model (trained on Demak wave 1 only): CNN 3 seeds + logistic regression",
+ "notes": [],
+ "thin": 2,
+ "main": "ensemble",
+ "ensemble_cnn_weight": 0.5,
+ "images": {
+  "wave1": "assets/demak_2024_16mar/nvr_wave1.png",
+  "risk": "assets/demak_2024_16mar/nvr_risk_ensemble.png",
+  "wave2": "assets/demak_2024_16mar/nvr_wave2.png"
+ },
+ "risk_images": {
+  "ensemble": "assets/demak_2024_16mar/nvr_risk_ensemble.png",
+  "cnn": "assets/demak_2024_16mar/nvr_risk_cnn.png",
+  "logreg": "assets/demak_2024_16mar/nvr_risk_logreg.png"
+ },
+ "kinds": [
+  "ensemble",
+  "cnn",
+  "logreg"
+ ],
+ "cards": {
+  "top20": {
+   "frac": 0.2,
+   "ensemble": {
+    "new_flood_captured": 0.5528935600744198,
+    "frac": 0.2,
+    "zone_cells": 447619,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.8597803042319473,
+    "hit_rate": 0.5311494748657932
+   },
+   "cnn": {
+    "new_flood_captured": 0.5215890288514893,
+    "frac": 0.2,
+    "zone_cells": 447619,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.8410701958585315,
+    "hit_rate": 0.5013002053235373
+   },
+   "logreg": {
+    "new_flood_captured": 0.49191148962667064,
+    "frac": 0.2,
+    "zone_cells": 447619,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.900786159658102,
+    "hit_rate": 0.4662172719358943
+   },
+   "memorizer": {
+    "new_flood_captured": 0.19515183187165158,
+    "frac": 0.2,
+    "zone_cells": 447619,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.7897944457228133,
+    "hit_rate": 0.18519105859043042
+   }
+  },
+  "top10": {
+   "frac": 0.1,
+   "ensemble": {
+    "new_flood_captured": 0.2829560034247177,
+    "frac": 0.1,
+    "zone_cells": 223809,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.8113614733991931,
+    "hit_rate": 0.544633515061402
+   },
+   "cnn": {
+    "new_flood_captured": 0.27130593726539803,
+    "frac": 0.1,
+    "zone_cells": 223809,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.7657824305546247,
+    "hit_rate": 0.5482848957634388
+   },
+   "logreg": {
+    "new_flood_captured": 0.2516112995598585,
+    "frac": 0.1,
+    "zone_cells": 223809,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.8984714645076829,
+    "hit_rate": 0.4788150343634067
+   },
+   "memorizer": {
+    "new_flood_captured": 0.09454615955771556,
+    "frac": 0.1,
+    "zone_cells": 223809,
+    "base_rate": 0.18519105859043042,
+    "dry_share": 0.5795879522271222,
+    "hit_rate": 0.18519105859043042
+   }
+  }
+ },
+ "iou_wave1_wave2": 0.1676936058617487,
+ "share_of_wave2_also_wave1": 0.1722362741165492,
+ "cells": {
+  "new": 398281,
+  "repeat": 82872,
+  "new_km2": 355.0444098869847,
+  "repeat_km2": 73.8725410042881
+ },
+ "new_flood_auc": {
+  "ensemble": 0.8738467578697147,
+  "cnn": 0.8668325704131574,
+  "logreg": 0.8439701612958328,
+  "memorizer": 0.49630887422079695
+ },
+ "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water against the pre-flood scene (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the selected map."
+}
