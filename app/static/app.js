@@ -712,6 +712,8 @@ const nvrState = { panels: [] };
 
 function renderNvrPanel(d) {
   const first = d.first || "wave 1", second = d.second || "wave 2";
+  const main = d.main && d.cards[Object.keys(d.cards)[0]][d.main] ? d.main : "cnn";
+  const w = d.ensemble_cnn_weight;
   $("nvr-title").textContent = d.title || `Did it predict new places, or just remember ${first}?`;
   $("nvr-intro").textContent = d.intro || "";
   $("nvr-notes").replaceChildren(...(d.notes || []).map((n) => el("li", {}, n)));
@@ -719,33 +721,38 @@ function renderNvrPanel(d) {
   $("nvr-w1").src = d.images.wave1; $("nvr-risk").src = d.images.risk; $("nvr-w2").src = d.images.wave2;
   $("nvr-cap-w1").textContent = `${first[0].toUpperCase() + first.slice(1)} flood (${dayLabel(d.wave1_date)} vs ` +
     `${dayLabel(d.baseline_date)}): the training data`;
-  $("nvr-cap-risk").textContent = `Flood potential · CNN, ${d.model.split(" (")[0]}`;
+  const trained = /\(([^)]*)\)/.exec(d.model || "");
+  $("nvr-cap-risk").textContent = `Flood potential · ${potentialLabel(main, w)} · ${MAIN_TAG}` + (trained ? ` (${trained[1]})` : "");
   $("nvr-cap-w2").textContent = `${second[0].toUpperCase() + second.slice(1)} flood (${dayLabel(d.wave2_date)} vs ` +
     `${dayLabel(d.second_baseline_date || d.baseline_date)}): ${km2(d.cells.new_km2, 0)} new, ${km2(d.cells.repeat_km2, 0)} again`;
   $("nvr-lg-1").textContent = `flooded in ${first}`;
   $("nvr-lg-2").textContent = `${second}: flooded again (also in ${first})`;
   $("nvr-lg-3").textContent = `${second}: new flooding (dry in ${first})`;
+  // columns: the main model first, then the CNN (when it is not the main one) and the memorizer
+  const kinds = [main, ...["cnn"].filter((k) => k !== main)];
   const cards = Object.values(d.cards).sort((a, b) => b.frac - a.frac).map((c) => {
     const box = el("article", { class: "card" });
     const zone = pct(c.frac);
-    box.appendChild(el("h3", {}, `Top-${zone} zone`));
+    box.appendChild(el("h3", {}, `Top-${zone} zone (${potentialLabel(main, w)})`));
     const rows = [
-      ["a", `of the ${second} new flooding fell in the zone`, c.cnn.new_flood_captured, c.memorizer.new_flood_captured, `random map: ${zone}`],
-      ["b", `of the zone stayed dry in ${first} (the model's guesses for new places)`, c.cnn.dry_share, c.memorizer.dry_share, ""],
-      ["c", `of those dry-in-${first} cells flooded in ${second}`, c.cnn.hit_rate, c.memorizer.hit_rate, `chance: ${pct(c.cnn.base_rate)}`],
+      [`of the ${second} new flooding fell in the zone`, "new_flood_captured", `random map: ${zone}`],
+      [`of the zone stayed dry in ${first} (the model's guesses for new places)`, "dry_share", ""],
+      [`of those dry-in-${first} cells flooded in ${second}`, "hit_rate", `chance: ${pct(c[main].base_rate)}`],
     ];
     box.appendChild(table([
-      { label: "", render: (r) => r[1] },
-      { label: "Model (CNN)", num: true, render: (r) => pct(r[2]) },
-      { label: "Memorizer", num: true, render: (r) => pct(r[3]) },
-      { label: "", render: (r) => (r[4] ? el("small", {}, r[4]) : null) },
+      { label: "", render: (r) => r[0] },
+      ...kinds.filter((k) => c[k]).map((k) => ({ label: k === main ? `${potentialLabel(k, w)} · ${MAIN_TAG}` : potentialLabel(k, w),
+        num: true, render: (r) => pct(c[k][r[1]]) })),
+      { label: "Memorizer", num: true, render: (r) => pct(c.memorizer[r[1]]) },
+      { label: "", render: (r) => (r[2] ? el("small", {}, r[2]) : null) },
     ], rows));
     return box;
   });
   $("nvr-cards").replaceChildren(...cards);
   const t20 = d.cards.top20 || Object.values(d.cards)[0];
-  $("nvr-sentence").textContent = `Of the areas the model rated most at risk (top 20%) that stayed dry in ${first}, ` +
-    `${pct(t20.cnn.hit_rate)} flooded in ${second} (${pct(t20.cnn.base_rate)} expected by chance). The memorizer, which ` +
+  $("nvr-sentence").textContent = `Of the areas the main model (${potentialLabel(main, w)}) rated most at risk (top 20%) ` +
+    `that stayed dry in ${first}, ${pct(t20[main].hit_rate)} flooded in ${second} (${pct(t20[main].base_rate)} expected by chance)` +
+    (main !== "cnn" ? `; ${pct(t20.cnn.hit_rate)} for the CNN alone. ` : ". ") + `The memorizer, which ` +
     `simply marks where ${first} flooded, can only guess new places at random (${pct(t20.memorizer.hit_rate)}).`;
   $("nvr-rule").textContent = `The memorizer is the ${first} flood map used as the prediction. ${d.rule} ` +
     `Row a uses the cells scored for new flooding (cells that flooded again are left out). Model: ${d.model}; no retraining. ` +
@@ -774,10 +781,18 @@ const STAGE_LABEL = {
   load_e1: "Load radar model (E1, 3 seeds)", load_susceptibility: "Load susceptibility models",
   validate: "Check the input files", resample: "Line up the landscape layers with the radar grid",
   water_flood: "Radar water, flood date (E1)", water_before: "Radar water, before the flood (E1)",
-  flood_map: "New water − permanent − before, HAND filter", susceptibility: "Flood potential (CNN 3 seeds + baseline)",
+  flood_map: "New water − permanent − before, HAND filter", susceptibility: "Flood potential (CNN 3 seeds, LR, ensemble)",
   score: "Score against the radar flood", write: "Write the GeoTIFFs", render: "Draw the maps", total: "Total",
 };
 const regionState = { list: [] };
+// labels of the three potential maps; which one is the main model comes from the data (src.susceptibility.MAIN_MAP)
+const POTENTIAL_KINDS = ["ensemble", "cnn", "logreg"];
+function potentialLabel(kind, weight) {
+  const w = weight == null ? 0.5 : weight;
+  return { ensemble: `Ensemble (CNN + LR, ${Math.round(100 * w)}/${Math.round(100 * (1 - w))})`, cnn: "CNN",
+    logreg: "Logistic regression" }[kind] || kind;
+}
+const MAIN_TAG = "main model";
 
 function renderRegion(r) {
   const a = r.areas_km2, m = r.region_meta || {};
@@ -795,13 +810,29 @@ function renderRegion(r) {
   $("rg-new-raw").textContent = km2(a.new_water_km2, 0);
   $("rg-new-raw").nextElementSibling.textContent =
     `new flood water before the HAND filter (${km2(a.removed_by_hand_km2, 1)} dropped)`;
-  $("rg-zone").textContent = km2(r.zone_km2.cnn, 0);
-  $("rg-capture").textContent = r.scores ? pct(r.scores.cnn.capture20) : "–";
+  const w = r.susceptibility_model?.ensemble_cnn_weight;
+  const main = r.main_map && r.images[`risk_${r.main_map}`] ? r.main_map : "cnn";
+  const mainLabel = `${potentialLabel(main, w)} · ${MAIN_TAG}`;
+  $("rg-zone").textContent = km2(r.zone_km2[main], 0);
+  $("rg-zone-lab").textContent = `high-risk zone: the 20% of land rated most at risk by ${potentialLabel(main, w)} (${MAIN_TAG})`;
+  $("rg-capture").textContent = r.scores ? pct(r.scores[main].capture20) : "–";
+  $("rg-capture-lab").textContent = `of the real flood fell inside that zone (${potentialLabel(main, w)}; a random map: 20%)`;
   const warn = $("rg-warn");
   warn.replaceChildren(...(r.warnings || []).map((w) => el("li", {}, w)));
   warn.classList.toggle("hidden", !(r.warnings || []).length);
-  $("rg-im-flood").src = r.images.flood; $("rg-im-cnn").src = r.images.risk_cnn; $("rg-im-lr").src = r.images.risk_logreg;
-  $("rg-a").src = r.images.risk_cnn; $("rg-b").src = r.images.flood;
+  $("rg-im-flood").src = r.images.flood;
+  // potential maps: the main model first, the other two beside it for comparison
+  const order = [main, ...POTENTIAL_KINDS.filter((k) => k !== main)];
+  const panels = $("rg-im-flood").closest(".rg-panels");
+  order.forEach((k) => {
+    const img = $(`rg-im-${k}`), fig = img.closest("figure");
+    img.src = r.images[`risk_${k}`] || "";
+    fig.classList.toggle("hidden", !r.images[`risk_${k}`]);
+    $(`rg-cap-${k}`).textContent = `Flood potential · ${potentialLabel(k, w)}${k === main ? ` · ${MAIN_TAG}` : ""}`;
+    panels.appendChild(fig);
+  });
+  $("rg-a").src = r.images[`risk_${main}`]; $("rg-b").src = r.images.flood;
+  $("rg-tag-a").textContent = `potential: ${mainLabel}`;
   if (r.scores) {
     const s = r.scores;
     $("rg-scores").replaceChildren(table([
@@ -810,8 +841,8 @@ function renderRegion(r) {
       { label: "In top 20%", num: true, render: (x) => pct(x.capture20) },
       { label: "AP", num: true, render: (x) => fmt(x.ap, 2) },
     ], [
-      { label: "CNN (main, 3 seeds)", ...s.cnn, main: true },
-      { label: "Logistic regression (baseline)", ...s.logreg },
+      ...order.filter((k) => s[k]).map((k) => ({ label: `${potentialLabel(k, w)}${k === "cnn" ? " (3 seeds)" : ""}` +
+        `${k === main ? ` · ${MAIN_TAG}` : ""}`, ...s[k], main: k === main })),
       { label: "Random map", auc: 0.5, capture20: 0.2, ap: s.cnn.base_rate },
     ], { rowClass: (x) => (x.main ? "best" : "") }));
     $("rg-score-note").classList.remove("hidden");

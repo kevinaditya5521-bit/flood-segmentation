@@ -298,3 +298,45 @@ Same models (trained on all of Demak wave 1), no retraining. Each event is score
   - The CNN would need several training events to pay off.
 - **High scores partly reflect easy cases.** Where flooding covers only 2–4% of the land and hugs one river (Central, West), "low and near the river" ranks it almost perfectly. For West Kalimantan the score is also only measured on the water radar could see.
   - The average-precision values (0.18–0.62, against base rates of 2–14%) are the stricter view.
+
+## Phase 7e: the main potential map is an ensemble (CNN + logistic regression)
+
+The main susceptibility model (trained on Demak wave 1 only, terrain-only features) was run on six test floods with the
+"Test a new area" pipeline (`src/region.py`). The CNN (3 seeds) and the logistic regression (LR) were then combined by
+**rank average**: each map becomes a percentile rank first, because their probabilities are on different scales. No
+retraining is involved. The weight is `ENSEMBLE_CNN_WEIGHT` in `src/susceptibility.py`, and `MAIN_MAP` there selects
+which map the website treats as the main one.
+
+AUC for each map, with the 50/50 ensemble as used by the pipeline (ranks over all valid cells):
+
+| Test flood | Flooded 30 m cells | CNN | LR | Ensemble 50/50 |
+|---|---|---|---|---|
+| Demak wave 2, 28 Mar 2024 (vs 28 Jan) | 318,290 | 0.807 | 0.795 | **0.812** |
+| Demak wave 2, 16 Mar 2024 (rain flood) | 481,147 | 0.878 | 0.844 | **0.880** |
+| Cirebon, Jan 2025 | 210,841 | 0.808 | 0.824 | **0.843** |
+| Cirebon, Dec 2025 (17 Dec) | 44,981 | 0.735 | **0.853** | 0.852 |
+| Karawang, Feb 2021 | 435,686 | 0.817 | 0.829 | **0.864** |
+| Pekalongan, Feb 2021 (hard case) | 36,539 | **0.876** | 0.837 | 0.865 |
+| Mean | | 0.820 | 0.830 | **0.853** |
+
+- **Why 50/50:** a first test ranked the two maps only over the scored cells and compared 50/50 with 70/30 (CNN/LR).
+  - 50/50 had the higher mean AUC (0.851 vs 0.839).
+  - It was the most stable: its lowest AUC was 0.810, and it was never more than 0.014 below the better single model.
+    For 70/30 these were 0.786 and 0.067, and for the CNN alone 0.735 and 0.118.
+  - In the pipeline version above, the lowest is 0.812 and the largest gap 0.011 (Pekalongan). Cirebon Dec (0.852 vs
+    0.839) and Pekalongan (0.865 vs 0.873) moved the most between the two versions.
+- **Where the ensemble beats both maps:** Cirebon Jan (+0.019 over LR) and Karawang (+0.035 over LR). Elsewhere it
+  stays within about 0.01 of the better map. The CNN alone was stronger in Demak and Pekalongan, the LR in Cirebon and
+  Karawang.
+- **A Cirebon-specific variant** (report only): the CNN trained on Cirebon January 2025 plus the Demak LR, 50/50.
+  - On Cirebon December 2025 it scores AUC 0.879 on all flooding.
+  - On new flooding (not flooded in January) it scores 0.855, against 0.835 for that CNN alone and 0.843 for the
+    Demak LR. The ensemble of the main model alone scores 0.852 on all flooding.
+  - Of the top-20% cells that stayed dry in January, 15.5% flooded in December, against 2.6% by chance.
+
+**Caveats:**
+- One flood event per area (Demak's two dates are the same wave), so a mean over six runs is thin evidence.
+- Differences under about 0.02 AUC can't be claimed. Most of the gaps between the ensemble and the better single map
+  are of that size.
+- The labels are the radar model's output and include rice-paddy water (73–95% of the new water falls on cropland, depending on the area).
+- Cirebon December and Pekalongan have fewer than 50,000 flooded cells, so their numbers are noisy.

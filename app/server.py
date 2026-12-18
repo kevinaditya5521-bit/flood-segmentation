@@ -276,7 +276,7 @@ def samples():
 
 # --------------------------------------------------------------------------- test a new area (src/region.py)
 
-REGION_CACHE_VERSION = 2   # bump when the response format or the pipeline changes
+REGION_CACHE_VERSION = 4   # bump when the response format or the pipeline changes
 
 
 @lru_cache(maxsize=1)
@@ -298,7 +298,8 @@ def _region_cache_key(name: str) -> str:
     parts = [str(REGION_CACHE_VERSION), json.dumps(rg.get_region(name, rg.REGIONS_ROOT), sort_keys=True)]
     meta = MODEL_DIR / "model.json"
     parts.append(meta.read_text(encoding="utf-8") if meta.exists() else "")
-    parts.append(f"{rg.HAND_MAX_M}|{rg.JRC_OCCURRENCE_MIN}|{rg.TOP_FRAC}|{rg.OPEN_WATER_SHARE}")
+    from src.susceptibility import ENSEMBLE_CNN_WEIGHT, MAIN_MAP
+    parts.append(f"{rg.HAND_MAX_M}|{rg.JRC_OCCURRENCE_MIN}|{rg.TOP_FRAC}|{rg.OPEN_WATER_SHARE}|{ENSEMBLE_CNN_WEIGHT}|{MAIN_MAP}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 
@@ -332,6 +333,7 @@ class RegionRequest(BaseModel):
 
 def _region_images(s: dict) -> dict:
     from app.render import flood_map, risk_map
+    from src import region as rg
 
     a = s["arrays"]
     already = a["permanent"] == 1
@@ -344,7 +346,7 @@ def _region_images(s: dict) -> dict:
         "flood": data_url(flood_map(thin(a["flood"], DISPLAY_PX), thin(already, DISPLAY_PX), thin(a["removed_hand"], DISPLAY_PX))),
         "radar": data_url(sar_grey(thin(vh, DISPLAY_PX))),
     }
-    for k in ("cnn", "logreg"):
+    for k in rg.SUS_MODELS:
         imgs[f"risk_{k}"] = data_url(risk_map(thin(a[f"rank_{k}"], DISPLAY_PX), thin(a[f"zone_{k}"], DISPLAY_PX)))
     return imgs
 

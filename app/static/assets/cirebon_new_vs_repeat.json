@@ -9,16 +9,18 @@
  "wave2_date": "2025-12-17",
  "baseline_date": "2024-12-25",
  "second_baseline_date": "2025-11-11",
- "model": "Cirebon model (trained on the January 2025 flood only), CNN 3 seeds",
+ "model": "Cirebon model (trained on the January 2025 flood only): CNN 3 seeds + logistic regression",
  "notes": [
   "Weak signal: about 41 km\u00b2 of new water in December (45,000 cells of 30 m), so these numbers are noisy.",
   "Different orbits: the January labels come from ascending track 25 (evening), the December labels from descending track 149 (morning, four days after the flood began).",
   "January was rice-planting season, so the training labels include a lot of paddy water."
  ],
  "thin": 2,
+ "main": "ensemble",
+ "ensemble_cnn_weight": 0.5,
  "images": {
   "wave1": "assets/cirebon_2025_12/nvr_wave1.png",
-  "risk": "assets/cirebon_2025_12/nvr_risk_cnn.png",
+  "risk": "assets/cirebon_2025_12/nvr_risk_ensemble.png",
   "wave2": "assets/cirebon_2025_12/nvr_wave2.png"
  },
  "cards": {
@@ -31,6 +33,14 @@
     "base_rate": 0.026145240643719602,
     "dry_share": 0.4373161322006526,
     "hit_rate": 0.15477810171687723
+   },
+   "ensemble": {
+    "new_flood_captured": 0.6580042008154524,
+    "frac": 0.2,
+    "zone_cells": 211769,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.4498156009614249,
+    "hit_rate": 0.14815709081747272
    },
    "memorizer": {
     "new_flood_captured": 0.02568611354689453,
@@ -50,6 +60,14 @@
     "base_rate": 0.026145240643719602,
     "dry_share": 0.37938687620414796,
     "hit_rate": 0.24963281969580045
+   },
+   "ensemble": {
+    "new_flood_captured": 0.4923190972365224,
+    "frac": 0.1,
+    "zone_cells": 105884,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.4067847833478146,
+    "hit_rate": 0.2364413075780089
    },
    "memorizer": {
     "new_flood_captured": 0.0,

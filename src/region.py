@@ -15,8 +15,9 @@ Steps (each one is timed):
   3. water      E1 (U-Net, S1, 3 seeds) on the flood scene, and on the before scene if there is one
   4. new water  water - JRC permanent water (- water before, if given)
   5. HAND       drop new water where HAND > HAND_MAX_M (hill shadow and other false water)
-  6. risk       susceptibility from the landscape alone: the saved CNN seeds (main model) and
-                the logistic-regression baseline (src.susceptibility.predict_susceptibility)
+  6. risk       susceptibility from the landscape alone: the saved CNN seeds (main model), the
+                logistic-regression baseline and their rank-average ensemble
+                (src.susceptibility.predict_susceptibility, ENSEMBLE_CNN_WEIGHT)
   7. score      AUC, average precision and the share of flooded cells in the top 20% of the
                 ranking, against the radar flood map of step 5
 
@@ -39,7 +40,8 @@ from rasterio.warp import Resampling, reproject
 
 from src.gee.terrain import TERRAIN_BANDS
 from src.predict import MASK_NODATA, _check_same_grid, _read_s1, area_km2, load_inputs, predict_array, write_mask
-from src.susceptibility import CAPTURE_FRAC, FACTOR, coarsen, derive_features, flood_labels, score_map
+from src.susceptibility import (CAPTURE_FRAC, ENSEMBLE_CNN_WEIGHT, FACTOR, MAIN_MAP, coarsen, derive_features,
+                                flood_labels, score_map)
 
 REPO = Path(__file__).resolve().parents[1]
 REGIONS_ROOT = REPO / "data" / "regions"
@@ -53,6 +55,7 @@ OUT_OF_RANGE_WARN = 0.5              # warn when more than this share of cells i
 OPEN_WATER_SHARE = 0.5               # WorldCover water share at which a 30 m cell is open water, not land
                                      # (JRC GSW does not reach far offshore, so the open sea can be missing from it)
 THRESHOLD = 0.5                      # water probability -> water
+SUS_MODELS = ("cnn", "logreg", "ensemble")   # potential maps: CNN, logistic regression, their rank average
 
 REGION_KEYS = {"s1_flood": True, "s1_before": False, "terrain": True, "jrc": False}   # file key -> required
 # plausible value ranges per landscape band; MERIT Hydro (hand, upa) is undefined (-inf) over the sea
@@ -350,7 +353,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
     perm30 = coarsen(permanent.astype(np.float32)) >= 0.5
     open_water30 = np.nan_to_num(terrain[t_names.index("wc_80")], nan=0.0) >= OPEN_WATER_SHARE
     land30 = valid30 & ~perm30 & ~open_water30          # the cells that are ranked and can be in the zone
-    ranks = {k: rank_within(sus[k], land30) for k in ("cnn", "logreg")}
+    ranks = {k: rank_within(sus[k], land30) for k in SUS_MODELS}
     zones = {k: top_zone(ranks[k]) for k in ranks}
     for feat, rep in sus["clip"].items():
         if rep["outside_frac"] > OUT_OF_RANGE_WARN:
@@ -366,7 +369,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
     y[~valid30] = -1
     scores = None
     if (y == 1).any() and (y == 0).any():
-        scores = {k: score_map(sus[k], y, valid30) for k in ("cnn", "logreg")}
+        scores = {k: score_map(sus[k], y, valid30) for k in SUS_MODELS}
     else:
         warnings.append("No flooded cells in the radar map, so the risk maps can't be scored here.")
     t30 = transform30
@@ -381,7 +384,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
         "water": write_mask(out_dir / f"{name}_water_e1.tif", water, prof10),
         "flood": write_mask(out_dir / f"{name}_new_flood_water.tif", flood, prof10),
     }
-    for k in ("cnn", "logreg"):
+    for k in SUS_MODELS:
         written[f"risk_rank_{k}"] = write_mask(out_dir / f"{name}_risk_rank_{k}.tif", ranks[k], prof30,
                                                dtype="float32", nodata=np.nan)
         written[f"zone_{k}"] = write_mask(out_dir / f"{name}_top{int(TOP_FRAC * 100)}_zone_{k}.tif",
@@ -396,7 +399,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
         "terrain_resampled": terrain_on_grid, "jrc_resampled": jrc_resampled,
         "permanent_water_source": jrc_source, "permanent_water_estimate": jrc_estimate,
         "has_before": before is not None, "hand_max_m": HAND_MAX_M, "areas_km2": areas,
-        "top_frac": TOP_FRAC, "zone_km2": zone_km2,
+        "top_frac": TOP_FRAC, "zone_km2": zone_km2, "main_map": MAIN_MAP,
         "land_km2": area_km2(land30, t30, crs),
         "open_water_not_ranked_km2": area_km2(valid30 & (perm30 | open_water30), t30, crs),
         "scores": scores,
@@ -404,14 +407,15 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
         "clip": sus["clip"], "warnings": warnings, "timings_s": timings,
         "e1": {"exp": loaded_e1[1]["name"], "n_models": len(loaded_e1[0]), "device": str(loaded_e1[2])},
         "susceptibility_model": {"variant": meta["variant"], "train_event": meta["train_event"],
+                                 "ensemble_cnn_weight": ENSEMBLE_CNN_WEIGHT,
                                  "train_wave": meta["train_wave"], "cnn_seeds": meta["cnn"]["seeds"],
                                  "features": meta["features"], "created": meta["created"]},
         "files": {k: p.name for k, p in written.items()},
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     summary["arrays"] = {"water": water, "flood": flood, "permanent": permanent, "before": before,
-                         "removed_hand": new & high, "rank_cnn": ranks["cnn"], "rank_logreg": ranks["logreg"],
-                         "zone_cnn": zones["cnn"], "zone_logreg": zones["logreg"], "s1_flood": files["s1_flood"]}
+                         "removed_hand": new & high, "s1_flood": files["s1_flood"],
+                         **{f"rank_{k}": ranks[k] for k in SUS_MODELS}, **{f"zone_{k}": zones[k] for k in SUS_MODELS}}
     return summary
 
 

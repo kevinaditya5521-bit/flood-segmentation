@@ -432,6 +432,13 @@ def summarize(cv: pd.DataFrame) -> dict:
 
 MODEL_DIR = REPO / "outputs" / "susceptibility_model"
 MODEL_VERSION = 1
+# Ensemble = rank average of the CNN (seed mean) and the logistic regression. 50/50 won the rank-ensemble
+# test (Dec 2026) on six areas: highest mean AUC (0.851 vs 0.839 for 70/30) and never more than 0.014 below
+# the better single model. Change the weight here.
+ENSEMBLE_CNN_WEIGHT = 0.5
+# Which potential map the website treats as the main model (headline cards, slider, panel cards):
+# "ensemble", "cnn" or "logreg". The one place to change it.
+MAIN_MAP = "ensemble"
 CLIP_FEATURES = ("elev", "slope")   # clipped to the training range before prediction (no extrapolation)
 
 
@@ -547,11 +554,30 @@ def prepare_features(bundle: dict, feats: np.ndarray, names: list[str], valid: n
     return x, report
 
 
+def percentile_rank(x: np.ndarray, where: np.ndarray) -> np.ndarray:
+    """Percentile rank (0-1] of x among the `where` cells (ties share the mean rank); NaN elsewhere."""
+    out = np.full(x.shape, np.nan, np.float32)
+    sel = where & np.isfinite(x)
+    if sel.any():
+        out[sel] = pd.Series(np.asarray(x)[sel]).rank(pct=True, method="average").to_numpy()
+    return out
+
+
+def rank_ensemble(cnn: np.ndarray, logreg: np.ndarray, where: np.ndarray,
+                  cnn_weight: float = ENSEMBLE_CNN_WEIGHT) -> np.ndarray:
+    """Rank average of two susceptibility maps over the `where` cells: the two models' probabilities are on
+    different scales, so each is turned into a percentile rank first. NaN outside `where`."""
+    if not 0.0 <= cnn_weight <= 1.0:
+        raise ValueError(f"cnn_weight must be in [0, 1], got {cnn_weight}")
+    return (cnn_weight * percentile_rank(cnn, where) + (1.0 - cnn_weight) * percentile_rank(logreg, where)).astype(np.float32)
+
+
 def predict_susceptibility(bundle: dict, feats: np.ndarray, names: list[str], valid: np.ndarray) -> dict:
     """Susceptibility maps from landscape features alone (no flood labels needed).
 
-    Returns {"cnn": mean of the seed CNNs, "logreg": baseline, "clip": prepare_features report};
-    maps are float32 [H, W] probabilities with NaN outside `valid`.
+    Returns {"cnn": mean of the seed CNNs, "logreg": baseline, "ensemble": their rank average
+    (rank_ensemble, ENSEMBLE_CNN_WEIGHT), "clip": prepare_features report}; cnn/logreg are float32
+    [H, W] probabilities and ensemble a 0-1 rank score, all NaN outside `valid`.
     """
     x, report = prepare_features(bundle, feats, names, valid)
     dev = bundle["device"]
@@ -560,6 +586,7 @@ def predict_susceptibility(bundle: dict, feats: np.ndarray, names: list[str], va
     for k in ("cnn", "logreg"):
         out[k] = out[k].astype(np.float32)
         out[k][~valid] = np.nan
+    out["ensemble"] = rank_ensemble(out["cnn"], out["logreg"], valid)
     out["clip"] = report
     return out
 

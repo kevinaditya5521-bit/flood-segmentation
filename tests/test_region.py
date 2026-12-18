@@ -313,7 +313,8 @@ def test_region_api_run_cache_download(region_dirs, bundle, monkeypatch):
     r = client.post("/api/region/run", json={"name": "testland"})
     assert r.status_code == 200, r.text
     j = r.json()
-    assert j["cached"] is False and set(j["images"]) == {"flood", "radar", "risk_cnn", "risk_logreg"}
+    assert j["cached"] is False and set(j["images"]) == {"flood", "radar", "risk_cnn", "risk_logreg", "risk_ensemble"}
+    assert set(j["scores"]) == {"cnn", "logreg", "ensemble"} and j["susceptibility_model"]["ensemble_cnn_weight"] == 0.5
     assert j["images"]["risk_cnn"].startswith("data:image/png;base64,")
     assert {"load_e1", "render", "total"} <= set(j["timings_s"])
     assert "arrays" not in j
@@ -442,7 +443,8 @@ def test_evaluate_region_scores_each_model_with_and_without_cropland(region_dirs
     b = load_saved_model(bundle[0], CPU)
     case = sx.region_case("testland", FAKE_E1, root, data)
     res = sx.evaluate_region(case, {"main": ("A", b), "other": ("A + B", b)}, crop_share=0.5)
-    assert res["region"] == "testland" and len(res["rows"]) == 4
+    assert res["region"] == "testland" and len(res["rows"]) == 6            # 2 models x (CNN, LR, ensemble)
+    assert {r["kind"] for r in res["rows"]} == {"cnn", "logreg", "ensemble"}
     cnn = [r for r in res["rows"] if r["kind"] == "cnn"]
     assert all("auc_seeds" in r and r["flooded_cells"] > 0 for r in cnn)
     assert cnn[0]["auc"] == cnn[1]["auc"]                      # same bundle -> same score
@@ -586,3 +588,59 @@ def test_panel_json_has_no_nan():
     out = sx._no_nan({"a": float("nan"), "b": [1.0, np.float32("nan")], "c": {"d": 2}})
     assert out == {"a": None, "b": [1.0, None], "c": {"d": 2}}
     json.loads(json.dumps(out))
+
+
+# --------------------------------------------------------------------------- rank ensemble
+
+
+def test_rank_ensemble_is_a_rank_average():
+    from src.susceptibility import ENSEMBLE_CNN_WEIGHT, percentile_rank, rank_ensemble
+
+    rng = np.random.default_rng(0)
+    cnn, lr = rng.random((20, 20)).astype(np.float32), rng.random((20, 20)).astype(np.float32)
+    where = np.ones((20, 20), bool)
+    where[0] = False
+    e = rank_ensemble(cnn, lr, where)
+    assert np.isnan(e[0]).all() and np.isfinite(e[1:]).all()
+    np.testing.assert_allclose(e, ENSEMBLE_CNN_WEIGHT * percentile_rank(cnn, where)
+                               + (1 - ENSEMBLE_CNN_WEIGHT) * percentile_rank(lr, where), equal_nan=True)
+    # only ranks matter: rescaling one model (a monotone change) leaves the ensemble unchanged
+    np.testing.assert_allclose(rank_ensemble(cnn, np.exp(5 * lr) * 100, where), e, equal_nan=True)
+    np.testing.assert_allclose(rank_ensemble(cnn, lr, where, 1.0), percentile_rank(cnn, where), equal_nan=True)
+    np.testing.assert_allclose(rank_ensemble(cnn, lr, where, 0.0), percentile_rank(lr, where), equal_nan=True)
+    with pytest.raises(ValueError):
+        rank_ensemble(cnn, lr, where, 1.5)
+
+
+def test_pipeline_reports_three_potential_maps(region_dirs, bundle, monkeypatch):
+    data, root, cache = region_dirs
+    make_region(root)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    b = load_saved_model(bundle[0], CPU)
+    s = rg.run_region("testland", FAKE_E1, b, None, root, data, log=lambda *_: None)
+    assert set(s["scores"]) == set(rg.SUS_MODELS) == {"cnn", "logreg", "ensemble"}
+    assert set(s["zone_km2"]) == set(rg.SUS_MODELS)
+    for k in rg.SUS_MODELS:
+        assert f"rank_{k}" in s["arrays"] and f"zone_{k}" in s["arrays"] and f"risk_rank_{k}" in s["files"]
+    # the CNN and LR scores are what they were before the ensemble was added
+    feats, names, valid = derive_features(rg.validate_terrain(root / "testland" / "terrain.tif")[0], list(TERRAIN_BANDS))
+    sus = predict_susceptibility(b, feats, names, valid)
+    assert set(sus) == {"cnn", "logreg", "ensemble", "clip"}
+
+
+def test_main_map_is_named_in_one_place(region_dirs, bundle, monkeypatch, tmp_path):
+    from src import susceptibility as su
+    from src import susceptibility_experiments as sx
+
+    assert su.MAIN_MAP in ("ensemble", "cnn", "logreg") and su.ENSEMBLE_CNN_WEIGHT == 0.5
+    data, root, cache = region_dirs
+    make_region(root, name="area_jan")
+    make_region(root, name="area_dec")
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    b = load_saved_model(bundle[0], CPU)
+    s = rg.run_region("area_dec", FAKE_E1, b, None, root, data, log=lambda *_: None)
+    assert s["main_map"] == su.MAIN_MAP and s["susceptibility_model"]["ensemble_cnn_weight"] == su.ENSEMBLE_CNN_WEIGHT
+    out = sx.web_panel(b, sx.first_second_case("area_jan", "area_dec", FAKE_E1), tmp_path, "first", "second",
+                       panel=sx.CIREBON_PANEL)
+    assert out["main"] == su.MAIN_MAP and out["images"]["risk"].endswith(f"nvr_risk_{su.MAIN_MAP}.png")
+    assert {"cnn", "ensemble", "memorizer"} <= set(out["cards"]["top20"])

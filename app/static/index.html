@@ -283,8 +283,8 @@
         <div class="panels nvr-panels">
           <figure><div class="img-box"><img id="nvr-w1" alt="Wave 1 flooding, 9 Feb"></div>
             <figcaption id="nvr-cap-w1">Wave 1 flood (9 Feb vs 28 Jan): the training data</figcaption></figure>
-          <figure><div class="img-box"><img id="nvr-risk" alt="Flood potential, CNN"></div>
-            <figcaption><span id="nvr-cap-risk">Flood potential · CNN (main model)</span> <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
+          <figure><div class="img-box"><img id="nvr-risk" alt="Flood potential, main model"></div>
+            <figcaption><span id="nvr-cap-risk">Flood potential · main model</span> <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
           <figure><div class="img-box"><img id="nvr-w2" alt="Wave 2 flooding, 28 Mar"></div>
             <figcaption id="nvr-cap-w2">Wave 2 flood (28 Mar vs 28 Jan)</figcaption></figure>
         </div>
@@ -337,17 +337,19 @@
       <div class="tiles">
         <div class="tile"><span class="tile-num" id="rg-new">–</span><span class="tile-lab">new flood water (radar), after the HAND filter</span></div>
         <div class="tile"><span class="tile-num" id="rg-new-raw">–</span><span class="tile-lab">new flood water before the HAND filter</span></div>
-        <div class="tile"><span class="tile-num" id="rg-zone">–</span><span class="tile-lab">high-risk zone: the 20% of land the CNN rates most at risk</span></div>
-        <div class="tile"><span class="tile-num" id="rg-capture">–</span><span class="tile-lab">of the real flood fell inside that zone (a random map: 20%)</span></div>
+        <div class="tile"><span class="tile-num" id="rg-zone">–</span><span class="tile-lab" id="rg-zone-lab">high-risk zone: the 20% of land the main model rates most at risk</span></div>
+        <div class="tile"><span class="tile-num" id="rg-capture">–</span><span class="tile-lab" id="rg-capture-lab">of the real flood fell inside that zone (a random map: 20%)</span></div>
       </div>
       <ul class="msg warn hidden" id="rg-warn"></ul>
       <div class="panels rg-panels">
         <figure><div class="img-box"><img id="rg-im-flood" alt="Radar flood map"></div>
           <figcaption>Flood water seen by radar (E1)</figcaption></figure>
-        <figure><div class="img-box"><img id="rg-im-cnn" alt="Flood potential, CNN"></div>
-          <figcaption>Flood potential · <b>CNN</b> (main model) <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
-        <figure><div class="img-box"><img id="rg-im-lr" alt="Flood potential, logistic regression"></div>
-          <figcaption>Flood potential · logistic regression (baseline)</figcaption></figure>
+        <figure data-kind="ensemble"><div class="img-box"><img id="rg-im-ensemble" alt="Flood potential, ensemble"></div>
+          <figcaption><span id="rg-cap-ensemble">Flood potential · Ensemble (CNN + LR)</span> <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
+        <figure data-kind="cnn"><div class="img-box"><img id="rg-im-cnn" alt="Flood potential, CNN"></div>
+          <figcaption><span id="rg-cap-cnn">Flood potential · CNN</span></figcaption></figure>
+        <figure data-kind="logreg"><div class="img-box"><img id="rg-im-logreg" alt="Flood potential, logistic regression"></div>
+          <figcaption><span id="rg-cap-logreg">Flood potential · Logistic regression</span></figcaption></figure>
       </div>
       <ul class="legend">
         <li><i style="background:var(--new)"></i>new flood water</li>
@@ -361,10 +363,10 @@
         <div>
           <h3>Potential vs the real flood</h3>
           <div class="compare-view" id="rg-view">
-            <img id="rg-a" alt="Flood potential (CNN)">
+            <img id="rg-a" alt="Flood potential (main model)">
             <img id="rg-b" alt="Radar flood map" class="top">
             <input type="range" min="0" max="100" value="50" class="slider" id="rg-slider" aria-label="Potential vs flood slider">
-            <span class="tag left">potential (CNN)</span><span class="tag right">radar flood</span>
+            <span class="tag left" id="rg-tag-a">potential (main model)</span><span class="tag right">radar flood</span>
           </div>
         </div>
         <div>
@@ -372,11 +374,12 @@
           <div id="rg-scores"></div>
           <p class="note" id="rg-score-note">AUC 0.5 = guessing, 1 = perfect. "In top 20%" = the share of flooded
             30 m cells inside the 20% of cells the model rates most at risk. Flooded = at least half of a cell's
-            10 m pixels are new flood water.</p>
-          <p class="note"><b>The CNN is the main model and logistic regression is the baseline</b>, as Otsu
-            thresholding is for water detection. Be aware that on the three Kalimantan floods (Flood risk, above), the simpler
-            logistic regression transferred better: AUC 0.83 / 0.96 / 0.90 against the CNN's 0.77 / 0.89 / 0.87.
-            With a single training event, the CNN learns Demak-specific patterns. It would need more events to train on.</p>
+            10 m pixels are new flood water. The ensemble averages the two models' percentile ranks, so it needs no
+            retraining.</p>
+          <p class="note" id="rg-main-note">The main map is a 50/50 rank average of the CNN and logistic regression.
+            Across the six test runs on this page it was the most stable: never more than 0.011 AUC below the better
+            single model. The CNN alone was stronger in Demak and Pekalongan, the logistic regression in Cirebon and
+            Karawang.</p>
           <h3 class="h3gap">Time per step</h3>
           <div id="rg-times"></div>
           <p class="note" id="rg-time-note"></p>

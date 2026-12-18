@@ -29,10 +29,11 @@ from rasterio.warp import Resampling
 
 from src import region as rg
 from src.predict import MASK_NODATA, _check_same_grid, predict_array
-from src.susceptibility import (MODEL_DIR, PATCH, coarsen, derive_features, flood_labels, load_case,
-                                load_saved_model, prepare_features, score_map, train_saved_model)
+from src.susceptibility import (ENSEMBLE_CNN_WEIGHT, MODEL_DIR, PATCH, coarsen, derive_features, flood_labels, load_case,
+                                load_saved_model, prepare_features, rank_ensemble, score_map, train_saved_model)
 
 REPO = Path(__file__).resolve().parents[1]
+SUS_KINDS = ("cnn", "logreg", "ensemble")   # every result reports the CNN, the logistic regression and their rank average
 EXP_ROOT = REPO / "outputs" / "susceptibility_experiments"
 CROPLAND = "wc_40"
 CROPLAND_SHARE = 0.5          # cells at least this share cropland count as "cropland" in the sensitivity test
@@ -134,7 +135,9 @@ def score_bundle(bundle: dict, case: dict, exclude: np.ndarray | None = None) ->
     seeds = [predict_array([m], x, dev, tile=512, overlap=128, batch_size=4) for m in bundle["cnn"]]
     ens = np.mean(seeds, axis=0)
     lr = predict_array([bundle["logreg"]], x, dev, tile=512, overlap=128, batch_size=4)
-    out = {"cnn": score_map(ens, y, where), "logreg": score_map(lr, y, where), "clip": clip}
+    mix = rank_ensemble(ens, lr, case["valid"])
+    out = {"cnn": score_map(ens, y, where), "logreg": score_map(lr, y, where), "ensemble": score_map(mix, y, where),
+           "clip": clip}
     per_seed = [score_map(s, y, where) for s in seeds]
     for k in ("auc", "ap", "capture20"):
         vals = [s[k] for s in per_seed]
@@ -289,6 +292,7 @@ def new_vs_repeat(bundle: dict, case: dict, wave1: str = "during", wave2s=("duri
     seeds = [predict_array([m], x, dev, tile=512, overlap=128, batch_size=4) for m in bundle["cnn"]]
     maps = {"cnn": np.mean(seeds, axis=0), "logreg": predict_array([bundle["logreg"]], x, dev, tile=512,
                                                                    overlap=128, batch_size=4)}
+    maps["ensemble"] = rank_ensemble(maps["cnn"], maps["logreg"], case["valid"])
     y1 = case["labels"][wave1]
     memo = (y1 == 1).astype(np.float32)
     valid, t, crs = case["valid"], case["transform30"], case["crs"]
@@ -305,7 +309,7 @@ def new_vs_repeat(bundle: dict, case: dict, wave1: str = "during", wave2s=("duri
             row = {"flooded_cells": int(flooded.sum()), "flooded_km2": area_km2(flooded, t, crs),
                    "dry_cells": int((ys == 0).sum())}
             sel = valid & (ys >= 0)
-            for k in ("cnn", "logreg"):
+            for k in SUS_KINDS:
                 row[k] = score_map(maps[k], ys, valid)
                 row[k]["capture10"] = capture(maps[k][sel & np.isfinite(maps[k])], ys[sel & np.isfinite(maps[k])], 0.1)
             per = [score_map(sd, ys, valid) | {"capture10": capture(sd[sel], ys[sel], 0.1)} for sd in seeds]
@@ -418,7 +422,7 @@ DEMAK_PANEL = {
              "Right: wave 2, split into places that flooded again and places that flooded for the first time.",
     "first": "wave 1", "second": "wave 2", "first_date": "2024-02-09", "second_date": "2024-03-28",
     "baseline_date": "2024-01-28", "second_baseline_date": "2024-01-28",
-    "model": "main model (trained on Demak wave 1 only), CNN 3 seeds", "notes": [],
+    "model": "main model (trained on Demak wave 1 only): CNN 3 seeds + logistic regression", "notes": [],
 }
 
 
@@ -430,7 +434,7 @@ CIREBON_PANEL = {
              "alone. Right: December, split into places that flooded again and places that flooded for the first time.",
     "first": "January", "second": "December", "first_date": "2025-01-18", "second_date": "2025-12-17",
     "baseline_date": "2024-12-25", "second_baseline_date": "2025-11-11",
-    "model": "Cirebon model (trained on the January 2025 flood only), CNN 3 seeds",
+    "model": "Cirebon model (trained on the January 2025 flood only): CNN 3 seeds + logistic regression",
     "notes": ["Weak signal: about 41 km² of new water in December (45,000 cells of 30 m), so these numbers are noisy.",
               "Different orbits: the January labels come from ascending track 25 (evening), the December labels from "
               "descending track 149 (morning, four days after the flood began).",
@@ -474,14 +478,19 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
         sel = valid & (subsets["new"] >= 0) & np.isfinite(score)    # the rule of score_map / analysis B
         return capture(score[sel], subsets["new"][sel], frac)
 
+    from src.susceptibility import MAIN_MAP
+
+    main = MAIN_MAP if MAIN_MAP in ("cnn", "ensemble") else "ensemble"   # the panel's map and headline cards
     zones, cards = {}, {}
     for f in fracs:
         key = f"top{int(round(f * 100))}"
         z_cnn = zone_stats(maps["cnn"], y1, y2, universe, f)
-        zones[key] = z_cnn.pop("zone")
+        z_ens = zone_stats(maps["ensemble"], y1, y2, universe, f)
+        zones[key] = {"cnn": z_cnn.pop("zone"), "ensemble": z_ens.pop("zone")}[main]
         z_memo = zone_stats(memo, y1, y2, universe, f, ties=True)
         cards[key] = {"frac": f,
                       "cnn": {"new_flood_captured": capture_new(maps["cnn"], f, False), **z_cnn},
+                      "ensemble": {"new_flood_captured": capture_new(maps["ensemble"], f, False), **z_ens},
                       "memorizer": {"new_flood_captured": capture_new(memo, f, True), **z_memo}}
 
     d = Path(assets) / panel["key"]
@@ -496,7 +505,7 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
 
     w1 = base_rgb()
     w1[y1 == 1] = hex_rgb("#2a78d6")
-    rank = rg.rank_within(maps["cnn"], universe)
+    rank = rg.rank_within(maps[main], universe)
     risk = prob_map(rank, ramp_hex=RISK_RAMP)
     k = max(1, int(np.ceil(max(rank.shape) / layer_px)))
     risk_t = thin(risk, layer_px).copy()
@@ -506,7 +515,7 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
     w2 = base_rgb()
     w2[(y2 == 1) & (y1 == 1)] = hex_rgb("#1b3a5c")
     w2[(y2 == 1) & (y1 != 1)] = hex_rgb("#eb6834")
-    files = {"wave1": "nvr_wave1.png", "risk": "nvr_risk_cnn.png", "wave2": "nvr_wave2.png"}
+    files = {"wave1": "nvr_wave1.png", "risk": f"nvr_risk_{main}.png", "wave2": "nvr_wave2.png"}
     (d / files["wave1"]).write_bytes(png_bytes(thin(w1, layer_px)))
     (d / files["risk"]).write_bytes(png_bytes(risk_t))
     (d / files["wave2"]).write_bytes(png_bytes(thin(w2, layer_px)))
@@ -515,7 +524,8 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
            "first": panel["first"], "second": panel["second"],
            "wave1_date": panel["first_date"], "wave2_date": panel["second_date"],
            "baseline_date": panel["baseline_date"], "second_baseline_date": panel["second_baseline_date"],
-           "model": panel["model"], "notes": panel["notes"], "thin": k,
+           "model": panel["model"], "notes": panel["notes"], "thin": k, "main": main,
+           "ensemble_cnn_weight": ENSEMBLE_CNN_WEIGHT,
            "images": {k2: f"assets/{panel['key']}/{v}" for k2, v in files.items()},
            "cards": cards, "iou_wave1_wave2": res[wave2]["iou_wave1_wave2"],
            "share_of_wave2_also_wave1": res[wave2]["share_of_wave2_also_wave1"],
@@ -551,7 +561,7 @@ def evaluate_region(case: dict, models: dict, crop_share: float = CROPLAND_SHARE
     for label, (train, bundle) in models.items():
         s = score_bundle(bundle, case)
         s_nc = score_bundle(bundle, case, exclude=crop)
-        for k in ("cnn", "logreg"):
+        for k in SUS_KINDS:
             m = s[k]
             rows.append({"model": label, "train": train, "kind": k, **m,
                          "flooded_cells": _flooded(m), "clip": s["clip"]})
@@ -609,10 +619,11 @@ def main() -> None:
             print(f"== {m}: IoU first/second {r['second']['iou_wave1_wave2']:.3f}, "
                   f"{r['second']['share_of_wave2_also_wave1']:.1%} of the second flood also flooded in the first")
             for name, row in r["second"]["subsets"].items():
-                c, l, mm = row["cnn"], row["logreg"], row["memorizer"]
+                c, l, mm, e = row["cnn"], row["logreg"], row["memorizer"], row["ensemble"]
                 print(f"  {name:6s} {row['flooded_cells']:>8,} cells {row['flooded_km2']:6.1f} km2 | CNN AUC {c['auc']:.3f} "
                       f"[{c['auc_seeds'][0]:.3f}-{c['auc_seeds'][1]:.3f}] top20 {c['capture20']:.3f} top10 {c['capture10']:.3f} "
                       f"AP {c['ap']:.3f} | LR {l['auc']:.3f} {l['capture20']:.3f} {l['capture10']:.3f} {l['ap']:.3f} | "
+                      f"ENS {e['auc']:.3f} {e['capture20']:.3f} {e['capture10']:.3f} {e['ap']:.3f} | "
                       f"memo {mm['auc']:.3f} {mm['capture20']:.3f} {mm['capture10']:.3f} {mm['ap']:.3f} | base {c['base_rate']:.3f}",
                       flush=True)
         EXP_ROOT.mkdir(parents=True, exist_ok=True)
@@ -733,7 +744,7 @@ def main() -> None:
     rows = []
     for no, kind, m, test, same in runs:
         s = score_bundle(models[m], cases[test])
-        for k in ("cnn", "logreg"):
+        for k in SUS_KINDS:
             rows.append({"no": no, "kind": kind, "train": m, "test": test, "same_group": same, "model": k,
                          **{x: s[k][x] for x in s[k]}, "clip": s["clip"]})
         print(f"{no:5s} {kind:5s} {m:24s} -> {test:9s} CNN AUC {s['cnn']['auc']:.3f} "
@@ -753,9 +764,9 @@ def main() -> None:
             "cropland_wet_flood": wet_share(c["water10"], crop, c["land"]),
             "cropland_new_flood": wet_share(c["flood10"], crop, c["land"]),
             "scores_all": {k: {x: s_all[k][x] for x in ("auc", "ap", "capture20", "base_rate", "n_cells")}
-                           for k in ("cnn", "logreg")},
+                           for k in SUS_KINDS},
             "scores_without_cropland": {k: {x: s_nocrop[k][x] for x in ("auc", "ap", "capture20", "base_rate", "n_cells")}
-                                        for k in ("cnn", "logreg")},
+                                        for k in SUS_KINDS},
         }
     out = {"rows": rows, "rice": rice, "cropland_share_threshold": CROPLAND_SHARE,
            "note": "Kalimantan events are not on this machine, so B1.2-B1.5 were not run."}

@@ -9,12 +9,14 @@
  "wave2_date": "2024-03-28",
  "baseline_date": "2024-01-28",
  "second_baseline_date": "2024-01-28",
- "model": "main model (trained on Demak wave 1 only), CNN 3 seeds",
+ "model": "main model (trained on Demak wave 1 only): CNN 3 seeds + logistic regression",
  "notes": [],
  "thin": 2,
+ "main": "ensemble",
+ "ensemble_cnn_weight": 0.5,
  "images": {
   "wave1": "assets/demak_2024/nvr_wave1.png",
-  "risk": "assets/demak_2024/nvr_risk_cnn.png",
+  "risk": "assets/demak_2024/nvr_risk_ensemble.png",
   "wave2": "assets/demak_2024/nvr_wave2.png"
  },
  "cards": {
@@ -27,6 +29,14 @@
     "base_rate": 0.12684969510289637,
     "dry_share": 0.8410657277729497,
     "hit_rate": 0.27515625124509596
+   },
+   "ensemble": {
+    "new_flood_captured": 0.4326110139956243,
+    "frac": 0.2,
+    "zone_cells": 447619,
+    "base_rate": 0.12684969510289637,
+    "dry_share": 0.8597803042319473,
+    "hit_rate": 0.2918483372915443
    },
    "memorizer": {
     "new_flood_captured": 0.18121676578330348,
@@ -46,6 +56,14 @@
     "base_rate": 0.12684969510289637,
     "dry_share": 0.7657824305546247,
     "hit_rate": 0.310422489191255
+   },
+   "ensemble": {
+    "new_flood_captured": 0.18872654111283355,
+    "frac": 0.1,
+    "zone_cells": 223809,
+    "base_rate": 0.12684969510289637,
+    "dry_share": 0.8113704095903204,
+    "hit_rate": 0.26219216705581744
    },
    "memorizer": {
     "new_flood_captured": 0.07886897774025226,
