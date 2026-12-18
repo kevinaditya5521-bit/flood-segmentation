@@ -449,3 +449,43 @@ def test_evaluate_region_scores_each_model_with_and_without_cropland(region_dirs
     # the synthetic stack is 70% cropland everywhere, so nothing is left once cropland is excluded
     assert res["rice"]["scores_without_cropland"]["main/cnn"]["n_cells"] == 0
     assert abs(res["rice"]["landcover"]["cropland"]["flood"] - 0.7) < 1e-3
+
+
+def test_mask_cropland_removes_training_labels_only_on_cropland():
+    from src import susceptibility_experiments as sx
+
+    names = ["elev", "wc_40"]
+    feats = np.zeros((2, 4, 4), np.float32)
+    feats[1, :, :2] = 0.8                                  # west half is cropland
+    y = np.ones((4, 4), np.int8)
+    case = {"event": "x", "features": feats, "names": names, "valid": np.ones((4, 4), bool), "labels": {"flood": y}}
+    m = sx.mask_cropland(case, 0.5)
+    assert (m["labels"]["flood"][:, :2] == -1).all() and (m["labels"]["flood"][:, 2:] == 1).all()
+    assert (case["labels"]["flood"] == 1).all()            # the original is untouched
+    assert m["features"] is feats and "no cropland" in m["event"]
+
+
+def test_model_dir_keeps_experiments_apart_from_the_main_model():
+    from src import susceptibility_experiments as sx
+    from src.susceptibility import MODEL_DIR
+
+    assert sx.model_dir("main") == MODEL_DIR
+    assert sx.model_dir("train_cirebon") == sx.EXP_ROOT / "train_cirebon"
+    for bad in ("../susceptibility_model", "a/b", ".hidden"):
+        with pytest.raises(ValueError):
+            sx.model_dir(bad)
+
+
+def test_validate_terrain_fills_open_sea_beyond_worldcover(tmp_path):
+    """Sea at 0 m with no WorldCover data becomes open water; missing land cover on land is still rejected."""
+    t = from_origin(LON0, LAT0, 3 * DEG10, 3 * DEG10)
+    arr = _terrain()
+    wc = [TERRAIN_BANDS.index(c) for c in TERRAIN_BANDS if c.startswith("wc_")]
+    arr[TERRAIN_BANDS.index("elev")][:4, :] = 0.0
+    arr[np.ix_(wc, range(4), range(N30))] = np.nan
+    got, names, prof = rg.validate_terrain(_write(tmp_path / "sea.tif", arr, t, TERRAIN_BANDS))
+    assert prof["open_sea_filled_cells"] == 4 * N30
+    assert (got[names.index("wc_80")][:4] == 1).all() and (got[names.index("wc_40")][:4] == 0).all()
+    arr[TERRAIN_BANDS.index("elev")][:4, :] = 12.0                 # same gap, but on land
+    with pytest.raises(ValueError, match="NoData where the DEM is defined"):
+        rg.validate_terrain(_write(tmp_path / "land.tif", arr, t, TERRAIN_BANDS))

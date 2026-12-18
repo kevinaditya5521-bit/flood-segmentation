@@ -144,6 +144,16 @@ def validate_terrain(path) -> tuple[np.ndarray, list[str], dict]:
         nd = src.nodata
     if nd is not None and np.isfinite(nd):
         arr[arr == nd] = np.nan
+    # Open sea beyond ESA WorldCover's coverage: the DEM is defined (0 m) but every land-cover band is
+    # NoData. Those cells are open water, so they get wc_80 = 1 (and are never ranked); WorldCover
+    # NoData on land above sea level is still an error below.
+    wc_idx = [i for i, n in enumerate(names) if n.startswith("wc_")]
+    elev = arr[names.index("elev")]
+    sea = np.isfinite(elev) & (elev <= 0) & ~np.isfinite(arr[wc_idx]).any(axis=0)
+    if sea.any():
+        for i in wc_idx:
+            arr[i][sea] = 1.0 if names[i] == "wc_80" else 0.0
+    profile["open_sea_filled_cells"] = int(sea.sum())
     for i, n in enumerate(names):
         b = arr[i]
         fin = np.isfinite(b)

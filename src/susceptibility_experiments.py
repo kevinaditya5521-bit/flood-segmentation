@@ -179,6 +179,31 @@ def get_model(name: str, case_fn, device, seeds=(0, 1, 2), log=print) -> dict:
     return load_saved_model(d, device)
 
 
+def mask_cropland(case: dict, share: float = CROPLAND_SHARE) -> dict:
+    """A copy of a case whose cells with >= `share` cropland are not training examples (label -1).
+
+    Uses the case's own wc_40 feature, so it works for region cases and Demak wave 1 alike.
+    """
+    crop = np.nan_to_num(case["features"][case["names"].index(CROPLAND)], nan=0.0) >= share
+    y = case["labels"]["flood"].copy()
+    y[crop] = -1
+    return {**case, "labels": {"flood": y}, "event": f"{case['event']}(no cropland labels)"}
+
+
+def area_case(area: str, loaded_e1) -> dict:
+    """'demak_w1' (the main model's training data) or the name of a prepared region."""
+    return demak_wave1_case() if area == "demak_w1" else region_case(area, loaded_e1)
+
+
+def model_dir(name: str) -> Path:
+    """'main' = the main model (read only); anything else = a folder under outputs/susceptibility_experiments/."""
+    if name == "main":
+        return MODEL_DIR
+    if "/" in name or "\\" in name or name.startswith("."):
+        raise ValueError(f"bad experiment folder name {name!r}")
+    return EXP_ROOT / name
+
+
 def _flooded(m: dict) -> int:
     """Flooded cells behind a score_map result (0 when nothing was scored)."""
     return int(round(m["base_rate"] * m["n_cells"])) if m["n_cells"] else 0
@@ -215,11 +240,58 @@ def main() -> None:
     ap.add_argument("--test-region", nargs="+", default=None, metavar="NAME",
                     help="only score the main model and the saved Pantura model (Demak w1 + Cirebon) on these "
                          "prepared regions -> outputs/susceptibility_experiments/results_<name>.json; trains nothing")
+    ap.add_argument("--train", nargs="+", default=None, metavar=("FOLDER", "AREA"),
+                    help="train FOLDER (under outputs/susceptibility_experiments/) on AREA ... "
+                         "(demak_w1 and/or prepared region names), side by side; skipped if it exists")
+    ap.add_argument("--mask-cropland", action="store_true",
+                    help="with --train: cells >= 50%% cropland are not training examples (still scored at test)")
+    ap.add_argument("--eval", nargs="+", default=None, metavar="FOLDER",
+                    help="score these saved models ('main' = the main model) on the --on region")
+    ap.add_argument("--on", default=None, help="prepared region for --eval")
+    ap.add_argument("--tag", default=None, help="results_<on>_<tag>.json (with --eval)")
     args = ap.parse_args()
     from src.predict import load_runs
 
     device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
     e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], device)
+    if args.train:
+        folder, areas = args.train[0], args.train[1:]
+        if not areas:
+            ap.error("--train needs a folder name and at least one area")
+        d = model_dir(folder)
+        if folder == "main":
+            ap.error("the main model is never retrained here")
+
+        def case_fn():
+            cases = [area_case(a, e1) for a in areas]
+            if args.mask_cropland:
+                cases = [mask_cropland(c) for c in cases]
+            return cases[0] if len(cases) == 1 else combine_cases(cases)
+
+        if (d / "model.json").exists():
+            print(f"{folder}: already trained, skipped")
+        else:
+            get_model(folder, case_fn, device)
+            meta = json.loads((d / "model.json").read_text(encoding="utf-8"))
+            meta["mask_cropland"] = bool(args.mask_cropland)
+            (d / "model.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+        return
+    if args.eval:
+        if not args.on:
+            ap.error("--eval needs --on REGION")
+        models = {}
+        for f in args.eval:
+            meta = json.loads((model_dir(f) / "model.json").read_text(encoding="utf-8"))
+            models[f] = (meta.get("train_areas") or meta.get("train_event"), load_saved_model(model_dir(f), device))
+        res = evaluate_region(region_case(args.on, e1), models)
+        out = EXP_ROOT / f"results_{args.on}{'_' + args.tag if args.tag else ''}.json"
+        out.write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
+        for r in res["rows"]:
+            seeds = f" [{r['auc_seeds'][0]:.3f}-{r['auc_seeds'][1]:.3f}]" if "auc_seeds" in r else ""
+            print(f"{args.on}: {r['model']:32s} {r['kind']:6s} AUC {r['auc']:.3f}{seeds} cap {r['capture20']:.3f} "
+                  f"AP {r['ap']:.3f} flooded {r['flooded_cells']:,}", flush=True)
+        print("wrote", out)
+        return
     if args.test_region:
         pantura = EXP_ROOT / "train_demak_w1+cirebon"
         models = {"main": ("Demak w1", load_saved_model(MODEL_DIR, device)),
