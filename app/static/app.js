@@ -30,10 +30,29 @@ async function api(path, opts) {
   if (!r.ok) throw new Error((body && body.detail) || `${r.status} ${r.statusText}`);
   return body;
 }
+// one-sentence explanations of technical terms, shown as tooltips (span.term[data-term] and table headers)
+const TERMS = {
+  iou: "IoU: the overlap between predicted and true water, divided by their union. 1 = perfect, 0 = no overlap.",
+  auc: "AUC: how well the map ranks flooded places above dry ones. 0.5 = guessing, 1 = perfect.",
+  ap: "AP (average precision): how many of the top-ranked places really flooded, averaged over the ranking. A random map scores the flooded share.",
+  top20: "Top 20%: the share of the real flood inside the 20% of land the map rates most at risk. A random map gets 20%.",
+  seed: "Seed: the random start of a training run. We train each CNN 3 times with different seeds and average them.",
+  ensemble: "Ensemble: the average of the CNN's and the logistic regression's rankings (50/50).",
+};
+const TERM_HEADERS = { AUC: "auc", AP: "ap", "In top 20%": "top20", "Top 20%": "top20", "Test IoU": "iou", "Valid IoU": "iou",
+  IoU: "iou", "Wave 1 AUC": "auc", "Wave 2 AUC": "auc", "Wave 2 AP": "ap" };
+function termSpan(text, key) { const sp = el("span", { class: "term", tabindex: "0", title: TERMS[key] }, text); return sp; }
+function applyTerms(root = document) {
+  root.querySelectorAll(".term[data-term]").forEach((e) => { e.title = TERMS[e.dataset.term] || ""; e.tabIndex = 0; });
+}
 function table(columns, rows, opts = {}) {
   const t = el("table");
   const tr = el("tr");
-  columns.forEach((c) => tr.appendChild(el("th", c.num ? { class: "num" } : {}, c.label)));
+  columns.forEach((c) => {
+    const th = el("th", c.num ? { class: "num" } : {});
+    if (TERM_HEADERS[c.label]) th.appendChild(termSpan(c.label, TERM_HEADERS[c.label])); else th.textContent = c.label;
+    tr.appendChild(th);
+  });
   t.appendChild(el("thead")).appendChild(tr);
   const tb = el("tbody");
   rows.forEach((r) => {
@@ -902,12 +921,53 @@ async function setupRegions() {
   try { list = await api("/api/regions"); } catch (e) { setMsg("rg-msg", e.message, true); return; }
   regionState.list = list;
   if (!list.length) { setMsg("rg-msg", "No prepared areas: add data/regions/<name>/region.json."); return; }
-  list.forEach((r) => $("rg-select").appendChild(el("option", { value: r.name }, r.short || r.title || r.name)));
+  // regular areas first; cautionary cases (labels that are not really flood) in their own group at the bottom
+  const regular = list.filter((r) => !r.cautionary), caution = list.filter((r) => r.cautionary);
+  regular.forEach((r) => $("rg-select").appendChild(el("option", { value: r.name }, r.short || r.title || r.name)));
+  caution.forEach((r) => {
+    const g = el("optgroup", { label: r.cautionary_label || "Cautionary case" });
+    g.appendChild(el("option", { value: r.name }, r.short || r.title || r.name));
+    $("rg-select").appendChild(g);
+  });
   $("rg-run").disabled = $("rg-refresh").disabled = false;
   $("rg-run").onclick = () => runRegion(false);
   $("rg-refresh").onclick = () => runRegion(true);
   $("rg-select").onchange = () => { const it = list.find((x) => x.name === $("rg-select").value); if (it?.cached) runRegion(false); };
   if (list[0].cached) runRegion(false);
+}
+
+// ------------------------------------------------------------------ does more data help?
+async function renderMoreData() {
+  const d = await fetch("assets/more_data_summary.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d) return;
+  $("more-data").classList.remove("hidden");
+  const three = d.three_areas, pek = three.find((x) => x.test.startsWith("Pekalongan")), dem = three.find((x) => x.test.startsWith("Demak"));
+  const pts = [
+    `Adding a second area helped the CNN in ${d.improved_place_tests} of ${d.place_tests} tests in new places. The ` +
+      `three-area model (Demak w1 + Cirebon + Karawang) was best in Pekalongan (CNN ${fmt(pek.cnn_main)} → ${fmt(pek.cnn_three)}), ` +
+      `but did not help with Demak's own wave 2 (${fmt(dem.cnn_main)} → ${fmt(dem.cnn_three)}), perhaps because the much larger ` +
+      `Karawang area dominates the training data.`,
+    `Local history helps: a CNN trained on Cirebon's January flood predicted December's new flooding better than the Demak ` +
+      `CNN (${fmt(d.local_history.cnn_main_new)} → ${fmt(d.local_history.cnn_local_new)}).`,
+    `Rice-field labels hurt: without them, the CNN trained on Demak + Cirebon went from ${fmt(d.rice_labels.cnn_with_rice)} ` +
+      `to ${fmt(d.rice_labels.cnn_without_rice)} in Karawang.`,
+  ];
+  $("md-points").replaceChildren(...pts.map((t) => el("li", {}, t)));
+  const best = (r) => Math.max(r.cnn, r.logreg, r.ensemble);
+  const cell = (r, k) => { const sp = el("span", {}, fmt(r[k])); if (r[k] === best(r)) sp.style.fontWeight = "650"; return sp; };
+  $("md-six").replaceChildren(table([
+    { label: "Test flood (main model, trained on Demak wave 1)", render: (r) => r.test },
+    { label: `${potentialLabel("ensemble", 0.5)} · ${MAIN_TAG}`, num: true, render: (r) => cell(r, "ensemble") },
+    { label: "CNN", num: true, render: (r) => cell(r, "cnn") },
+    { label: "Logistic regression", num: true, render: (r) => cell(r, "logreg") },
+  ], d.six));
+  $("md-more").replaceChildren(table([
+    { label: "Test flood", render: (r) => r.test },
+    { label: "Trained on", render: (r) => r.train },
+    { label: "CNN: Demak w1 → more", num: true, render: (r) => `${fmt(r.cnn_main)} → ${fmt(r.cnn_more)}` },
+    { label: "Logistic regression: Demak w1 → more", num: true, render: (r) => `${fmt(r.lr_main)} → ${fmt(r.lr_more)}` },
+  ], [...d.more_areas, ...d.three_areas.map((x) => ({ test: x.test, train: "Demak w1 + Cirebon + Karawang",
+    cnn_main: x.cnn_main, cnn_more: x.cnn_three, lr_main: x.lr_main, lr_more: x.lr_three }))]));
 }
 
 // ------------------------------------------------------------------ boot
@@ -937,5 +997,7 @@ async function boot() {
   $("all-btn").onclick = onCompareAll;
   setupUpload();
   setupRegions();
+  renderMoreData();
+  applyTerms();
 }
 boot();

@@ -10,12 +10,13 @@
 <header class="topbar">
   <a class="brand" href="#top">Flood mapping</a>
   <nav>
+    <a href="#top">Problem</a>
+    <a href="#results">Results</a>
     <a href="#try">Try the model</a>
     <a href="#upload">Your own image</a>
-    <a href="#results">Results</a>
     <a href="#demak">Case studies</a>
     <a href="#risk">Flood risk</a>
-    <a href="#region">New area</a>
+    <a href="#region">Test a new area</a>
     <a href="#limits">Limits</a>
   </nav>
   <span id="status" class="status" title="Model server status">connecting…</span>
@@ -29,16 +30,76 @@
     <p class="lede">Floods come with rain, and rain comes with clouds, which optical satellites can't see through.
       Radar can. We trained segmentation networks to map flood water from both kinds of imagery, measured
       how much each one helps, and then used the radar model on a real flood in Demak, Central Java, in 2024.</p>
+    <p class="problem"><b>Problem:</b> floods come with clouds. Can radar and deep learning map them anyway, and
+      predict where the next one will go?</p>
+    <div class="findings">
+      <h2 class="findings-title">3 key findings</h2>
+      <ol>
+        <li><b>Radar sees floods through cloud.</b> In the four case studies with an optical check, optical had no
+          usable image on 12 of 20 radar dates, while radar saw the whole area every time.</li>
+        <li><b>The flood-potential map works in places it has never seen.</b> Trained on one Demak flood, the main
+          model (Ensemble of CNN + logistic regression) scored <span class="term" data-term="auc">AUC</span> 0.81–0.88
+          in five later floods, four of them in places it had never seen (0.84–0.87). In Demak wave 2 it flagged places
+          that flooded for the first time 2–3× more often than chance.</li>
+        <li><b>Label quality is the biggest limit.</b> Radar also marks irrigated rice fields as "flood". In Indramayu
+          this made every model look worse than random; with rice fields removed, the same model scored 0.88.</li>
+      </ol>
+    </div>
     <div class="tiles">
-      <div class="tile"><span class="tile-num" id="t-s2">–</span><span class="tile-lab">test IoU, optical (E2 U-Net)</span></div>
-      <div class="tile"><span class="tile-num" id="t-s1">–</span><span class="tile-lab">test IoU, radar only (E1 U-Net)</span></div>
+      <div class="tile"><span class="tile-num" id="t-s2">–</span><span class="tile-lab">test <span class="term" data-term="iou">IoU</span>, optical (E2 U-Net)</span></div>
+      <div class="tile"><span class="tile-num" id="t-s1">–</span><span class="tile-lab">test <span class="term" data-term="iou">IoU</span>, radar only (E1 U-Net)</span></div>
       <div class="tile"><span class="tile-num" id="t-demak">–</span><span class="tile-lab">new flood water, Demak wave 1 (radar)</span></div>
       <div class="tile"><span class="tile-num" id="t-cloud">–</span><span class="tile-lab">radar dates with no usable optical image</span></div>
     </div>
   </section>
 
+
+
+
+
+
+
+  <!-- ------------------------------------------------------------ results -->
+  <section id="results" class="band">
+    <h2>Results on the Sen1Floods11 test set</h2>
+    <p class="sub">Water IoU on the 30 test chips. Each bar is the mean of three seeds, the dots are the
+      individual seeds, and the whisker is ± 1 standard deviation. Models were chosen on validation; test is
+      reported only.</p>
+    <div class="chart-card">
+      <div id="bar-chart" class="chart" role="img" aria-label="Test IoU by experiment"></div>
+      <ul class="legend">
+        <li><i style="background:var(--series-1)"></i>deep learning (3 seeds)</li>
+        <li><i style="background:var(--baseline)"></i>thresholding baseline</li>
+      </ul>
+    </div>
+    <details class="table-view"><summary>Show as a table</summary><div id="results-table"></div></details>
+
+    <div class="cards">
+      <article class="card">
+        <h3>RQ1 · Which input works best?</h3>
+        <p><b>Optical beats radar by a wide margin</b>: +0.255 IoU on test, 95% CI [0.116, 0.392].
+          Adding radar to optical changes nothing measurable (−0.005, CI [−0.029, 0.024]).</p>
+        <p class="note">But the labels exclude cloudy pixels, so the test set only scores optical where it
+          can see. Under monsoon cloud (Demak, below) optical had no usable image at all on 2 of 6 dates.</p>
+      </article>
+      <article class="card">
+        <h3>RQ2 · Which architecture works best?</h3>
+        <p><b>U-Net and SegFormer-B0 tie</b> (difference −0.001, CI [−0.028, 0.024]). Both beat DeepLabV3+
+          by about 0.025. SegFormer is smaller and the most consistent across seeds (± 0.001).</p>
+        <p class="note">Intervals come from a paired bootstrap over test chips (5,000 resamples). With only 30
+          chips, differences under about 0.02 aren't claimed.</p>
+      </article>
+      <article class="card">
+        <h3>Against simple thresholding</h3>
+        <p>On radar, the best thresholding baseline reaches <b id="r-base">–</b> and the radar U-Net
+          <b id="r-e1">–</b>: a modest gain on the hardest input. In the error maps, radar's misses cluster in
+          flooded vegetation and wind-roughened water, where the water doesn't look dark.</p>
+      </article>
+    </div>
+  </section>
+
   <!-- ------------------------------------------------------------- try it -->
-  <section id="try" class="band">
+  <section id="try">
     <h2>Try the model on a test chip</h2>
     <p class="sub">These are the 30 held-out Sen1Floods11 test chips (512 × 512 px, 10 m). None were seen in
       training. Pick one, choose a model, and the server runs its three-seed ensemble live on the GPU,
@@ -99,7 +160,7 @@
   </section>
 
   <!-- ------------------------------------------------------------- upload -->
-  <section id="upload">
+  <section id="upload" class="band">
     <h2>Map water in your own scene</h2>
     <p class="sub">Drop a GeoTIFF: <b>2 bands</b> = Sentinel-1 VV and VH in dB (uses E1), <b>13 bands</b> = Sentinel-2 L1C
       (uses E2). Scenes up to 6,000 px per side are tiled (512 px tiles, 64 px overlap). You get the water
@@ -124,45 +185,6 @@
           <span class="tag left">input</span><span class="tag right">predicted water</span>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ------------------------------------------------------------ results -->
-  <section id="results" class="band">
-    <h2>Results on the Sen1Floods11 test set</h2>
-    <p class="sub">Water IoU on the 30 test chips. Each bar is the mean of three seeds, the dots are the
-      individual seeds, and the whisker is ± 1 standard deviation. Models were chosen on validation; test is
-      reported only.</p>
-    <div class="chart-card">
-      <div id="bar-chart" class="chart" role="img" aria-label="Test IoU by experiment"></div>
-      <ul class="legend">
-        <li><i style="background:var(--series-1)"></i>deep learning (3 seeds)</li>
-        <li><i style="background:var(--baseline)"></i>thresholding baseline</li>
-      </ul>
-    </div>
-    <details class="table-view"><summary>Show as a table</summary><div id="results-table"></div></details>
-
-    <div class="cards">
-      <article class="card">
-        <h3>RQ1 · Which input works best?</h3>
-        <p><b>Optical beats radar by a wide margin</b>: +0.255 IoU on test, 95% CI [0.116, 0.392].
-          Adding radar to optical changes nothing measurable (−0.005, CI [−0.029, 0.024]).</p>
-        <p class="note">But the labels exclude cloudy pixels, so the test set only scores optical where it
-          can see. Under monsoon cloud (Demak, below) optical had no usable image at all on 2 of 6 dates.</p>
-      </article>
-      <article class="card">
-        <h3>RQ2 · Which architecture works best?</h3>
-        <p><b>U-Net and SegFormer-B0 tie</b> (difference −0.001, CI [−0.028, 0.024]). Both beat DeepLabV3+
-          by about 0.025. SegFormer is smaller and the most consistent across seeds (± 0.001).</p>
-        <p class="note">Intervals come from a paired bootstrap over test chips (5,000 resamples). With only 30
-          chips, differences under about 0.02 aren't claimed.</p>
-      </article>
-      <article class="card">
-        <h3>Against simple thresholding</h3>
-        <p>On radar, the best thresholding baseline reaches <b id="r-base">–</b> and the radar U-Net
-          <b id="r-e1">–</b>: a modest gain on the hardest input. In the error maps, radar's misses cluster in
-          flooded vegetation and wind-roughened water, where the water doesn't look dark.</p>
-      </article>
     </div>
   </section>
 
@@ -212,7 +234,8 @@
     </div>
 
     <div class="cards" id="change-cards"></div>
-    <div class="two-col" id="ev-optical">
+    <details class="table-view details-block" id="ev-optical"><summary>Show details: radar vs optical, cloud cover</summary>
+    <div class="two-col">
       <div>
         <h3>Agreement with optical (clear pixels)</h3>
         <div id="agree-table"></div>
@@ -223,6 +246,7 @@
         <p class="note" id="cloud-note"></p>
       </div>
     </div>
+    </details>
   </section>
 
   <!-- ------------------------------------------------------- susceptibility -->
@@ -239,10 +263,12 @@
       <code>python -m app.build_assets</code>.</p>
     <div id="risk-body" class="hidden">
       <div class="tiles three">
-        <div class="tile"><span class="tile-num" id="rk-capture">–</span><span class="tile-lab">of wave-2 flooding fell in the 20% of land rated most at risk (a random map: 20%)</span></div>
-        <div class="tile"><span class="tile-num" id="rk-auc">–</span><span class="tile-lab">AUC predicting wave 2 in held-out areas (0.5 = guessing, 1 = perfect)</span></div>
+        <div class="tile"><span class="tile-num" id="rk-capture">–</span><span class="tile-lab">of wave-2 flooding fell in the <span class="term" data-term="top20">20% of land rated most at risk</span> (a random map: 20%)</span></div>
+        <div class="tile"><span class="tile-num" id="rk-auc">–</span><span class="tile-lab"><span class="term" data-term="auc">AUC</span> predicting wave 2 in held-out areas (0.5 = guessing, 1 = perfect)</span></div>
         <div class="tile"><span class="tile-num" id="rk-best">–</span><span class="tile-lab">best model</span></div>
       </div>
+      <button id="risk-map-btn">Show the risk map next to wave 2 ↑</button>
+      <details class="table-view details-block"><summary>Show details: cross-validation table, what raises the risk</summary>
       <div class="two-col">
         <div>
           <h3>Trained on wave 1, scored on held-out areas</h3>
@@ -250,7 +276,6 @@
           <p class="note">3-fold spatial cross-validation on 6 × 6 blocks, with a 480 m gap between training and test
             areas, and mean ± std over folds (CNN: 3 seeds per fold). "Terrain only" drops the water-history layer,
             to test whether the model just remembers where water has been before.</p>
-          <button id="risk-map-btn">Show the risk map next to wave 2 ↑</button>
         </div>
         <div>
           <h3>What raises the risk (logistic regression)</h3>
@@ -260,6 +285,7 @@
             The CNN also uses each cell's surroundings, so it has no single weight per feature.</p>
         </div>
       </div>
+      </details>
       <div id="transfer" class="transfer hidden">
         <h3 class="h3gap">Does it work somewhere else?</h3>
         <p class="sub">We took the models trained on Demak's first flood, changed nothing, and asked them where
@@ -270,7 +296,9 @@
           <div class="tile"><span class="tile-num" id="tr-cnn">–</span><span class="tile-lab">CNN: AUC on the new events (range)</span></div>
           <div class="tile"><span class="tile-num" id="tr-vs">–</span><span class="tile-lab">AUC within Demak (held-out areas), for comparison</span></div>
         </div>
+        <details class="table-view details-block"><summary>Show details: each event and model</summary>
         <div id="transfer-table"></div>
+        </details>
         <p class="note">AUC 0.5 = guessing. "Top 20%" = share of the event's flooding inside the 20% of land the model
           rates most at risk (a random map: 20%). Both models use all features, and the CNN is the mean of 3 seeds.</p>
       </div>
@@ -378,15 +406,26 @@
             30 m cells inside the 20% of cells the model rates most at risk. Flooded = at least half of a cell's
             10 m pixels are new flood water. The ensemble averages the two models' percentile ranks, so it needs no
             retraining.</p>
-          <p class="note" id="rg-main-note">The main map is a 50/50 rank average of the CNN and logistic regression.
+          <p class="note" id="rg-main-note">The main map is a 50/50 rank average (<span class="term" data-term="ensemble">ensemble</span>) of the CNN and logistic regression.
             Across the six test runs on this page it was the most stable: never more than 0.011 AUC below the better
             single model. The CNN alone was stronger in Demak and Pekalongan, the logistic regression in Cirebon and
             Karawang.</p>
-          <h3 class="h3gap">Time per step</h3>
+          <details class="table-view details-block"><summary>Show details: time per step</summary>
           <div id="rg-times"></div>
           <p class="note" id="rg-time-note"></p>
+          </details>
         </div>
       </div>
+    </div>
+    <div id="more-data" class="hidden">
+      <h3 class="h3gap">Does more data help?</h3>
+      <ul class="more-data-points" id="md-points"></ul>
+      <div id="md-six"></div>
+      <details class="table-view details-block"><summary>Show details: models trained on more areas</summary>
+        <div id="md-more"></div>
+      </details>
+      <p class="note" id="md-note">AUC of the flood-potential map against each radar flood map. One flood per area, so
+        differences under about 0.02 can't be claimed.</p>
     </div>
     <div class="cards">
       <article class="card"><h3>Trained in one place</h3><p>The susceptibility models were trained on a single
@@ -418,9 +457,20 @@
         and the models were trained on only 100 chips with none from Indonesia. Test differences under about
         0.02 IoU aren't meaningful.</p></article>
     </div>
-    <p class="foot">Data: Sen1Floods11 (Bonafilia et al., 2020), Copernicus Sentinel-1/2 via Google Earth Engine,
-      JRC Global Surface Water, CHIRPS. Models: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer-B0.
-      API reference: <a href="/api/docs">/api/docs</a>.</p>
+    <div class="sources" id="sources">
+      <h3>Data sources</h3>
+      <ul>
+        <li>Copernicus Sentinel-1 and Sentinel-2 (ESA), via Google Earth Engine.</li>
+        <li>Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA).</li>
+        <li>MERIT Hydro (CC-BY-NC 4.0; Yamazaki et al., 2019).</li>
+        <li>ESA WorldCover 10 m 2021 (CC-BY-4.0).</li>
+        <li>JRC Global Surface Water (Pekel et al., 2016).</li>
+        <li>CHIRPS daily rainfall (Funk et al., 2015).</li>
+        <li>Sen1Floods11 (Bonafilia et al., 2020).</li>
+      </ul>
+      <p class="foot">Models: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer-B0. API reference:
+        <a href="/api/docs">/api/docs</a>.</p>
+    </div>
   </section>
 </main>
 <script src="app.js"></script>

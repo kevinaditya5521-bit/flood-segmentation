@@ -1,0 +1,101 @@
+{
+ "six": [
+  {
+   "test": "Demak wave 2 \u00b7 28 Mar",
+   "cnn": 0.8065738174150769,
+   "logreg": 0.7948244676044598,
+   "ensemble": 0.8118565245392748
+  },
+  {
+   "test": "Demak wave 2 \u00b7 16 Mar",
+   "cnn": 0.8781892848208,
+   "logreg": 0.8436982254554729,
+   "ensemble": 0.8803939816225987
+  },
+  {
+   "test": "Cirebon \u00b7 Jan 2025",
+   "cnn": 0.8079165378982505,
+   "logreg": 0.8237326966513341,
+   "ensemble": 0.8425137070704347
+  },
+  {
+   "test": "Cirebon \u00b7 Dec 2025",
+   "cnn": 0.7350249064970713,
+   "logreg": 0.8531071507754071,
+   "ensemble": 0.8524217277860465
+  },
+  {
+   "test": "Karawang \u00b7 Feb 2021",
+   "cnn": 0.8165888424400459,
+   "logreg": 0.8293429356937815,
+   "ensemble": 0.8635334836764018
+  },
+  {
+   "test": "Pekalongan \u00b7 Feb 2021",
+   "cnn": 0.8759849004397776,
+   "logreg": 0.8366957556215112,
+   "ensemble": 0.864625518205864
+  }
+ ],
+ "more_areas": [
+  {
+   "test": "Cirebon \u00b7 Jan 2025",
+   "train": "Demak w1 + Karawang",
+   "cnn_main": 0.8079165378302248,
+   "cnn_more": 0.8391163802843074,
+   "lr_main": 0.8237326966513341,
+   "lr_more": 0.8448371672763683
+  },
+  {
+   "test": "Karawang \u00b7 Feb 2021",
+   "train": "Demak w1 + Cirebon",
+   "cnn_main": 0.8165888425342465,
+   "cnn_more": 0.7930524080987107,
+   "lr_main": 0.8293429356937815,
+   "lr_more": 0.823197582591464
+  },
+  {
+   "test": "Pekalongan \u00b7 Feb 2021",
+   "train": "Demak w1 + Cirebon",
+   "cnn_main": 0.8759848998723254,
+   "cnn_more": 0.8879878872385448,
+   "lr_main": 0.8366957556215112,
+   "lr_more": 0.9035141377270637
+  },
+  {
+   "test": "Pekalongan \u00b7 Feb 2021",
+   "train": "Demak w1 + Karawang",
+   "cnn_main": 0.8759848998723254,
+   "cnn_more": 0.8899455805914912,
+   "lr_main": 0.8366957556215112,
+   "lr_more": 0.8960044857468983
+  }
+ ],
+ "three_areas": [
+  {
+   "test": "Pekalongan \u00b7 Feb 2021",
+   "cnn_main": 0.8759848998723254,
+   "cnn_three": 0.9076691929961143,
+   "lr_main": 0.8366957556215112,
+   "lr_three": 0.9123187967979939
+  },
+  {
+   "test": "Demak wave 2 \u00b7 28 Mar",
+   "cnn_main": 0.8065738174533628,
+   "cnn_three": 0.7886281650344268,
+   "lr_main": 0.7948244676044598,
+   "lr_three": 0.7796300915565539
+  }
+ ],
+ "local_history": {
+  "cnn_main_new": 0.744103137763682,
+  "cnn_local_new": 0.8351308787670565
+ },
+ "rice_labels": {
+  "cnn_with_rice": 0.7930524080987107,
+  "cnn_without_rice": 0.8475989313887627,
+  "cnn_main": 0.8165888425342465
+ },
+ "improved_place_tests": 3,
+ "place_tests": 4
+}

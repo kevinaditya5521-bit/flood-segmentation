@@ -197,3 +197,17 @@ ul.msg.warn li { margin: 2px 0; }
 .nvr-panels .img-box img { object-fit: contain; image-rendering: auto; }
 .nvr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-top: 18px; }
 button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* ---------------------------------------------------------------- opening, details, terms */
+.problem { font-size: 1.1rem; max-width: 760px; margin: 18px 0 0; }
+.findings { margin-top: 22px; max-width: 900px; padding: 16px 22px; border: 1px solid var(--grid); border-radius: var(--radius); background: var(--surface-2); }
+.findings-title { font-size: 1.05rem; margin: 0 0 6px; }
+.findings ol { margin: 0; padding-left: 22px; }
+.findings li { margin: 6px 0; }
+.details-block { margin-top: 18px; }
+.details-block > summary { font-size: .9rem; padding: 6px 0; }
+.term { border-bottom: 1px dotted var(--ink-2); cursor: help; }
+#risk-map-btn { margin-top: 4px; }
+.cautionary { color: #8a5a00; }
+.more-data-points { padding-left: 20px; max-width: 900px; }
+.more-data-points li { margin: 4px 0; }

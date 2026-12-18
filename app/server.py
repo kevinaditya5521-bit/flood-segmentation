@@ -305,7 +305,7 @@ def _region_cache_key(name: str) -> str:
 
 def _region_public(meta: dict) -> dict:
     keys = ("name", "title", "short", "bbox", "flood_date", "before_date", "timezone", "source", "verified",
-            "verification", "notes", "trained_here")
+            "verification", "notes", "trained_here", "cautionary", "cautionary_label")
     return {k: meta.get(k) for k in keys}
 
 

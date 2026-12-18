@@ -689,3 +689,28 @@ def test_build_region_case_writes_one_event(region_dirs, bundle, monkeypatch, tm
     brc.build_region_case(spec, FAKE_E1, assets, log=lambda *_: None)            # rebuilding adds no duplicate
     assert len(json.loads((assets / "events.json").read_text())) == 2
     assert out["hide_timeline"] and out["show_year"] and out["notes_box"]
+
+
+def test_more_data_summary_reads_the_saved_results(tmp_path):
+    from app import build_summary as bs
+
+    regions, exp = tmp_path / "regions", tmp_path / "exp"
+    for name, _ in bs.SIX:
+        (regions / name).mkdir(parents=True)
+        (regions / name / "web.json").write_text(json.dumps({"scores": {k: {"auc": 0.8} for k in ("cnn", "logreg", "ensemble")}}))
+    exp.mkdir()
+    def rows(models):
+        return {"rows": [{"model": m, "kind": k, "auc": a + (0.01 if k == "logreg" else 0)} for m, a in models for k in ("cnn", "logreg")]}
+    files = {"results_cirebon_A1": [("main", 0.80), ("train_demak_w1+karawang", 0.84)],
+             "results_karawang_AC": [("main", 0.82), ("train_demak_w1+cirebon", 0.79), ("train_demak_w1+cirebon_nocrop", 0.85)],
+             "results_pekalongan_B": [("main", 0.87), ("train_demak_w1+cirebon", 0.89), ("train_demak_w1+karawang", 0.89),
+                                      ("train_demak_w1+cirebon+karawang", 0.91)],
+             "results_demak_2024_D3": [("main", 0.81), ("train_demak_w1+cirebon+karawang", 0.79)]}
+    for f, models in files.items():
+        (exp / f"{f}.json").write_text(json.dumps(rows(models)))
+    (exp / "results_cirebon_to_cirebon_2025_12.json").write_text(json.dumps(
+        {m: {"subsets": {"new": {"cnn": {"auc": a}}}} for m, a in (("main", 0.744), ("train_cirebon", 0.835))}))
+    out = bs.build_summary(regions, exp)
+    assert len(out["six"]) == 6 and out["place_tests"] == 4 and out["improved_place_tests"] == 3
+    assert out["local_history"] == {"cnn_main_new": 0.744, "cnn_local_new": 0.835}
+    assert out["rice_labels"]["cnn_with_rice"] == 0.79 and out["rice_labels"]["cnn_without_rice"] == 0.85
