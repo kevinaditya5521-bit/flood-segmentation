@@ -431,3 +431,21 @@ def test_combine_cases_side_by_side_with_a_gap():
     assert (c["features"][:, :8, 10:] == 2).all()
     with pytest.raises(ValueError):
         sx.combine_cases([case(4, 4, 1), {**case(4, 4, 2), "names": ["a", "c"]}])
+
+
+def test_evaluate_region_scores_each_model_with_and_without_cropland(region_dirs, bundle, monkeypatch):
+    from src import susceptibility_experiments as sx
+
+    data, root, cache = region_dirs
+    make_region(root)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    b = load_saved_model(bundle[0], CPU)
+    case = sx.region_case("testland", FAKE_E1, root, data)
+    res = sx.evaluate_region(case, {"main": ("A", b), "other": ("A + B", b)}, crop_share=0.5)
+    assert res["region"] == "testland" and len(res["rows"]) == 4
+    cnn = [r for r in res["rows"] if r["kind"] == "cnn"]
+    assert all("auc_seeds" in r and r["flooded_cells"] > 0 for r in cnn)
+    assert cnn[0]["auc"] == cnn[1]["auc"]                      # same bundle -> same score
+    # the synthetic stack is 70% cropland everywhere, so nothing is left once cropland is excluded
+    assert res["rice"]["scores_without_cropland"]["main/cnn"]["n_cells"] == 0
+    assert abs(res["rice"]["landcover"]["cropland"]["flood"] - 0.7) < 1e-3

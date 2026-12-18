@@ -179,14 +179,60 @@ def get_model(name: str, case_fn, device, seeds=(0, 1, 2), log=print) -> dict:
     return load_saved_model(d, device)
 
 
+def _flooded(m: dict) -> int:
+    """Flooded cells behind a score_map result (0 when nothing was scored)."""
+    return int(round(m["base_rate"] * m["n_cells"])) if m["n_cells"] else 0
+
+
+def evaluate_region(case: dict, models: dict, crop_share: float = CROPLAND_SHARE) -> dict:
+    """Score several saved models on one region's case, plus the rice-field analysis for each model.
+
+    `models`: {label: (train areas, bundle)}. Rows carry the number of flooded and scored cells.
+    """
+    crop = np.nan_to_num(case["terrain"][case["terrain_names"].index(CROPLAND)], nan=0.0) >= crop_share
+    rows, without = [], {}
+    for label, (train, bundle) in models.items():
+        s = score_bundle(bundle, case)
+        s_nc = score_bundle(bundle, case, exclude=crop)
+        for k in ("cnn", "logreg"):
+            m = s[k]
+            rows.append({"model": label, "train": train, "kind": k, **m,
+                         "flooded_cells": _flooded(m), "clip": s["clip"]})
+            nc = s_nc[k]
+            without[f"{label}/{k}"] = {**{x: nc[x] for x in ("auc", "ap", "capture20", "base_rate", "n_cells")},
+                                      "flooded_cells": _flooded(nc)}
+    rice = {"landcover": landcover_shares(case),
+            "cropland_wet_before": wet_share(case["before10"], crop.astype(np.float32), case["land"]),
+            "cropland_wet_flood": wet_share(case["water10"], crop.astype(np.float32), case["land"]),
+            "cropland_new_flood": wet_share(case["flood10"], crop.astype(np.float32), case["land"]),
+            "scores_without_cropland": without, "cropland_share_threshold": crop_share}
+    return {"region": case["event"], "rows": rows, "rice": rice}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--device", default=None)
+    ap.add_argument("--test-region", nargs="+", default=None, metavar="NAME",
+                    help="only score the main model and the saved Pantura model (Demak w1 + Cirebon) on these "
+                         "prepared regions -> outputs/susceptibility_experiments/results_<name>.json; trains nothing")
     args = ap.parse_args()
     from src.predict import load_runs
 
     device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
     e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], device)
+    if args.test_region:
+        pantura = EXP_ROOT / "train_demak_w1+cirebon"
+        models = {"main": ("Demak w1", load_saved_model(MODEL_DIR, device)),
+                  "pantura": ("Demak w1 + Cirebon", load_saved_model(pantura, device))}
+        for name in args.test_region:
+            res = evaluate_region(region_case(name, e1), models)
+            (EXP_ROOT / f"results_{name}.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
+            for r in res["rows"]:
+                seeds = f" [{r['auc_seeds'][0]:.3f}-{r['auc_seeds'][1]:.3f}]" if "auc_seeds" in r else ""
+                print(f"{name}: {r['model']:8s} {r['kind']:6s} AUC {r['auc']:.3f}{seeds} cap {r['capture20']:.3f} "
+                      f"AP {r['ap']:.3f} flooded {r['flooded_cells']:,} / {r['n_cells']:,}", flush=True)
+            print("wrote", EXP_ROOT / f"results_{name}.json")
+        return
     EXP_ROOT.mkdir(parents=True, exist_ok=True)
     cases = {"cirebon": region_case("cirebon", e1), "demak_w2": region_case("demak_2024", e1)}
 
