@@ -1,0 +1,29 @@
+{
+  "title": "Pekalongan, Central Java (February 2021) · hard case",
+  "short": "Pekalongan 2021 (hard case)",
+  "group": "Pantura Jawa",
+  "hard_case": true,
+  "bbox": [109.40, -7.00, 109.85, -6.55],
+  "flood_date": "2021-02-08",
+  "flood_acq_utc": "2021-02-08T11:06",
+  "flood_acq_local": "2021-02-08 18:06 WIB (the worst days were 8-9 Feb)",
+  "before_date": "2020-11-16",
+  "before_acq_utc": "2020-11-16T11:06",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "ASCENDING",
+  "relative_orbit": 25,
+  "platform": "Sentinel-1A",
+  "source": "Sentinel-1 GRD track 25 (ascending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-18 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD and news reports, February 2021: Kota and Kabupaten Pekalongan flooded from about 4-6 Feb (tidal flooding, rob, plus heavy rain), worst on 8-9 Feb, spreading again on 17-19 Feb and still flooded on 23 Feb; Kota Pekalongan emergency status 7 Feb - 6 Mar 2021. An earlier flood on 19 Jan 2021 in Kabupaten Pekalongan (Tirto, Sragi, Siwalan, Kedungwuni), so the before scene is from November.",
+  "verified": true,
+  "verification": "Flood dates checked by the project author against BPBD and news reports (2026-12-18). Radar passes screened from 4 to 28 Feb 2021 and Nov 2020 - Jan 2021: low-lying land with VH < -20 dB rose from 2.8% (16 Nov 2020, 24 mm of rain in the week before) to 9.0% (8 Feb 2021, 213 mm); on the coastal strip (DEM <= 3 m) from 10.7% to 28.1%.",
+  "notes": "Hard case, a new Pantura area for the models (trained only on Demak). The flood signal in the radar is weak (low-lying water +6 points, against +22 in Cirebon and Karawang), much of the flooding is tidal (rob) along the coast and in town, where radar sees little, and the before scene is 84 days earlier, with the rice-planting season in between (paddies were flooded for planting in Dec-Jan). Treat the scores as noisy.",
+  "limitations": ["weak flood signal", "tidal flooding (rob) on the coast and in town", "84 days between the before and flood scenes, across a planting season"],
+  "trained_here": false,
+  "files": {
+    "s1_flood": "pekalongan_flood_s1.tif",
+    "s1_before": "pekalongan_before_s1.tif",
+    "terrain": "pekalongan_terrain30m.tif",
+    "jrc": "pekalongan_jrc.tif"
+  }
+}
