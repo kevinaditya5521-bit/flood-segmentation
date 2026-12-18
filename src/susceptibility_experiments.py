@@ -353,6 +353,120 @@ def plot_new_vs_repeat(case: dict, rank_cnn: np.ndarray, out_path, wave1: str = 
     return out_path
 
 
+def zone_stats(score: np.ndarray, y1: np.ndarray, y2: np.ndarray, universe: np.ndarray, frac: float,
+               ties: bool = False) -> dict:
+    """The top-`frac` zone of `universe` cells by `score`, read against wave 1 and wave 2.
+
+    dry_share     share of the zone that did not flood in wave 1 (the model's guesses for new places)
+    hit_rate      share of those zone cells that flooded in wave 2
+    base_rate     share of all universe cells not flooded in wave 1 that flooded in wave 2 (chance)
+    With ties=True (a 0/1 score such as the wave-1 map), ties are broken at random, in expectation.
+    """
+    u = universe & (y2 >= 0)
+    dry = u & (y1 != 1)
+    base = float((y2[dry] == 1).mean()) if dry.any() else float("nan")
+    n = int(u.sum())
+    k = int(round(frac * n))
+    out = {"frac": frac, "zone_cells": k, "base_rate": base}
+    if not ties:
+        idx = np.flatnonzero(u)
+        top = idx[np.argsort(-score.ravel()[idx], kind="stable")[:k]]
+        zone = np.zeros(u.size, bool)
+        zone[top] = True
+        zone = zone.reshape(u.shape)
+        zd = zone & dry
+        out.update(dry_share=float(zd.sum() / max(k, 1)),
+                   hit_rate=float((y2[zd] == 1).mean()) if zd.any() else float("nan"), zone=zone)
+        return out
+    hi = u & (score > 0.5)                        # the cells the 0/1 score marks
+    n_hi = int(hi.sum())
+    if n_hi >= k:                                 # the zone is a random part of the marked cells
+        dry_hi = int((hi & (y1 != 1)).sum())
+        out.update(dry_share=dry_hi / max(n_hi, 1),
+                   hit_rate=float((y2[hi & (y1 != 1)] == 1).mean()) if dry_hi else float("nan"))
+        return out
+    fill = k - n_hi                               # all marked cells + a random share of the others
+    rest = u & ~hi
+    dry_rest = rest & (y1 != 1)
+    dry_in_zone = int((hi & (y1 != 1)).sum()) + fill * dry_rest.sum() / max(rest.sum(), 1)
+    hits = int(((y2 == 1) & hi & (y1 != 1)).sum()) + fill * ((y2 == 1) & dry_rest).sum() / max(rest.sum(), 1)
+    out.update(dry_share=float(dry_in_zone / max(k, 1)), hit_rate=float(hits / dry_in_zone) if dry_in_zone else float("nan"))
+    return out
+
+
+def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wave2: str = "during2",
+              fracs=(0.2, 0.1), layer_px: int = 900) -> dict:
+    """The website's 'wave 1 -> wave 2' panel for Demak: three PNG maps + the numbers, written to
+    assets/demak_2024/nvr_*.png and assets/demak_new_vs_repeat.json (new files only)."""
+    from app.render import NODATA_COLOR, RISK_RAMP, hex_rgb, png_bytes, prob_map, thin, zone_outline
+
+    res = new_vs_repeat(bundle, case, wave1, (wave2,))
+    maps = res.pop("_maps")
+    y1, y2 = case["labels"][wave1], case["labels"][wave2]
+    valid = case["valid"]
+    universe = valid & case["land"]
+    memo = (y1 == 1).astype(np.float32)
+    subsets = split_new_repeat(y2, y1)
+    from src.susceptibility import capture
+
+    def capture_new(score, frac, ties):
+        if ties:
+            return scores_with_ties(score, subsets["new"], valid, frac)["capture20"]
+        sel = valid & (subsets["new"] >= 0) & np.isfinite(score)    # the rule of score_map / analysis B
+        return capture(score[sel], subsets["new"][sel], frac)
+
+    zones, cards = {}, {}
+    for f in fracs:
+        key = f"top{int(round(f * 100))}"
+        z_cnn = zone_stats(maps["cnn"], y1, y2, universe, f)
+        zones[key] = z_cnn.pop("zone")
+        z_memo = zone_stats(memo, y1, y2, universe, f, ties=True)
+        cards[key] = {"frac": f,
+                      "cnn": {"new_flood_captured": capture_new(maps["cnn"], f, False), **z_cnn},
+                      "memorizer": {"new_flood_captured": capture_new(memo, f, True), **z_memo}}
+
+    d = Path(assets) / "demak_2024"
+    d.mkdir(parents=True, exist_ok=True)
+    grey, dry_c = hex_rgb(NODATA_COLOR), hex_rgb("#f2efe6")
+
+    def base_rgb():
+        rgb = np.empty(y1.shape + (3,), np.uint8)
+        rgb[:] = dry_c
+        rgb[~universe] = grey
+        return rgb
+
+    w1 = base_rgb()
+    w1[y1 == 1] = hex_rgb("#2a78d6")
+    rank = rg.rank_within(maps["cnn"], universe)
+    risk = prob_map(rank, ramp_hex=RISK_RAMP)
+    k = max(1, int(np.ceil(max(rank.shape) / layer_px)))
+    risk_t = thin(risk, layer_px).copy()
+    for key, color in (("top20", "#ffffff"), ("top10", "#ffd84d")):
+        if key in zones:
+            risk_t[zone_outline(thin(zones[key], layer_px))] = hex_rgb(color)
+    w2 = base_rgb()
+    w2[(y2 == 1) & (y1 == 1)] = hex_rgb("#1b3a5c")
+    w2[(y2 == 1) & (y1 != 1)] = hex_rgb("#eb6834")
+    files = {"wave1": "nvr_wave1.png", "risk": "nvr_risk_cnn.png", "wave2": "nvr_wave2.png"}
+    (d / files["wave1"]).write_bytes(png_bytes(thin(w1, layer_px)))
+    (d / files["risk"]).write_bytes(png_bytes(risk_t))
+    (d / files["wave2"]).write_bytes(png_bytes(thin(w2, layer_px)))
+    sub = res[wave2]["subsets"]
+    out = {"event": "demak_2024", "wave1_date": "2024-02-09", "wave2_date": "2024-03-28", "baseline_date": "2024-01-28",
+           "model": "main model (trained on Demak wave 1 only), CNN 3 seeds", "thin": k,
+           "images": {k2: f"assets/demak_2024/{v}" for k2, v in files.items()},
+           "cards": cards, "iou_wave1_wave2": res[wave2]["iou_wave1_wave2"],
+           "share_of_wave2_also_wave1": res[wave2]["share_of_wave2_also_wave1"],
+           "cells": {"new": sub["new"]["flooded_cells"], "repeat": sub["repeat"]["flooded_cells"],
+                     "new_km2": sub["new"]["flooded_km2"], "repeat_km2": sub["repeat"]["flooded_km2"]},
+           "new_flood_auc": {"cnn": sub["new"]["cnn"]["auc"], "logreg": sub["new"]["logreg"]["auc"],
+                             "memorizer": sub["new"]["memorizer"]["auc"]},
+           "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water vs 28 Jan (E1, minus "
+                   "JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the CNN."}
+    (Path(assets) / "demak_new_vs_repeat.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+    return out
+
+
 def _flooded(m: dict) -> int:
     """Flooded cells behind a score_map result (0 when nothing was scored)."""
     return int(round(m["base_rate"] * m["n_cells"])) if m["n_cells"] else 0
@@ -401,7 +515,19 @@ def main() -> None:
     ap.add_argument("--new-vs-repeat", action="store_true",
                     help="Demak: can the main model predict wave-2 flooding that wave 1 did not have? "
                          "-> results_demak_new_vs_repeat.json + demak_new_vs_repeat.png")
+    ap.add_argument("--web-panel", action="store_true",
+                    help="write the website's Demak wave 1 -> wave 2 panel (3 PNGs + JSON) into app/static/assets/")
     args = ap.parse_args()
+    if args.web_panel:
+        device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        out = web_panel(load_saved_model(MODEL_DIR, device), demak_masks_case(), REPO / "app" / "static" / "assets")
+        for key, c in out["cards"].items():
+            m, z = c["memorizer"], c["cnn"]
+            print(f"{key}: new flood in zone CNN {z['new_flood_captured']:.1%} (memorizer {m['new_flood_captured']:.1%}) | "
+                  f"zone dry in wave 1 CNN {z['dry_share']:.1%} (memo {m['dry_share']:.1%}) | of those flooded in wave 2 "
+                  f"CNN {z['hit_rate']:.1%} (memo {m['hit_rate']:.1%}) vs chance {z['base_rate']:.1%}")
+        print("wrote", REPO / "app" / "static" / "assets" / "demak_new_vs_repeat.json")
+        return
     if args.new_vs_repeat:
         device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
         case = demak_masks_case()

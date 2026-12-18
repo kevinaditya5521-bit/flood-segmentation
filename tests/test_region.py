@@ -525,3 +525,19 @@ def test_labels_from_masks_follow_the_region_rule():
     y, f10 = sx.labels_from_masks(flood, before, perm, hand10, np.ones((2, 2), bool))
     assert f10[0, 0] == MASK_NODATA and not f10[:, :3][f10[:, :3] != MASK_NODATA].any()
     assert y.tolist() == [[-1, 1], [-1, 0]]            # west = already water, south-east = HAND-filtered
+
+
+def test_zone_stats_model_and_memorizer():
+    from src import susceptibility_experiments as sx
+
+    # 10 cells: wave 1 flooded cell 0; wave 2 flooded cells 0, 1, 2
+    y1 = np.array([[1, 0, 0, 0, 0, 0, 0, 0, 0, 0]], np.int8)
+    y2 = np.array([[1, 1, 1, 0, 0, 0, 0, 0, 0, 0]], np.int8)
+    u = np.ones_like(y1, bool)
+    score = np.array([[0.9, 0.8, 0.7, 0.6, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]], np.float32)
+    z = sx.zone_stats(score, y1, y2, u, 0.3)                   # zone = cells 0, 1, 2
+    assert z["zone"].sum() == 3 and abs(z["dry_share"] - 2 / 3) < 1e-9 and z["hit_rate"] == 1.0
+    assert abs(z["base_rate"] - 2 / 9) < 1e-9                 # 2 of the 9 wave-1-dry cells flood in wave 2
+    m = sx.zone_stats((y1 == 1).astype(np.float32), y1, y2, u, 0.3, ties=True)
+    # the memorizer's zone: cell 0 + 2 random others, which hit at the chance rate
+    assert abs(m["dry_share"] - 2 / 3) < 1e-9 and abs(m["hit_rate"] - m["base_rate"]) < 1e-9

@@ -1,0 +1,67 @@
+{
+ "event": "demak_2024",
+ "wave1_date": "2024-02-09",
+ "wave2_date": "2024-03-28",
+ "baseline_date": "2024-01-28",
+ "model": "main model (trained on Demak wave 1 only), CNN 3 seeds",
+ "thin": 2,
+ "images": {
+  "wave1": "assets/demak_2024/nvr_wave1.png",
+  "risk": "assets/demak_2024/nvr_risk_cnn.png",
+  "wave2": "assets/demak_2024/nvr_wave2.png"
+ },
+ "cards": {
+  "top20": {
+   "frac": 0.2,
+   "cnn": {
+    "new_flood_captured": 0.4032271659502109,
+    "frac": 0.2,
+    "zone_cells": 447619,
+    "base_rate": 0.12684969510289637,
+    "dry_share": 0.8410657277729497,
+    "hit_rate": 0.27515625124509596
+   },
+   "memorizer": {
+    "new_flood_captured": 0.18121676578330348,
+    "frac": 0.2,
+    "zone_cells": 447619,
+    "base_rate": 0.12684969510289637,
+    "dry_share": 0.7897944457228133,
+    "hit_rate": 0.12684969510289637
+   }
+  },
+  "top10": {
+   "frac": 0.1,
+   "cnn": {
+    "new_flood_captured": 0.21450062483737736,
+    "frac": 0.1,
+    "zone_cells": 223809,
+    "base_rate": 0.12684969510289637,
+    "dry_share": 0.7657824305546247,
+    "hit_rate": 0.310422489191255
+   },
+   "memorizer": {
+    "new_flood_captured": 0.07886897774025226,
+    "frac": 0.1,
+    "zone_cells": 223809,
+    "base_rate": 0.12684969510289637,
+    "dry_share": 0.5795879522271222,
+    "hit_rate": 0.12684969510289637
+   }
+  }
+ },
+ "iou_wave1_wave2": 0.1231286115999642,
+ "share_of_wave2_also_wave1": 0.14266458881858,
+ "cells": {
+  "new": 272871,
+  "repeat": 45407,
+  "new_km2": 243.2366865083966,
+  "repeat_km2": 40.47582877795874
+ },
+ "new_flood_auc": {
+  "cnn": 0.7883646807754522,
+  "logreg": 0.791768810919361,
+  "memorizer": 0.48690691696643074
+ },
+ "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water vs 28 Jan (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the CNN."
+}

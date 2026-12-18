@@ -707,6 +707,41 @@ function renderTransfer(demakBest, toMap) {
   ], rows, { rowClass: (r) => (r.ev.hard_case ? "muted" : "") }));
 }
 
+// ------------------------------------------------------------------ Demak: new places vs remembering wave 1
+async function renderNewVsRepeat() {
+  const d = await fetch("assets/demak_new_vs_repeat.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d) return;
+  $("nvr").classList.remove("hidden");
+  $("nvr-w1").src = d.images.wave1; $("nvr-risk").src = d.images.risk; $("nvr-w2").src = d.images.wave2;
+  $("nvr-cap-w1").textContent = `Wave 1 flood (${dayLabel(d.wave1_date)} vs ${dayLabel(d.baseline_date)}): the training data`;
+  $("nvr-cap-w2").textContent = `Wave 2 flood (${dayLabel(d.wave2_date)} vs ${dayLabel(d.baseline_date)}): ` +
+    `${km2(d.cells.new_km2, 0)} new, ${km2(d.cells.repeat_km2, 0)} again`;
+  const cards = Object.values(d.cards).sort((a, b) => b.frac - a.frac).map((c) => {
+    const box = el("article", { class: "card" });
+    const zone = pct(c.frac);
+    box.appendChild(el("h3", {}, `Top-${zone} zone`));
+    const rows = [
+      ["a", `of wave 2's new flooding fell in the zone`, c.cnn.new_flood_captured, c.memorizer.new_flood_captured, `random map: ${zone}`],
+      ["b", "of the zone stayed dry in wave 1 (the model's guesses for new places)", c.cnn.dry_share, c.memorizer.dry_share, ""],
+      ["c", "of those dry-in-wave-1 cells flooded in wave 2", c.cnn.hit_rate, c.memorizer.hit_rate, `chance: ${pct(c.cnn.base_rate)}`],
+    ];
+    box.appendChild(table([
+      { label: "", render: (r) => r[1] },
+      { label: "Model (CNN)", num: true, render: (r) => pct(r[2]) },
+      { label: "Memorizer", num: true, render: (r) => pct(r[3]) },
+      { label: "", render: (r) => (r[4] ? el("small", {}, r[4]) : null) },
+    ], rows));
+    return box;
+  });
+  $("nvr-cards").replaceChildren(...cards);
+  const t20 = d.cards.top20 || Object.values(d.cards)[0];
+  $("nvr-sentence").textContent = `Of the areas the model rated most at risk (top 20%) that stayed dry in wave 1, ` +
+    `${pct(t20.cnn.hit_rate)} flooded in wave 2 (${pct(t20.cnn.base_rate)} expected by chance). The memorizer, which ` +
+    `simply marks where wave 1 flooded, can only guess new places at random (${pct(t20.memorizer.hit_rate)}).`;
+  $("nvr-rule").textContent = `The memorizer is the wave-1 flood map used as the prediction. ${d.rule} ` +
+    `Row a uses the cells scored for new flooding (cells that flooded again are left out). Main model, no retraining.`;
+}
+
 // ------------------------------------------------------------------ test a new area
 const STAGE_LABEL = {
   load_e1: "Load radar model (E1, 3 seeds)", load_susceptibility: "Load susceptibility models",
@@ -812,7 +847,7 @@ async function boot() {
   await loadStatus();
   fillTiles();
   if (results) renderResults();
-  if (list.length) { await setupEvents(list); renderRisk(); }
+  if (list.length) { await setupEvents(list); renderRisk(); renderNewVsRepeat(); }
   if (!results || !list.length) document.body.insertBefore(el("p", { class: "msg err", style: "padding:12px 28px" },
     "Site data missing: run  python -m app.build_assets  and reload."), document.body.firstChild.nextSibling);
 
