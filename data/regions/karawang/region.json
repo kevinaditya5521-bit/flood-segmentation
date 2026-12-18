@@ -1,0 +1,36 @@
+{
+  "title": "Karawang, West Java (February 2021)",
+  "short": "Karawang 2021",
+  "group": "Pantura Jawa",
+  "bbox": [
+    107.05,
+    -6.4,
+    107.5,
+    -5.95
+  ],
+  "flood_date": "2021-02-08",
+  "flood_acq_utc": "2021-02-09T22:33",
+  "flood_acq_local": "2021-02-10 05:33 WIB (two days after the emergency status began)",
+  "before_date": "2020-12-24",
+  "before_acq_utc": "2020-12-23T22:33",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "DESCENDING",
+  "relative_orbit": 47,
+  "platform": "Sentinel-1A",
+  "source": "Sentinel-1 GRD track 47 (descending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-18 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD and news reports, February 2021: overflow of the Citarum, Cibeet and Cilamaya rivers; Karawang emergency status 8-21 Feb 2021; a second wave from the night of 20 Feb (15 districts), including the Citarum embankment breach at Pebayuran (Bekasi).",
+  "verified": true,
+  "verification": "Flood dates and rivers checked by the project author against BPBD and news reports (2026-12-18). Radar pass chosen by screening every pass from 5 to 28 Feb 2021: low-lying land with VH < -20 dB rose from 6.6% (24 Dec 2020, 15 mm of rain in the week before) to 29.1% (10 Feb 2021, 144 mm).",
+  "notes": "A new Pantura area for the models (trained only on Demak). Two limits: (1) rice planting floods the paddies from January (low-lying land was already 20% wet on 29 Jan, before the flood), so part of the 'new water' on cropland is planting water, not flood; (2) about 26% of the land in the box is built-up (20% of the land the model ranks) (Karawang town, industrial estates), where radar sees little water, so flooding in settlements is undercounted. The Cilamaya river is just east of the box.",
+  "limitations": [
+    "January rice-planting water in the paddies counts as new water",
+    "26% built-up (20% of the ranked land): radar undercounts flooding in settlements"
+  ],
+  "trained_here": false,
+  "files": {
+    "s1_flood": "karawang_flood_s1.tif",
+    "s1_before": "karawang_before_s1.tif",
+    "terrain": "karawang_terrain30m.tif",
+    "jrc": "karawang_jrc.tif"
+  }
+}
