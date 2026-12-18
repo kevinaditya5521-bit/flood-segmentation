@@ -276,7 +276,7 @@ def samples():
 
 # --------------------------------------------------------------------------- test a new area (src/region.py)
 
-REGION_CACHE_VERSION = 1   # bump when the response format or the pipeline changes
+REGION_CACHE_VERSION = 2   # bump when the response format or the pipeline changes
 
 
 @lru_cache(maxsize=1)
@@ -298,7 +298,7 @@ def _region_cache_key(name: str) -> str:
     parts = [str(REGION_CACHE_VERSION), json.dumps(rg.get_region(name, rg.REGIONS_ROOT), sort_keys=True)]
     meta = MODEL_DIR / "model.json"
     parts.append(meta.read_text(encoding="utf-8") if meta.exists() else "")
-    parts.append(f"{rg.HAND_MAX_M}|{rg.JRC_OCCURRENCE_MIN}|{rg.TOP_FRAC}")
+    parts.append(f"{rg.HAND_MAX_M}|{rg.JRC_OCCURRENCE_MIN}|{rg.TOP_FRAC}|{rg.OPEN_WATER_SHARE}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 

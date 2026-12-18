@@ -21,7 +21,8 @@ Steps (each one is timed):
                 ranking, against the radar flood map of step 5
 
 The risk maps are shown as ranks within the region (top 20% = the 20% of land the
-model rates most at risk), never as absolute probabilities.
+model rates most at risk), never as absolute probabilities. Permanent water (JRC) and open
+water (WorldCover water share >= OPEN_WATER_SHARE, e.g. the sea beyond JRC's reach) are not ranked.
 """
 
 from __future__ import annotations
@@ -49,6 +50,8 @@ HAND_MAX_M = 15.0                    # new water above this height above the nea
 JRC_OCCURRENCE_MIN = 90.0            # occurrence (0-100) counted as permanent water when no JRC file exists
 TOP_FRAC = CAPTURE_FRAC              # the high-risk zone: this share of the region's land
 OUT_OF_RANGE_WARN = 0.5              # warn when more than this share of cells is outside Demak's range
+OPEN_WATER_SHARE = 0.5               # WorldCover water share at which a 30 m cell is open water, not land
+                                     # (JRC GSW does not reach far offshore, so the open sea can be missing from it)
 THRESHOLD = 0.5                      # water probability -> water
 
 REGION_KEYS = {"s1_flood": True, "s1_before": False, "terrain": True, "jrc": False}   # file key -> required
@@ -335,7 +338,8 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
     feats, f_names, valid30 = derive_features(terrain, t_names)
     sus = predict_susceptibility(bundle, feats, f_names, valid30)
     perm30 = coarsen(permanent.astype(np.float32)) >= 0.5
-    land30 = valid30 & ~perm30
+    open_water30 = np.nan_to_num(terrain[t_names.index("wc_80")], nan=0.0) >= OPEN_WATER_SHARE
+    land30 = valid30 & ~perm30 & ~open_water30          # the cells that are ranked and can be in the zone
     ranks = {k: rank_within(sus[k], land30) for k in ("cnn", "logreg")}
     zones = {k: top_zone(ranks[k]) for k in ranks}
     for feat, rep in sus["clip"].items():
@@ -384,6 +388,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
         "has_before": before is not None, "hand_max_m": HAND_MAX_M, "areas_km2": areas,
         "top_frac": TOP_FRAC, "zone_km2": zone_km2,
         "land_km2": area_km2(land30, t30, crs),
+        "open_water_not_ranked_km2": area_km2(valid30 & (perm30 | open_water30), t30, crs),
         "scores": scores,
         "label_counts": {"flooded": int((y == 1).sum()), "dry": int((y == 0).sum())},
         "clip": sus["clip"], "warnings": warnings, "timings_s": timings,
