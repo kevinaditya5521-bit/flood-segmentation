@@ -5,11 +5,59 @@
 
 const $ = (id) => document.getElementById(id);
 const SVGNS = "http://www.w3.org/2000/svg";
-const fmt = (x, d = 3) => (x == null || Number.isNaN(x) ? "–" : Number(x).toFixed(d));
-const pct = (x, d = 0) => (x == null ? "–" : `${(100 * x).toFixed(d)}%`);
-const km2 = (x, d = 1) => (x == null ? "–" : `${Number(x).toLocaleString("en-GB", { maximumFractionDigits: d, minimumFractionDigits: d })} km²`);
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dayLabel = (iso) => { const d = new Date(iso + "T00:00:00Z"); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+
+// ------------------------------------------------------------------ languages (i18n/<lang>.json; Indonesian by default)
+// UI text goes through _t(english, {vars}); text from assets and the server through _tx(english).
+// English is the key, so the English page is the text in the code; other languages are looked up.
+const LANGS = ["id", "en"];
+const I18N = { lang: "id", ui: {}, html: {}, attr: {}, data: {}, patterns: [] };
+function _t(s, vars) {
+  const out = (I18N.lang !== "en" && I18N.ui[s]) || s;
+  return vars ? out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : out;
+}
+function _tx(s) {
+  if (s == null || I18N.lang === "en" || typeof s !== "string") return s;
+  if (I18N.data[s]) return I18N.data[s];
+  for (const [re, out] of I18N.patterns) { const m = re.exec(s); if (m) return out.replace(/\$(\d)/g, (x, i) => m[+i] ?? ""); }
+  return s;
+}
+const isID = () => I18N.lang === "id";
+const dec = (str) => (isID() ? String(str).replace(".", ",") : String(str));
+const fmt = (x, d = 3) => (x == null || Number.isNaN(x) ? "–" : dec(Number(x).toFixed(d)));
+const pct = (x, d = 0) => (x == null ? "–" : `${dec((100 * x).toFixed(d))}%`);
+const num = (x, d = 0) => (x == null ? "–" : Number(x).toLocaleString(isID() ? "id-ID" : "en-GB", { maximumFractionDigits: d, minimumFractionDigits: d }));
+const km2 = (x, d = 1) => (x == null ? "–" : `${num(x, d)} km²`);
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const months = () => (isID() ? MONTHS_ID : MONTHS_EN);
+const dayLabel = (iso) => { const d = new Date(iso + "T00:00:00Z"); return `${d.getUTCDate()} ${months()[d.getUTCMonth()]}`; };
+
+async function loadI18n() {
+  let lang = "id";
+  try { lang = localStorage.getItem("lang") || "id"; } catch { /* storage blocked */ }
+  if (!LANGS.includes(lang)) lang = "id";
+  I18N.lang = lang;
+  document.documentElement.lang = lang;
+  if (lang !== "en") {
+    const d = await fetch(`i18n/${lang}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    I18N.ui = d.ui || {}; I18N.html = d.html || {}; I18N.attr = d.attr || {}; I18N.data = d.data || {};
+    I18N.patterns = (d.patterns || []).map(([re, out]) => [new RegExp(re), out]);
+    // static page text: our own translation files, so innerHTML is safe here (data files still use textContent)
+    document.querySelectorAll("[data-i18n]").forEach((e) => { const v = I18N.html[e.dataset.i18n]; if (v != null) e.innerHTML = v; });
+    document.querySelectorAll("[data-i18n-attr]").forEach((e) => {
+      e.dataset.i18nAttr.split(";").forEach((pair) => { const [a, k] = pair.split("="); if (I18N.attr[k] != null) e.setAttribute(a, I18N.attr[k]); });
+    });
+    document.title = _t(document.title);
+  }
+  document.querySelectorAll("#lang-switch button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+    b.onclick = () => {
+      if (b.dataset.lang === I18N.lang) return;
+      try { localStorage.setItem("lang", b.dataset.lang); } catch { /* storage blocked: this visit only */ }
+      location.reload();   // reloads the page only; the model server keeps running
+    };
+  });
+}
 
 function el(tag, attrs = {}, text) {
   const e = document.createElement(tag);
@@ -31,7 +79,7 @@ async function api(path, opts) {
   return body;
 }
 // one-sentence explanations of technical terms, shown as tooltips (span.term[data-term] and table headers)
-const TERMS = {
+const TERMS_EN = {
   iou: "IoU: the overlap between predicted and true water, divided by their union. 1 = perfect, 0 = no overlap.",
   auc: "AUC: how well the map ranks flooded places above dry ones. 0.5 = guessing, 1 = perfect.",
   ap: "AP (average precision): how many of the top-ranked places really flooded, averaged over the ranking. A random map scores the flooded share.",
@@ -39,6 +87,7 @@ const TERMS = {
   seed: "Seed: the random start of a training run. We train each CNN 3 times with different seeds and average them.",
   ensemble: "Ensemble: the average of the CNN's and the logistic regression's rankings (50/50).",
 };
+const TERMS = new Proxy(TERMS_EN, { get: (o, k) => (k in o ? _t(o[k]) : undefined) });
 const TERM_HEADERS = { AUC: "auc", AP: "ap", "In top 20%": "top20", "Top 20%": "top20", "Test IoU": "iou", "Valid IoU": "iou",
   IoU: "iou", "Wave 1 AUC": "auc", "Wave 2 AUC": "auc", "Wave 2 AP": "ap" };
 function termSpan(text, key) { const sp = el("span", { class: "term", tabindex: "0", title: TERMS[key] }, text); return sp; }
@@ -50,7 +99,7 @@ function table(columns, rows, opts = {}) {
   const tr = el("tr");
   columns.forEach((c) => {
     const th = el("th", c.num ? { class: "num" } : {});
-    if (TERM_HEADERS[c.label]) th.appendChild(termSpan(c.label, TERM_HEADERS[c.label])); else th.textContent = c.label;
+    if (TERM_HEADERS[c.label]) th.appendChild(termSpan(_t(c.label), TERM_HEADERS[c.label])); else th.textContent = _t(c.label);
     tr.appendChild(th);
   });
   t.appendChild(el("thead")).appendChild(tr);
@@ -83,10 +132,10 @@ async function loadStatus() {
   try {
     state.status = await api("/api/status");
     const n = Object.values(state.status.experiments).filter(Boolean).length;
-    s.textContent = `${state.status.gpu ? state.status.gpu.replace("NVIDIA GeForce ", "") : "CPU"} · ${n} models ready`;
+    s.textContent = _t("{device} · {n} models ready", { device: state.status.gpu ? state.status.gpu.replace("NVIDIA GeForce ", "") : "CPU", n });
     s.className = "status ok";
   } catch {
-    s.textContent = "model server offline: showcase only";
+    s.textContent = _t("model server offline: showcase only");
     s.className = "status bad";
   }
 }
@@ -103,7 +152,7 @@ function fillTiles() {
   if (state.demak) {
     const nOpt = new Set(state.demak.optical.map((o) => o.phase));
     const missing = state.demak.phases.filter((p) => !nOpt.has(p)).length;
-    $("t-cloud").textContent = `${missing} of ${state.demak.phases.length}`;
+    $("t-cloud").textContent = _t("{a} of {b}", { a: missing, b: state.demak.phases.length });
   }
 }
 
@@ -118,11 +167,11 @@ function renderChipList() {
   const box = $("chip-list");
   box.replaceChildren(...list.map((c) => {
     const b = el("button", { class: "chip", role: "option", "aria-selected": String(state.chip?.id === c.id), title: c.id });
-    const img = el("img", { alt: `${c.id} thumbnail`, loading: "lazy" });
+    const img = el("img", { alt: _t("{id} thumbnail", { id: c.id }), loading: "lazy" });
     img.src = `/api/chips/${encodeURIComponent(c.id)}/thumb.png`;
     img.onerror = () => { img.style.visibility = "hidden"; };
     b.appendChild(img);
-    b.appendChild(el("span", {}, `${c.country} · ${pct(c.water_frac)} water`));
+    b.appendChild(el("span", {}, _t("{country} · {pct} water", { country: c.country, pct: pct(c.water_frac) })));
     b.onclick = () => selectChip(c);
     return b;
   }));
@@ -133,13 +182,14 @@ async function selectChip(c) {
   renderChipList();
   $("chip-title").textContent = c.id;
   const iouE1 = c.iou.e1_unet_s1, iouE2 = c.iou.e2_unet_s2;
-  $("chip-meta").textContent = `${c.country} · ${pct(c.water_frac, 1)} water in the label · ` +
-    `${c.has_s2 ? "optical available" : "radar only"} · recorded test IoU: E1 ${fmt(iouE1, 2)}, E2 ${fmt(iouE2, 2)}`;
+  $("chip-meta").textContent = _t("{country} · {pct} water in the label · {kind} · recorded test IoU: E1 {e1}, E2 {e2}", {
+    country: c.country, pct: pct(c.water_frac, 1), kind: c.has_s2 ? _t("optical available") : _t("radar only"),
+    e1: fmt(iouE1, 2), e2: fmt(iouE2, 2) });
   $("pred").classList.add("hidden");
   $("compare").classList.add("hidden");
   ["im-vh", "im-rgb", "im-label"].forEach((id) => $(id).removeAttribute("src"));
   fillExpSelect();
-  setMsg("try-msg", "Loading chip…");
+  setMsg("try-msg", _t("Loading chip…"));
   try {
     const d = await api(`/api/chips/${encodeURIComponent(c.id)}`);
     $("im-vh").src = d.vh; $("im-label").src = d.label;
@@ -148,7 +198,7 @@ async function selectChip(c) {
     setMsg("try-msg", "");
     $("run-btn").disabled = $("all-btn").disabled = false;
   } catch (e) {
-    setMsg("try-msg", `Couldn't load the chip (${e.message}). Is the server running? python -m app.server`, true);
+    setMsg("try-msg", _t("Couldn't load the chip ({err}). Is the server running? python -m app.server", { err: _tx(e.message) }), true);
   }
 }
 
@@ -160,7 +210,7 @@ function fillExpSelect() {
   const sel = $("exp-select"), prev = sel.value;
   const ok = new Set(usableExps().map((e) => e.id));
   sel.replaceChildren(...(state.results?.experiments || []).map((e) => {
-    const o = el("option", { value: e.id }, `${e.label}${ok.has(e.id) ? "" : " (needs optical)"}`);
+    const o = el("option", { value: e.id }, `${_tx(e.label)}${ok.has(e.id) ? "" : _t(" (needs optical)")}`);
     o.disabled = !ok.has(e.id);
     return o;
   }));
@@ -176,7 +226,7 @@ async function onRun() {
   const exp = $("exp-select").value;
   const loaded = state.status?.loaded?.includes(exp);
   $("run-btn").disabled = $("all-btn").disabled = true;
-  setMsg("try-msg", loaded ? "Running…" : "Loading the three seed models, then running (first time only)…");
+  setMsg("try-msg", loaded ? _t("Running…") : _t("Loading the three seed models, then running (first time only)…"));
   try {
     const r = await runChip(exp);
     state.status?.loaded?.push(exp);
@@ -184,15 +234,15 @@ async function onRun() {
     $("pred").classList.remove("hidden");
     const s = r.scores;
     scoreList($("scores"), [
-      ["IoU (water)", fmt(s.iou)], ["Precision", fmt(s.precision)], ["Recall", fmt(s.recall)],
-      ["Predicted water", km2(r.water_km2, 2)], ["Labelled water", km2(r.label_water_km2, 2)],
-      ["Inference", `${Math.round(r.runtime_ms)} ms`],
+      [_t("IoU (water)"), fmt(s.iou)], [_t("Precision"), fmt(s.precision)], [_t("Recall"), fmt(s.recall)],
+      [_t("Predicted water"), km2(r.water_km2, 2)], [_t("Labelled water"), km2(r.label_water_km2, 2)],
+      [_t("Inference"), `${Math.round(r.runtime_ms)} ms`],
     ]);
-    const label = (state.results.experiments.find((e) => e.id === exp) || {}).label || exp;
-    setMsg("try-msg", `${label}: ensemble of ${r.n_models} seeds on ${r.device.toUpperCase()}. ` +
-      (s.iou == null ? "This chip has no labelled water, so IoU is undefined: look at the false alarms instead." : ""));
+    const label = _tx((state.results.experiments.find((e) => e.id === exp) || {}).label || exp);
+    setMsg("try-msg", _t("{label}: ensemble of {n} seeds on {device}. ", { label, n: r.n_models, device: r.device.toUpperCase() }) +
+      (s.iou == null ? _t("This chip has no labelled water, so IoU is undefined: look at the false alarms instead.") : ""));
   } catch (e) {
-    setMsg("try-msg", e.message, true);
+    setMsg("try-msg", _tx(e.message), true);
   } finally {
     $("run-btn").disabled = $("all-btn").disabled = false;
   }
@@ -205,16 +255,16 @@ async function onCompareAll() {
   const box = $("compare");
   box.classList.remove("hidden");
   for (const [i, e] of exps.entries()) {
-    setMsg("try-msg", `Running ${e.label} (${i + 1} of ${exps.length})…`);
+    setMsg("try-msg", _t("Running {label} ({i} of {n})…", { label: _tx(e.label), i: i + 1, n: exps.length }));
     try {
       const r = await runChip(e.id);
-      rows.push({ label: e.label, iou: r.scores.iou, p: r.scores.precision, rc: r.scores.recall, km: r.water_km2, ms: r.runtime_ms });
+      rows.push({ label: _tx(e.label), iou: r.scores.iou, p: r.scores.precision, rc: r.scores.recall, km: r.water_km2, ms: r.runtime_ms });
     } catch (err) {
-      rows.push({ label: e.label, error: err.message });
+      rows.push({ label: _tx(e.label), error: _tx(err.message) });
     }
   }
   const best = Math.max(...rows.map((r) => r.iou ?? -1));
-  box.replaceChildren(el("h3", {}, `All models on ${state.chip.id}`), table([
+  box.replaceChildren(el("h3", {}, _t("All models on {id}", { id: state.chip.id })), table([
     { label: "Model", key: "label" },
     { label: "IoU", num: true, render: (r) => r.error || fmt(r.iou) },
     { label: "", cls: "bar-cell", render: (r) => { const d = el("div", { class: "mini-bar" }); d.style.width = `${100 * (r.iou || 0)}%`; return d; } },
@@ -223,7 +273,7 @@ async function onCompareAll() {
     { label: "Water", num: true, render: (r) => km2(r.km, 2) },
     { label: "Time", num: true, render: (r) => (r.ms ? `${Math.round(r.ms)} ms` : "") },
   ], rows, { rowClass: (r) => (r.iou === best && best >= 0 ? "best" : "") }));
-  setMsg("try-msg", "Models that need optical are left out when the chip has no Sentinel-2 image.");
+  setMsg("try-msg", _t("Models that need optical are left out when the chip has no Sentinel-2 image."));
   $("run-btn").disabled = $("all-btn").disabled = false;
 }
 
@@ -235,7 +285,7 @@ function bindCompare(viewId, sliderId) {
 }
 
 async function predictFile(file) {
-  setMsg("up-msg", `Predicting on ${file.name} (${(file.size / 1e6).toFixed(1)} MB)…`);
+  setMsg("up-msg", _t("Predicting on {name} ({mb} MB)…", { name: file.name, mb: fmt(file.size / 1e6, 1) }));
   $("up-dl").classList.add("hidden");
   const fd = new FormData();
   fd.append("file", file); fd.append("exp", "auto");
@@ -244,15 +294,15 @@ async function predictFile(file) {
     $("up-a").src = r.images.backdrop; $("up-b").src = r.images.overlay;
     $("up-view").classList.remove("hidden");
     scoreList($("up-scores"), [
-      ["Water area", km2(r.water_km2)], ["Share of valid area", pct(r.water_frac, 1)],
-      ["Scene", `${r.shape[1]} × ${r.shape[0]} px`], ["NoData", pct(r.nodata_frac, 1)],
-      ["Model", r.exp.startsWith("e1") ? "E1 radar" : "E2 optical"], ["Inference", `${(r.runtime_ms / 1000).toFixed(2)} s`],
+      [_t("Water area"), km2(r.water_km2)], [_t("Share of valid area"), pct(r.water_frac, 1)],
+      [_t("Scene"), `${r.shape[1]} × ${r.shape[0]} px`], [_t("NoData"), pct(r.nodata_frac, 1)],
+      [_t("Model"), r.exp.startsWith("e1") ? _t("E1 radar") : _t("E2 optical")], [_t("Inference"), `${fmt(r.runtime_ms / 1000, 2)} s`],
     ]);
     $("up-dl").href = r.download; $("up-dl").classList.remove("hidden");
-    setMsg("up-msg", `${r.kind.toUpperCase()} scene, ${r.n_models}-seed ensemble on ${r.device.toUpperCase()}` +
-      (r.crs ? `, ${r.crs}.` : ". No CRS, so no km²."));
+    setMsg("up-msg", _t("{kind} scene, {n}-seed ensemble on {device}", { kind: r.kind.toUpperCase(), n: r.n_models, device: r.device.toUpperCase() }) +
+      (r.crs ? `, ${r.crs}.` : _t(". No CRS, so no km².")));
   } catch (e) {
-    setMsg("up-msg", e.message, true);
+    setMsg("up-msg", _tx(e.message), true);
   }
 }
 
@@ -266,10 +316,10 @@ function setupUpload() {
   $("sample-btn").onclick = async () => {
     try {
       const list = await api("/api/samples");
-      if (!list.length) throw new Error("no sample built; run python -m app.build_assets");
+      if (!list.length) throw new Error(_t("no sample built; run python -m app.build_assets"));
       const blob = await (await fetch(`/api/samples/${encodeURIComponent(list[0].name)}`)).blob();
       predictFile(new File([blob], list[0].name, { type: "image/tiff" }));
-    } catch (e) { setMsg("up-msg", e.message, true); }
+    } catch (e) { setMsg("up-msg", _tx(e.message), true); }
   };
   bindCompare("up-view", "up-slider");
 }
@@ -299,7 +349,7 @@ function renderResults() {
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
   for (let t = 0; t <= 1.0001; t += 0.2) {
     s.appendChild(svg("line", { class: "gridline", x1: x(t), x2: x(t), y1: top, y2: H - 22 }));
-    s.appendChild(svg("text", { x: x(t), y: H - 6, "text-anchor": "middle" }, t.toFixed(1)));
+    s.appendChild(svg("text", { x: x(t), y: H - 6, "text-anchor": "middle" }, fmt(t, 1)));
   }
   const card = $("bar-chart").parentElement;
   let tipEl = card.querySelector(".tooltip");
@@ -307,7 +357,7 @@ function renderResults() {
   rows.forEach((r, i) => {
     const y = top + i * rowH, h = 18, cy = y + rowH / 2;
     const color = r.kind === "dl" ? "var(--series-1)" : "var(--baseline)";
-    s.appendChild(svg("text", { x: L - 10, y: cy + 4, "text-anchor": "end" }, r.label));
+    s.appendChild(svg("text", { x: L - 10, y: cy + 4, "text-anchor": "end" }, _tx(r.label)));
     const g = svg("g");
     const w = Math.max(0, x(r.test_iou) - x(0));
     // bar anchored to the baseline, 4px rounded data end
@@ -322,9 +372,9 @@ function renderResults() {
     const hit = svg("rect", { class: "hit", x: 0, y, width: W, height: rowH });
     hit.addEventListener("pointermove", (ev) => {
       const b = card.getBoundingClientRect();
-      const out = [tipRow(fmt(r.test_iou), "test IoU" + (r.test_iou_std ? ` ± ${fmt(r.test_iou_std)}` : ""), color), el("div", { class: "tk" }, r.label)];
-      if (r.test_seeds) out.push(el("div", { class: "tk" }, "seeds: " + r.test_seeds.map((sd) => fmt(sd.iou)).join(", ")));
-      if (r.valid_iou) out.push(el("div", { class: "tk" }, `valid IoU ${fmt(r.valid_iou)}`));
+      const out = [tipRow(fmt(r.test_iou), _t("test IoU") + (r.test_iou_std ? ` ± ${fmt(r.test_iou_std)}` : ""), color), el("div", { class: "tk" }, _tx(r.label))];
+      if (r.test_seeds) out.push(el("div", { class: "tk" }, _t("seeds: ") + r.test_seeds.map((sd) => fmt(sd.iou)).join(isID() ? "; " : ", ")));
+      if (r.valid_iou) out.push(el("div", { class: "tk" }, _t("valid IoU {v}", { v: fmt(r.valid_iou) })));
       tip(tipEl, card, ev.clientX - b.left, ev.clientY - b.top, out);
     });
     hit.addEventListener("pointerleave", () => tipEl.classList.add("hidden"));
@@ -332,7 +382,7 @@ function renderResults() {
   });
   $("bar-chart").replaceChildren(s);
   $("results-table").replaceChildren(table([
-    { label: "Experiment", key: "label" },
+    { label: "Experiment", render: (r) => _tx(r.label) },
     { label: "Inputs", render: (r) => (r.inputs || "s1").toUpperCase().replace("S1S2", "S1+S2") },
     { label: "Valid IoU", num: true, render: (r) => fmt(r.valid_iou) },
     { label: "Test IoU", num: true, render: (r) => fmt(r.test_iou) + (r.test_iou_std ? ` ± ${fmt(r.test_iou_std)}` : "") },
@@ -372,7 +422,7 @@ function renderTimeline(d) {
   const step = niceStep(wmax), ymax = Math.ceil((wmax * 1.15) / step) * step;
   const ticks = []; for (let v = 0; v <= ymax; v += step) ticks.push(v);
   const wf = frame(300, 34, 26, ymax, ticks);
-  markers.forEach((b) => wf.s.appendChild(svg("text", { x: x(b.date) + 5, y: 26, style: "fill:var(--accent);font-weight:600" }, `${b.label} · ${dayLabel(b.date)}`)));
+  markers.forEach((b) => wf.s.appendChild(svg("text", { x: x(b.date) + 5, y: 26, style: "fill:var(--accent);font-weight:600" }, `${_tx(b.label)} · ${dayLabel(b.date)}`)));
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.date)},${wf.y(p.water_outside_permanent_km2)}`).join(" ");
   wf.s.appendChild(svg("path", { d: path, fill: "none", stroke: "var(--series-1)", "stroke-width": 2 }));
   pts.forEach((p, i) => {
@@ -392,7 +442,7 @@ function renderTimeline(d) {
     m.setUTCDate(1);
     if (m.getTime() < t0) continue;
     const iso = m.toISOString().slice(0, 10);
-    rf.s.appendChild(svg("text", { x: x(iso), y: 150 - 6, "text-anchor": "middle" }, `1 ${MONTHS[m.getUTCMonth()]}`));
+    rf.s.appendChild(svg("text", { x: x(iso), y: 150 - 6, "text-anchor": "middle" }, `1 ${months()[m.getUTCMonth()]}`));
   }
   const hairs = [wf, rf].map((f, i) => { const l = svg("line", { x1: 0, x2: 0, y1: 0, y2: i ? 124 : 274, stroke: "#191919", "stroke-width": 1, visibility: "hidden" }); f.s.appendChild(l); return l; });
   const rainBy = Object.fromEntries(rain.map((r) => [r.date.slice(0, 10), r.rain_mm]));
@@ -406,10 +456,10 @@ function renderTimeline(d) {
       hairs.forEach((h) => { h.setAttribute("x1", x(iso)); h.setAttribute("x2", x(iso)); h.setAttribute("visibility", "visible"); });
       const near = pts.reduce((a, p) => (Math.abs(t(p.date) - t(iso)) < Math.abs(t(a.date) - t(iso)) ? p : a));
       const rows = [el("div", { class: "tk" }, `${dayLabel(iso)} ${yearOf(iso)}`),
-        tipRow(rainBy[iso] == null ? "–" : `${fmt(rainBy[iso], 1)} mm`, "rain", "var(--baseline)")];
+        tipRow(rainBy[iso] == null ? "–" : `${fmt(rainBy[iso], 1)} mm`, _t("rain"), "var(--baseline)")];
       const gap = Math.round((t(iso) - t(near.date)) / day);
       rows.push(tipRow(`${Math.round(near.water_outside_permanent_km2)} km²`,
-        gap === 0 ? `water · ${near.label}` : `water at nearest pass (${dayLabel(near.date)})`, "var(--series-1)"));
+        gap === 0 ? _t("water · {label}", { label: _tx(near.label) }) : _t("water at nearest pass ({date})", { date: dayLabel(near.date) }), "var(--series-1)"));
       const cb = card.getBoundingClientRect();
       tip(tipEl, card, ev.clientX - cb.left, ev.clientY - cb.top, rows);
     });
@@ -421,14 +471,14 @@ function renderTimeline(d) {
   const baseRow = d.water_table.find((r) => r.phase === d.baseline);
   $("demak-table").replaceChildren(table([
     { label: "Radar pass", render: (r) => r.local_time || r.date },
-    { label: "Phase", key: "label" },
+    { label: "Phase", render: (r) => _tx(r.label) },
     { label: "Water outside permanent (km²)", num: true, render: (r) => fmt(r.water_outside_permanent_km2, 1) },
-    { label: `New vs ${baseRow ? dayLabel(baseRow.date) : "baseline"} (km²)`, num: true, render: (r) => fmt(r.new_vs_before_km2, 1) },
+    { label: _t("New vs {date} (km²)", { date: baseRow ? dayLabel(baseRow.date) : _t("baseline") }), num: true, render: (r) => fmt(r.new_vs_before_km2, 1) },
     { label: "Rain, previous 7 days (mm)", num: true, render: (r) => fmt(r.rain_7d_mm, 0) },
   ], d.water_table));
 }
 
-const LEGENDS = {
+const LEGENDS_EN = {
   water: [["var(--water)", "water (radar model)"], ["var(--perm)", "permanent water (JRC)"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
   change: [["var(--new)", "new flood water"], ["var(--perm)", "permanent / already water"], ["var(--receded)", "water receded"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
   sar: [["#111", "dark: smooth surface (water)"], ["#ddd", "bright: rough land, buildings"]],
@@ -436,9 +486,10 @@ const LEGENDS = {
   susceptibility: [["#74290c", "most at risk (top 10% of land)"], ["#ec6c35", "middle"], ["#fbd9c4", "least at risk"],
     ["var(--nodata)", "no data"]],
 };
+const LEGENDS = new Proxy(LEGENDS_EN, { get: (o, k) => (o[k] || []).map(([c, txt]) => [c, _t(txt)]) });
 const view = { s: 1, tx: 0, ty: 0 };
 const mapState = { byId: {} };
-const changeName = (c) => (c.wave.startsWith("wave") ? `Wave ${c.wave.slice(4)}` : c.wave[0].toUpperCase() + c.wave.slice(1));
+const changeName = (c) => (c.wave.startsWith("wave") ? _t("Wave {n}", { n: c.wave.slice(4) }) : _tx(c.wave[0].toUpperCase() + c.wave.slice(1)));
 
 // events that span two seasons show the year with their dates
 const evDay = (d, iso) => (d.show_year && iso ? `${dayLabel(iso)} ${yearOf(iso)}` : dayLabel(iso));
@@ -449,14 +500,14 @@ function layerOptions(d) {
   const optDate = Object.fromEntries(d.optical.map((o) => [o.phase, o.acq_time.slice(0, 10)]));
   const opts = d.layers.map((l) => {
     const when = l.kind === "optical" ? optDate[l.phase] : dates[l.phase];
-    const kind = { water: "Water", sar: "Radar", optical: "Optical" }[l.kind];
-    return { id: l.id, kind: l.kind, file: l.file, text: `${kind} · ${when ? evDay(d, when) : "?"} (${d.phase_labels[l.phase]})` };
+    const kind = _t({ water: "Water", sar: "Radar", optical: "Optical" }[l.kind]);
+    return { id: l.id, kind: l.kind, file: l.file, text: `${kind} · ${when ? evDay(d, when) : "?"} (${_tx(d.phase_labels[l.phase])})` };
   });
   (d.susceptibility?.layers || []).forEach((l) => opts.push({ id: l.id, kind: "susceptibility", file: l.file,
-    text: `${l.text} (trained on wave 1)` }));
-  (d.transfer?.layers || []).forEach((l) => opts.push({ id: l.id, kind: "susceptibility", file: l.file, text: l.text }));
+    text: `${_tx(l.text)} ${_t("(trained on wave 1)")}` }));
+  (d.transfer?.layers || []).forEach((l) => opts.push({ id: l.id, kind: "susceptibility", file: l.file, text: _tx(l.text) }));
   d.changes.forEach((c) => opts.push({ id: c.id, kind: "change", file: c.file,
-    text: `Change · ${c.wave.startsWith("wave") ? changeName(c).toLowerCase() : changeName(c)} (${evDay(d, dates[c.from])} → ${evDay(d, dates[c.to])})` }));
+    text: `${_t("Change")} · ${c.wave.startsWith("wave") ? changeName(c).toLowerCase() : changeName(c)} (${evDay(d, dates[c.from])} → ${evDay(d, dates[c.to])})` }));
   return opts;
 }
 
@@ -481,19 +532,19 @@ function loadMaps(d) {
   ["lay-a", "lay-b"].forEach((id) => $(id).replaceChildren(...opts.map((o) => el("option", { value: o.id }, o.text))));
   const presets = [];
   // an event can name its own comparisons (Demak: wave 2 began with rain before the breach)
-  if (d.map_presets) d.map_presets.forEach(([label, a, b]) => presets.push([label, a, b]));
-  else d.changes.forEach((c) => presets.push([`${changeName(c)}: before vs during`, `water_${c.from}`, `water_${c.to}`]));
-  $("presets-note").textContent = d.map_presets_note || "";
+  if (d.map_presets) d.map_presets.forEach(([label, a, b]) => presets.push([_tx(label), a, b]));
+  else d.changes.forEach((c) => presets.push([_t("{name}: before vs during", { name: changeName(c) }), `water_${c.from}`, `water_${c.to}`]));
+  $("presets-note").textContent = _tx(d.map_presets_note) || "";
   $("presets-note").classList.toggle("hidden", !d.map_presets_note);
   const opt = d.layers.find((l) => l.kind === "optical" && has(`sar_${l.phase}`));
-  if (opt) presets.push(["Radar vs optical", `sar_${opt.phase}`, opt.id]);
+  if (opt) presets.push([_t("Radar vs optical"), `sar_${opt.phase}`, opt.id]);
   const lastTo = d.changes.length ? d.changes[d.changes.length - 1].to : null;
   // show the risk map of whichever model scored best (all features)
   const res = d.transfer ? d.transfer.results.all : d.susceptibility?.results.all;
   const score = (k) => (d.transfer ? Object.values(res?.[k] || {})[0]?.auc?.mean : res?.[k]?.wave2_heldout_auc?.mean) ?? -1;
   const riskKind = score("logreg") > score("cnn") ? "logreg" : "cnn";
   const riskId = has(`susceptibility_${riskKind}`) ? `susceptibility_${riskKind}` : "susceptibility_cnn";
-  if (has(riskId) && lastTo) presets.push([d.transfer ? "Predicted risk vs actual flood" : `Risk map vs ${changeName(d.changes[d.changes.length - 1]).toLowerCase()}`, riskId, `water_${lastTo}`]);
+  if (has(riskId) && lastTo) presets.push([d.transfer ? _t("Predicted risk vs actual flood") : _t("Risk map vs {name}", { name: changeName(d.changes[d.changes.length - 1]).toLowerCase() }), riskId, `water_${lastTo}`]);
   mapState.presets = Object.fromEntries(presets.map(([label, a, b]) => [label, [a, b]]));
   $("presets").replaceChildren(...presets.filter(([, a, b]) => has(a) && has(b)).map(([label, a, b]) => {
     const btn = el("button", {}, label); btn.onclick = () => showPreset(a, b); return btn;
@@ -546,7 +597,7 @@ function setupMapControls() {
     const u = (e.clientX - b.left - view.tx) / view.s / b.width, v = (e.clientY - b.top - view.ty) / view.s / b.height;
     if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
       const lon = lon0 + u * (lon1 - lon0), lat = lat1 - v * (lat1 - lat0);
-      $("map-coords").textContent = `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"}, ${lon.toFixed(4)}° E`;
+      $("map-coords").textContent = `${dec(Math.abs(lat).toFixed(4))}° ${lat < 0 ? _t("S") : _t("N")}, ${dec(lon.toFixed(4))}° ${_t("E")}`;
     }
   });
   const end = () => { drag = null; mv.classList.remove("drag"); };
@@ -560,20 +611,20 @@ function renderCaseCards(d) {
     const box = el("article", { class: "card" });
     const a = c.areas_km2;
     box.appendChild(el("h3", {}, `${changeName(c)} · ${evDay(d, dates[c.from])} → ${evDay(d, dates[c.to])}`));
-    const p = el("p"); p.appendChild(el("b", {}, `${km2(a["new flood water"])} of new flood water`));
-    p.appendChild(document.createTextNode(`; ${km2(a["permanent / already water"], 0)} permanent or already water; ${km2(a["water receded"])} receded.`));
+    const p = el("p"); p.appendChild(el("b", {}, _t("{km} of new flood water", { km: km2(a["new flood water"]) })));
+    p.appendChild(document.createTextNode(_t("; {perm} permanent or already water; {rec} receded.", { perm: km2(a["permanent / already water"], 0), rec: km2(a["water receded"]) })));
     box.appendChild(p);
-    if (c.note) box.appendChild(el("p", { class: "note" }, c.note));
+    if (c.note) box.appendChild(el("p", { class: "note" }, _tx(c.note)));
     return box;
   });
   // agreement card: the event's note, or a summary of the land-only rows
   const land = d.agreement.filter((r) => r.scope === "land only" && r.reference.startsWith("S2"));
-  const agreeText = d.notes?.agreement || (land.length
-    ? `On land only (permanent water removed), the radar and optical models agree with IoU ${land.map((r) => fmt(r.iou, 2)).join(", ")}. ` +
-      `Water covers ${land.map((r) => `${pct(r.radar_water_frac, 1)} (radar) vs ${pct(r.ref_water_frac, 1)} (optical)`).join("; ")} of the clear land.`
-    : "No optical scene under the cloud limit overlaps a radar pass, so there is no optical check for this event.");
+  const agreeText = _tx(d.notes?.agreement) || (land.length
+    ? _t("On land only (permanent water removed), the radar and optical models agree with IoU {ious}. ", { ious: land.map((r) => fmt(r.iou, 2)).join(isID() ? "; " : ", ") }) +
+      _t("Water covers {shares} of the clear land.", { shares: land.map((r) => _t("{a} (radar) vs {b} (optical)", { a: pct(r.radar_water_frac, 1), b: pct(r.ref_water_frac, 1) })).join("; ") })
+    : _t("No optical scene under the cloud limit overlaps a radar pass, so there is no optical check for this event."));
   const ac = el("article", { class: "card" });
-  ac.appendChild(el("h3", {}, "Do radar and optical agree?"));
+  ac.appendChild(el("h3", {}, _t("Do radar and optical agree?")));
   ac.appendChild(el("p", {}, agreeText));
   $("change-cards").replaceChildren(...cards, ...(d.hide_optical ? [] : [ac]));
 
@@ -582,23 +633,23 @@ function renderCaseCards(d) {
   $("agree-table").replaceChildren(ag.length ? table([
     { label: "Optical", render: (r) => dayLabel(String(r["optical date"]).slice(0, 10)) },
     { label: "Radar", render: (r) => dayLabel(String(r["radar date"]).slice(0, 10)) },
-    { label: "Scope", render: (r) => r.scope || "whole box" },
+    { label: "Scope", render: (r) => _t(r.scope || "whole box") },
     { label: "IoU", num: true, render: (r) => fmt(r.iou, 2) },
     { label: "Precision", num: true, render: (r) => fmt(r.precision, 2) },
     { label: "Recall", num: true, render: (r) => fmt(r.recall, 2) },
     { label: "Clear", num: true, render: (r) => pct(r.valid_frac) },
-  ], ag) : el("p", { class: "note" }, "No usable optical scene for this event."));
+  ], ag) : el("p", { class: "note" }, _t("No usable optical scene for this event.")));
   $("cloud-table").replaceChildren(d.optical.length ? table([
     { label: "Optical scene", render: (r) => dayLabel(r.acq_time.slice(0, 10)) },
     { label: "Cloud over the box", num: true, render: (r) => pct(r.cloud_frac) },
     { label: "", cls: "bar-cell", render: (r) => { const b = el("div", { class: "mini-bar" }); b.style.width = `${100 * (r.cloud_frac || 0)}%`; b.style.background = "var(--baseline)"; return b; } },
-  ], d.optical) : el("p", { class: "note" }, "None: every Sentinel-2 scene in the date windows was over 60% cloud."));
+  ], d.optical) : el("p", { class: "note" }, _t("None: every Sentinel-2 scene in the date windows was over 60% cloud.")));
   const optPhases = new Set(d.optical.map((o) => o.phase));
   const noOpt = d.water_table.filter((r) => !optPhases.has(r.phase));
   const allClear = d.water_table.every((r) => (r.nodata_frac ?? 0) < 0.01);
-  $("cloud-note").textContent = `Optical had no usable scene (under 60% cloud) for ${noOpt.length} of ${d.water_table.length} radar dates` +
+  $("cloud-note").textContent = _t("Optical had no usable scene (under 60% cloud) for {a} of {b} radar dates", { a: noOpt.length, b: d.water_table.length }) +
     (noOpt.length ? ` (${noOpt.map((r) => dayLabel(r.date)).join(", ")})` : "") +
-    (allClear ? `. Radar saw the whole area on all ${d.water_table.length} dates.` : ".");
+    (allClear ? _t(". Radar saw the whole area on all {n} dates.", { n: d.water_table.length }) : ".");
 }
 
 async function selectEvent(name) {
@@ -607,11 +658,11 @@ async function selectEvent(name) {
   if (!d) return;
   state.ev = d;
   document.querySelectorAll("#event-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.event === name)));
-  $("ev-title").textContent = d.title;
-  $("ev-summary").textContent = d.summary || d.description;
+  $("ev-title").textContent = _tx(d.title);
+  $("ev-summary").textContent = _tx(d.summary || d.description);
   $("ev-unverified").classList.toggle("hidden", d.verified);
   $("ev-hard").classList.toggle("hidden", !d.hard_case);
-  $("ev-notes").replaceChildren(...(d.notes_box || []).map((n) => el("li", {}, n)));
+  $("ev-notes").replaceChildren(...(d.notes_box || []).map((n) => el("li", {}, _tx(n))));
   $("ev-notes").classList.toggle("hidden", !(d.notes_box || []).length);
   ["ev-timeline", "ev-table"].forEach((id) => $(id).classList.toggle("hidden", !!d.hide_timeline));
   $("ev-optical").classList.toggle("hidden", !!d.hide_optical);
@@ -622,7 +673,7 @@ async function selectEvent(name) {
 
 function setupEvents(list) {
   $("event-tabs").replaceChildren(...list.map((e) => {
-    const b = el("button", { role: "tab", "data-event": e.event }, e.short);
+    const b = el("button", { role: "tab", "data-event": e.event }, _tx(e.short));
     b.onclick = () => selectEvent(e.event);
     return b;
   }));
@@ -632,15 +683,16 @@ function setupEvents(list) {
 }
 
 // ------------------------------------------------------------------ susceptibility
-const MODEL_LABEL = { cnn: "CNN (U-Net)", logreg: "Logistic regression" };
-const MODEL_SHORT = { cnn: "CNN", logreg: "LogReg" };
-const VARIANT_LABEL = { all: "all features", terrain_only: "terrain only" };
-const FEATURE_LABEL = {
+const _tr = (o) => new Proxy(o, { get: (x, k) => (k in x ? _t(x[k]) : undefined) });
+const MODEL_LABEL = _tr({ cnn: "CNN (U-Net)", logreg: "Logistic regression" });
+const MODEL_SHORT = _tr({ cnn: "CNN", logreg: "LogReg" });
+const VARIANT_LABEL = _tr({ all: "all features", terrain_only: "terrain only" });
+const FEATURE_LABEL = _tr({
   elev: "elevation", slope: "slope", hand: "height above river", log_upa: "upstream drainage area",
   dist_river_km: "distance to river", occurrence: "water history (JRC)", wc_10: "trees", wc_20: "shrubland",
   wc_30: "grassland", wc_40: "cropland", wc_50: "built-up", wc_60: "bare ground", wc_80: "open water",
   wc_90: "herbaceous wetland", wc_95: "mangrove",
-};
+});
 
 function renderRisk() {
   const sus = state.demak?.susceptibility;
@@ -660,13 +712,13 @@ function renderRisk() {
   const runner = others.reduce((a, r) => (!a || r.m.wave2_heldout_auc.mean > a.m.wave2_heldout_auc.mean ? r : a), null);
   const tie = runner && best.m.wave2_heldout_auc.mean - runner.m.wave2_heldout_auc.mean <
     Math.max(best.m.wave2_heldout_auc.std, runner.m.wave2_heldout_auc.std);
-  $("rk-best").textContent = tie ? "CNN ≈ LogReg" : MODEL_LABEL[best.kind];
-  $("rk-best").nextElementSibling.textContent = tie ? "the models tie: the gap is within the spread across folds" : "best model (wave-2 AUC)";
+  $("rk-best").textContent = tie ? _t("CNN ≈ LogReg") : MODEL_LABEL[best.kind];
+  $("rk-best").nextElementSibling.textContent = tie ? _t("the models tie: the gap is within the spread across folds") : _t("best model (wave-2 AUC)");
   const base = rows[0].m.wave2_heldout_base_rate.mean;
   $("risk-table").replaceChildren(table([
-    { label: "Model", render: (r) => (r.random ? "Random map" : `${MODEL_SHORT[r.kind]} · ${VARIANT_LABEL[r.variant]}`) },
-    { label: "Wave 1 AUC", num: true, render: (r) => (r.random ? "0.500" : pm(r, "wave1_heldout_auc")) },
-    { label: "Wave 2 AUC", num: true, render: (r) => (r.random ? "0.500" : pm(r, "wave2_heldout_auc")) },
+    { label: "Model", render: (r) => (r.random ? _t("Random map") : `${MODEL_SHORT[r.kind]} · ${VARIANT_LABEL[r.variant]}`) },
+    { label: "Wave 1 AUC", num: true, render: (r) => (r.random ? fmt(0.5) : pm(r, "wave1_heldout_auc")) },
+    { label: "Wave 2 AUC", num: true, render: (r) => (r.random ? fmt(0.5) : pm(r, "wave2_heldout_auc")) },
     { label: "In top 20%", num: true, render: (r) => (r.random ? "20%" : pct(r.m.wave2_heldout_capture20.mean)) },
     { label: "Wave 2 AP", num: true, render: (r) => (r.random ? fmt(base, 2) : fmt(r.m.wave2_heldout_ap.mean, 2)) },
   ], [...rows, { random: true }], { rowClass: (r) => (r === best ? "best" : "") }));
@@ -684,7 +736,7 @@ function renderRisk() {
       g.appendChild(svg("text", { x: L - 8, y: y + 15, "text-anchor": "end" }, FEATURE_LABEL[c.feature] || c.feature));
       g.appendChild(svg("rect", { x: v >= 0 ? x0 : x0 - w, y: y + 4, width: Math.max(1, w), height: 14, rx: 3,
         fill: v >= 0 ? "var(--new)" : "var(--series-1)" }));
-      g.appendChild(svg("text", { x: v >= 0 ? x0 + w + 4 : x0 - w - 4, y: y + 15, "text-anchor": v >= 0 ? "start" : "end" }, (v >= 0 ? "+" : "") + v.toFixed(2)));
+      g.appendChild(svg("text", { x: v >= 0 ? x0 + w + 4 : x0 - w - 4, y: y + 15, "text-anchor": v >= 0 ? "start" : "end" }, (v >= 0 ? "+" : "") + fmt(v, 2)));
     });
     $("risk-coef").replaceChildren(g);
   }
@@ -719,18 +771,18 @@ function renderTransfer(demakBest, toMap) {
   $("tr-lr").textContent = range("logreg", easy);
   $("tr-cnn").textContent = range("cnn", easy);
   if (evs.some((e) => e.hard_case)) {
-    $("tr-lr").nextElementSibling.textContent = "logistic regression: AUC on the new events (range, hard case excluded)";
-    $("tr-cnn").nextElementSibling.textContent = "CNN: AUC on the new events (range, hard case excluded)";
+    $("tr-lr").nextElementSibling.textContent = _t("logistic regression: AUC on the new events (range, hard case excluded)");
+    $("tr-cnn").nextElementSibling.textContent = _t("CNN: AUC on the new events (range, hard case excluded)");
   }
   $("tr-vs").textContent = fmt(demakBest.m.wave2_heldout_auc.mean, 2);
   $("transfer-table").replaceChildren(table([
-    { label: "New event", render: (r) => { const sp = el("span", {}, r.ev.short); if (r.ev.hard_case) sp.appendChild(el("small", {}, " · hard case")); return sp; } },
+    { label: "New event", render: (r) => { const sp = el("span", {}, _tx(r.ev.short)); if (r.ev.hard_case) sp.appendChild(el("small", {}, _t(" · hard case"))); return sp; } },
     { label: "Model", render: (r) => MODEL_SHORT[r.kind] },
     { label: "Flooded (radar)", num: true, render: (r) => `${Math.round(r.km)} km² · ${pct(r.share)}` },
     { label: "AUC", num: true, render: (r) => { const sp = el("span", { class: "nowrap" }, fmt(r.m.auc.mean)); if (r.m.auc.std) sp.appendChild(el("small", {}, ` ± ${fmt(r.m.auc.std, 3)}`)); return sp; } },
     { label: "Top 20%", num: true, render: (r) => pct(r.m.capture20.mean) },
     { label: "AP", num: true, render: (r) => `${fmt(r.m.ap.mean, 2)}` },
-    { label: "", render: (r) => { if (r.kind !== "logreg") return null; const b = el("button", { class: "small" }, "Map ↑"); b.onclick = () => toMap(r.ev.event); return b; } },
+    { label: "", render: (r) => { if (r.kind !== "logreg") return null; const b = el("button", { class: "small" }, _t("Map ↑")); b.onclick = () => toMap(r.ev.event); return b; } },
   ], rows, { rowClass: (r) => (r.ev.hard_case ? "muted" : "") }));
 }
 
@@ -738,18 +790,19 @@ function renderTransfer(demakBest, toMap) {
 const nvrState = { panels: [] };
 
 function renderNvrPanel(d, kind) {
-  const first = d.first || "wave 1", second = d.second || "wave 2";
+  const first = _tx(d.first || "wave 1"), second = _tx(d.second || "wave 2");
   const kinds = (d.kinds || ["cnn"]).filter((k) => d.cards[Object.keys(d.cards)[0]][k]);
   const main = kinds.includes(d.main) ? d.main : kinds[0];
   const sel = kinds.includes(kind) ? kind : main;
   nvrState.current = { d, kind: sel };
   const w = d.ensemble_cnn_weight;
-  const tag = d.model_label ? `${MAIN_TAG}: ${d.model_label}` : MAIN_TAG;   // e.g. a region's history model
+  const tag = d.model_label ? `${mainTag()}: ${_tx(d.model_label)}` : mainTag();   // e.g. a region's history model
   const lab = (k) => `${potentialLabel(k, w)}${k === main ? ` · ${tag}` : ""}`;
   const cap = (x) => x[0].toUpperCase() + x.slice(1);
-  $("nvr-title").textContent = d.title || `Did it predict new places, or just remember ${first}?`;
-  $("nvr-intro").textContent = d.intro || "";
-  $("nvr-notes").replaceChildren(...(d.notes || []).map((n) => el("li", {}, n)));
+  const words = { first, second, First: cap(first), Second: cap(second) };
+  $("nvr-title").textContent = _tx(d.title) || _t("Did it predict new places, or just remember {first}?", words);
+  $("nvr-intro").textContent = _tx(d.intro) || "";
+  $("nvr-notes").replaceChildren(...(d.notes || []).map((n) => el("li", {}, _tx(n))));
   $("nvr-notes").classList.toggle("hidden", !(d.notes || []).length);
   // model switch: the main model by default, the others to compare
   $("nvr-models").replaceChildren(...kinds.map((k) => {
@@ -759,22 +812,22 @@ function renderNvrPanel(d, kind) {
   }));
   $("nvr-w1").src = d.images.wave1; $("nvr-w2").src = d.images.wave2;
   $("nvr-risk").src = (d.risk_images && d.risk_images[sel]) || d.images.risk;
-  $("nvr-cap-w1").textContent = `${cap(first)} flood (${dayLabel(d.wave1_date)} vs ${dayLabel(d.baseline_date)}): the training data`;
-  const trained = /\(([^)]*)\)/.exec(d.model || "");
-  $("nvr-cap-risk").textContent = `Flood potential · ${lab(sel)}` + (trained ? ` (${trained[1]})` : "");
-  $("nvr-cap-w2").textContent = `${cap(second)} flood (${dayLabel(d.wave2_date)} vs ` +
-    `${dayLabel(d.second_baseline_date || d.baseline_date)}): ${km2(d.cells.new_km2, 0)} new, ${km2(d.cells.repeat_km2, 0)} again`;
-  $("nvr-lg-1").textContent = `flooded in ${first}`;
-  $("nvr-lg-2").textContent = `${second}: flooded again (also in ${first})`;
-  $("nvr-lg-3").textContent = `${second}: new flooding (dry in ${first})`;
+  $("nvr-cap-w1").textContent = _t("{First} flood ({d1} vs {d0}): the training data", { ...words, d1: dayLabel(d.wave1_date), d0: dayLabel(d.baseline_date) });
+  const trained = /\(([^)]*)\)/.exec(_tx(d.model) || "");
+  $("nvr-cap-risk").textContent = _t("Flood potential · {label}", { label: lab(sel) }) + (trained ? ` (${trained[1]})` : "");
+  $("nvr-cap-w2").textContent = _t("{Second} flood ({d2} vs {d0}): {new} new, {again} again", { ...words, d2: dayLabel(d.wave2_date),
+    d0: dayLabel(d.second_baseline_date || d.baseline_date), new: km2(d.cells.new_km2, 0), again: km2(d.cells.repeat_km2, 0) });
+  $("nvr-lg-1").textContent = _t("flooded in {first}", words);
+  $("nvr-lg-2").textContent = _t("{second}: flooded again (also in {first})", words);
+  $("nvr-lg-3").textContent = _t("{second}: new flooding (dry in {first})", words);
   const cards = Object.values(d.cards).sort((a, b) => b.frac - a.frac).map((c) => {
     const box = el("article", { class: "card" });
     const zone = pct(c.frac);
-    box.appendChild(el("h3", {}, `Top-${zone} zone · ${potentialLabel(sel, w)}`));
+    box.appendChild(el("h3", {}, _t("Top-{zone} zone · {label}", { zone, label: potentialLabel(sel, w) })));
     const rows = [
-      [`of the ${second} new flooding fell in the zone`, "new_flood_captured", `random map: ${zone}`],
-      [`of the zone stayed dry in ${first} (the model's guesses for new places)`, "dry_share", ""],
-      [`of those dry-in-${first} cells flooded in ${second}`, "hit_rate", `chance: ${pct(c[sel].base_rate)}`],
+      [_t("of the {second} new flooding fell in the zone", words), "new_flood_captured", _t("random map: {zone}", { zone })],
+      [_t("of the zone stayed dry in {first} (the model's guesses for new places)", words), "dry_share", ""],
+      [_t("of those dry-in-{first} cells flooded in {second}", words), "hit_rate", _t("chance: {p}", { p: pct(c[sel].base_rate) })],
     ];
     box.appendChild(table([
       { label: "", render: (r) => r[0] },
@@ -786,34 +839,33 @@ function renderNvrPanel(d, kind) {
   });
   $("nvr-cards").replaceChildren(...cards);
   const t20 = d.cards.top20 || Object.values(d.cards)[0];
-  $("nvr-sentence").textContent = `Of the areas ${potentialLabel(sel, w)}${sel === main ? ` (${tag})` : ""} rated most ` +
-    `at risk (top 20%) that stayed dry in ${first}, ${pct(t20[sel].hit_rate)} flooded in ${second} ` +
-    `(${pct(t20[sel].base_rate)} expected by chance). The memorizer, which simply marks where ${first} flooded, can only ` +
-    `guess new places at random (${pct(t20.memorizer.hit_rate)}).`;
-  $("nvr-rule").textContent = `The memorizer is the ${first} flood map used as the prediction. ${d.rule} ` +
-    `Row a uses the cells scored for new flooding (cells that flooded again are left out). Model: ${d.model}; no retraining. ` +
-    `${km2(d.cells.new_km2, 0)} of new flooding (${d.cells.new.toLocaleString("en-GB")} cells of 30 m).`;
-  renderNvrSubsets(d, lab, main);
+  $("nvr-sentence").textContent = _t("Of the areas {model} rated most at risk (top 20%) that stayed dry in {first}, {hit} flooded in {second} ({base} expected by chance). The memorizer, which simply marks where {first} flooded, can only guess new places at random ({memo}).", {
+    ...words, model: potentialLabel(sel, w) + (sel === main ? ` (${tag})` : ""), hit: pct(t20[sel].hit_rate),
+    base: pct(t20[sel].base_rate), memo: pct(t20.memorizer.hit_rate) });
+  $("nvr-rule").textContent = _t("The memorizer is the {first} flood map used as the prediction. {rule} Row a uses the cells scored for new flooding (cells that flooded again are left out). Model: {model}; no retraining. {km} of new flooding ({cells} cells of 30 m).", {
+    ...words, rule: _tx(d.rule), model: _tx(d.model), km: km2(d.cells.new_km2, 0), cells: num(d.cells.new) });
+  renderNvrSubsets(d, lab, main, words);
   [...$("nvr-tabs").children].forEach((b) => b.setAttribute("aria-selected", String(b.dataset.key === d.event)));
 }
 
 // all / repeated / new flooding: the panel's model (main first), the memorizer, and a comparison model if any
-function renderNvrSubsets(d, lab, main) {
+function renderNvrSubsets(d, lab, main, words) {
   const box = $("nvr-subsets-box");
   box.classList.toggle("hidden", !d.subsets);
   if (!d.subsets) return;
-  const who = d.model_label ? ` (${d.model_label})` : "";
+  const who = d.model_label ? ` (${_tx(d.model_label)})` : "";
   const kinds = [main, ...(d.kinds || []).filter((k) => k !== main)];
-  const SUB = { all: "all flooding", repeat: `flooded again (also in ${d.first})`, new: `new flooding (dry in ${d.first})` };
+  const SUB = { all: _t("all flooding"), repeat: _t("flooded again (also in {first})", words),
+    new: _t("new flooding (dry in {first})", words) };
   const rows = [];
   for (const sub of ["all", "repeat", "new"]) {
     const t = d.subsets[sub];
     if (!t) continue;
-    const n = `${SUB[sub]} · ${t.flooded_cells.toLocaleString("en-GB")} cells, ${km2(t.flooded_km2, 0)}`;
+    const n = _t("{subset} · {cells} cells, {km}", { subset: SUB[sub], cells: num(t.flooded_cells), km: km2(t.flooded_km2, 0) });
     kinds.forEach((k) => t[k] && rows.push({ sub: n, model: lab(k) + (k === main ? "" : who), ...t[k], main: k === main }));
-    if (t.memorizer) rows.push({ sub: n, model: `Memorizer (${d.first} flood map)`, ...t.memorizer });
+    if (t.memorizer) rows.push({ sub: n, model: _t("Memorizer ({first} flood map)", words), ...t.memorizer });
     const c = d.compare?.subsets?.[sub]?.ensemble;
-    if (c) rows.push({ sub: n, model: `${d.compare.label}: ${potentialLabel("ensemble", d.ensemble_cnn_weight)}`, ...c, compare: true });
+    if (c) rows.push({ sub: n, model: `${_tx(d.compare.label)}: ${potentialLabel("ensemble", d.ensemble_cnn_weight)}`, ...c, compare: true });
   }
   const f = (v, dg = 3) => (v == null ? "–" : fmt(v, dg));
   const p = (v) => (v == null ? "–" : pct(v, 1));
@@ -835,7 +887,7 @@ async function renderNewVsRepeat() {
   $("nvr").classList.remove("hidden");
   const tabs = $("nvr-tabs");
   tabs.replaceChildren(...nvrState.panels.map((p) => {
-    const b = el("button", { role: "tab", "data-key": p.data.event }, p.tab);
+    const b = el("button", { role: "tab", "data-key": p.data.event }, _tx(p.tab));
     b.onclick = () => renderNvrPanel(p.data, nvrState.current?.kind);
     return b;
   }));
@@ -844,51 +896,51 @@ async function renderNewVsRepeat() {
 }
 
 // ------------------------------------------------------------------ test a new area
-const STAGE_LABEL = {
+const STAGE_LABEL = _tr({
   load_e1: "Load radar model (E1, 3 seeds)", load_susceptibility: "Load susceptibility models",
   validate: "Check the input files", resample: "Line up the landscape layers with the radar grid",
   water_flood: "Radar water, flood date (E1)", water_before: "Radar water, before the flood (E1)",
   flood_map: "New water − permanent − before, HAND filter", susceptibility: "Flood potential (CNN 3 seeds, LR, ensemble)",
   score: "Score against the radar flood", write: "Write the GeoTIFFs", render: "Draw the maps", total: "Total",
-};
+});
 const regionState = { list: [] };
 // labels of the three potential maps; which one is the main model comes from the data (src.susceptibility.MAIN_MAP)
 const POTENTIAL_KINDS = ["ensemble", "cnn", "logreg"];
 function potentialLabel(kind, weight) {
   const w = weight == null ? 0.5 : weight;
-  return { ensemble: `Ensemble (CNN + LR, ${Math.round(100 * w)}/${Math.round(100 * (1 - w))})`, cnn: "CNN",
-    logreg: "Logistic regression" }[kind] || kind;
+  return { ensemble: _t("Ensemble (CNN + LR, {a}/{b})", { a: Math.round(100 * w), b: Math.round(100 * (1 - w)) }), cnn: "CNN",
+    logreg: _t("Logistic regression") }[kind] || kind;
 }
-const MAIN_TAG = "main model";
+const MAIN_TAG_EN = "main model";
+const mainTag = () => _t(MAIN_TAG_EN);
 
 function renderRegion(r) {
   const a = r.areas_km2, m = r.region_meta || {};
   // history rule: this area's own model (trained on its earlier flood) is the main model, the general one beside it
   const hist = r.susceptibility_model?.history ? r.susceptibility_model.label : null;
-  const MAIN = hist ? `${MAIN_TAG}: ${hist}` : MAIN_TAG;
+  const MAIN = hist ? `${mainTag()}: ${_tx(hist)}` : mainTag();
   $("rg-body").classList.remove("hidden");
   $("rg-hand").textContent = r.hand_max_m;
-  $("rg-meta").textContent = [m.title, m.flood_date && `flood date ${m.flood_date}`,
-    m.before_date ? `before ${m.before_date}` : "no pre-flood scene", r.permanent_water_source,
-    `${r.shape_10m[1]} × ${r.shape_10m[0]} px at 10 m`].filter(Boolean).join(" · ");
+  $("rg-meta").textContent = [_tx(m.title), m.flood_date && _t("flood date {d}", { d: m.flood_date }),
+    m.before_date ? _t("before {d}", { d: m.before_date }) : _t("no pre-flood scene"), _tx(r.permanent_water_source),
+    _t("{w} × {h} px at 10 m", { w: r.shape_10m[1], h: r.shape_10m[0] })].filter(Boolean).join(" · ");
   $("rg-trained").textContent = m.trained_here
-    ? `The susceptibility models were trained on Demak wave 1 (8 Feb breach). This run scores them on wave 2 (${m.flood_date ? dayLabel(m.flood_date) : "wave 2"}), ` +
-      "a test in time but not in space, because the models have already seen this landscape."
-    : (hist ? `Model: ${hist}. ${m.history_model?.rule || ""} ` : "") + (m.notes || "");
+    ? _t("The susceptibility models were trained on Demak wave 1 (8 Feb breach). This run scores them on wave 2 ({d}), a test in time but not in space, because the models have already seen this landscape.", { d: m.flood_date ? dayLabel(m.flood_date) : _t("wave 2") })
+    : (hist ? _t("Model: {label}.", { label: _tx(hist) }) + ` ${_tx(m.history_model?.rule) || ""} ` : "") + (_tx(m.notes) || "");
   $("rg-trained").classList.toggle("hidden", !$("rg-trained").textContent);
   $("rg-new").textContent = km2(a.new_water_hand_km2, 0);
   $("rg-new-raw").textContent = km2(a.new_water_km2, 0);
   $("rg-new-raw").nextElementSibling.textContent =
-    `new flood water before the HAND filter (${km2(a.removed_by_hand_km2, 1)} dropped)`;
+    _t("new flood water before the HAND filter ({km} dropped)", { km: km2(a.removed_by_hand_km2, 1) });
   const w = r.susceptibility_model?.ensemble_cnn_weight;
   const main = r.main_map && r.images[`risk_${r.main_map}`] ? r.main_map : "cnn";
   const mainLabel = `${potentialLabel(main, w)} · ${MAIN}`;
   $("rg-zone").textContent = km2(r.zone_km2[main], 0);
-  $("rg-zone-lab").textContent = `high-risk zone: the 20% of land rated most at risk by ${potentialLabel(main, w)} (${MAIN})`;
+  $("rg-zone-lab").textContent = _t("high-risk zone: the 20% of land rated most at risk by {model} ({tag})", { model: potentialLabel(main, w), tag: MAIN });
   $("rg-capture").textContent = r.scores ? pct(r.scores[main].capture20) : "–";
-  $("rg-capture-lab").textContent = `of the real flood fell inside that zone (${potentialLabel(main, w)}; a random map: 20%)`;
+  $("rg-capture-lab").textContent = _t("of the real flood fell inside that zone ({model}; a random map: 20%)", { model: potentialLabel(main, w) });
   const warn = $("rg-warn");
-  warn.replaceChildren(...(r.warnings || []).map((w) => el("li", {}, w)));
+  warn.replaceChildren(...(r.warnings || []).map((w) => el("li", {}, _tx(w))));
   warn.classList.toggle("hidden", !(r.warnings || []).length);
   $("rg-im-flood").src = r.images.flood;
   // potential maps: the main model first, the other two beside it for comparison
@@ -898,11 +950,11 @@ function renderRegion(r) {
     const img = $(`rg-im-${k}`), fig = img.closest("figure");
     img.src = r.images[`risk_${k}`] || "";
     fig.classList.toggle("hidden", !r.images[`risk_${k}`]);
-    $(`rg-cap-${k}`).textContent = `Flood potential · ${potentialLabel(k, w)}${k === main ? ` · ${MAIN}` : ""}`;
+    $(`rg-cap-${k}`).textContent = _t("Flood potential · {label}", { label: potentialLabel(k, w) + (k === main ? ` · ${MAIN}` : "") });
     panels.appendChild(fig);
   });
   $("rg-a").src = r.images[`risk_${main}`]; $("rg-b").src = r.images.flood;
-  $("rg-tag-a").textContent = `potential: ${mainLabel}`;
+  $("rg-tag-a").textContent = _t("potential: {label}", { label: mainLabel });
   if (r.scores) {
     const s = r.scores;
     $("rg-scores").replaceChildren(table([
@@ -911,27 +963,27 @@ function renderRegion(r) {
       { label: "In top 20%", num: true, render: (x) => pct(x.capture20) },
       { label: "AP", num: true, render: (x) => fmt(x.ap, 2) },
     ], [
-      ...order.filter((k) => s[k]).map((k) => ({ label: `${potentialLabel(k, w)}${k === "cnn" ? " (3 seeds)" : ""}` +
+      ...order.filter((k) => s[k]).map((k) => ({ label: `${potentialLabel(k, w)}${k === "cnn" ? _t(" (3 seeds)") : ""}` +
         `${k === main ? ` · ${MAIN}` : ""}`, ...s[k], main: k === main })),
       ...(r.compare?.scores ? order.filter((k) => r.compare.scores[k]).map((k) => ({
-        label: `${r.compare.label}: ${potentialLabel(k, w)}${k === "cnn" ? " (3 seeds)" : ""}`, ...r.compare.scores[k],
+        label: `${_tx(r.compare.label)}: ${potentialLabel(k, w)}${k === "cnn" ? _t(" (3 seeds)") : ""}`, ...r.compare.scores[k],
         compare: true })) : []),
-      { label: "Random map", auc: 0.5, capture20: 0.2, ap: s.cnn.base_rate },
+      { label: _t("Random map"), auc: 0.5, capture20: 0.2, ap: s.cnn.base_rate },
     ], { rowClass: (x) => (x.main ? "best" : x.compare ? "muted" : "") }));
     $("rg-score-note").classList.remove("hidden");
   } else {
-    $("rg-scores").replaceChildren(el("p", { class: "note" }, "No flooded cells in the radar map, so there is nothing to score."));
+    $("rg-scores").replaceChildren(el("p", { class: "note" }, _t("No flooded cells in the radar map, so there is nothing to score.")));
   }
   const t = r.timings_s || {};
   const rows = Object.keys(STAGE_LABEL).filter((k) => k in t).map((k) => ({ k, s: t[k] }));
   $("rg-times").replaceChildren(table([
     { label: "Step", render: (x) => STAGE_LABEL[x.k] },
-    { label: "Time", num: true, render: (x) => (x.k.startsWith("load") && x.s < 0.005 ? "already in memory"
-      : x.s < 1 ? `${Math.round(x.s * 1000)} ms` : `${x.s.toFixed(1)} s`) },
+    { label: "Time", num: true, render: (x) => (x.k.startsWith("load") && x.s < 0.005 ? _t("already in memory")
+      : x.s < 1 ? `${Math.round(x.s * 1000)} ms` : `${fmt(x.s, 1)} s`) },
   ], rows, { rowClass: (x) => (x.k === "total" ? "best" : "") }));
   $("rg-time-note").textContent = (r.cached
-    ? `Shown from the saved result (read in ${Math.round(r.cache_ms)} ms). The times above are from the run that made it. `
-    : "") + `Measured on ${String(r.device).toUpperCase()}${state.status?.gpu ? ` (${state.status.gpu})` : ""}.`;
+    ? _t("Shown from the saved result (read in {ms} ms). The times above are from the run that made it. ", { ms: Math.round(r.cache_ms) })
+    : "") + _t("Measured on {device}.", { device: String(r.device).toUpperCase() + (state.status?.gpu ? ` (${state.status.gpu})` : "") });
   $("rg-dl").href = r.download; $("rg-dl").classList.remove("hidden");
 }
 
@@ -939,15 +991,15 @@ async function runRegion(refresh = false) {
   const name = $("rg-select").value;
   if (!name) return;
   $("rg-run").disabled = $("rg-refresh").disabled = true;
-  setMsg("rg-msg", refresh ? "Running everything again…" : "Running… (about 20 s the first time; then the result is saved)");
+  setMsg("rg-msg", refresh ? _t("Running everything again…") : _t("Running… (about 20 s the first time; then the result is saved)"));
   try {
     const r = await api("/api/region/run", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, refresh }) });
     renderRegion(r);
-    setMsg("rg-msg", r.cached ? "Saved result." : `Done in ${r.timings_s.total.toFixed(1)} s.`);
+    setMsg("rg-msg", r.cached ? _t("Saved result.") : _t("Done in {s} s.", { s: fmt(r.timings_s.total, 1) }));
     const it = regionState.list.find((x) => x.name === name); if (it) it.cached = true;
   } catch (e) {
-    setMsg("rg-msg", e.message, true);
+    setMsg("rg-msg", _tx(e.message), true);
   } finally {
     $("rg-run").disabled = $("rg-refresh").disabled = false;
   }
@@ -956,15 +1008,15 @@ async function runRegion(refresh = false) {
 async function setupRegions() {
   bindCompare("rg-view", "rg-slider");
   let list = [];
-  try { list = await api("/api/regions"); } catch (e) { setMsg("rg-msg", e.message, true); return; }
+  try { list = await api("/api/regions"); } catch (e) { setMsg("rg-msg", _tx(e.message), true); return; }
   regionState.list = list;
-  if (!list.length) { setMsg("rg-msg", "No prepared areas: add data/regions/<name>/region.json."); return; }
+  if (!list.length) { setMsg("rg-msg", _t("No prepared areas: add data/regions/<name>/region.json.")); return; }
   // regular areas first; cautionary cases (labels that are not really flood) in their own group at the bottom
   const regular = list.filter((r) => !r.cautionary), caution = list.filter((r) => r.cautionary);
-  regular.forEach((r) => $("rg-select").appendChild(el("option", { value: r.name }, r.short || r.title || r.name)));
+  regular.forEach((r) => $("rg-select").appendChild(el("option", { value: r.name }, _tx(r.short || r.title || r.name))));
   caution.forEach((r) => {
-    const g = el("optgroup", { label: r.cautionary_label || "Cautionary case" });
-    g.appendChild(el("option", { value: r.name }, r.short || r.title || r.name));
+    const g = el("optgroup", { label: _tx(r.cautionary_label) || _t("Cautionary case") });
+    g.appendChild(el("option", { value: r.name }, _tx(r.short || r.title || r.name)));
     $("rg-select").appendChild(g);
   });
   $("rg-run").disabled = $("rg-refresh").disabled = false;
@@ -981,27 +1033,25 @@ async function renderMoreData() {
   $("more-data").classList.remove("hidden");
   const three = d.three_areas, pek = three.find((x) => x.test.startsWith("Pekalongan")), dem = three.find((x) => x.test.startsWith("Demak"));
   const pts = [
-    `Adding a second area helped the CNN in ${d.improved_place_tests} of ${d.place_tests} tests in new places. The ` +
-      `three-area model (Demak w1 + Cirebon + Karawang) was best in Pekalongan (CNN ${fmt(pek.cnn_main)} → ${fmt(pek.cnn_three)}), ` +
-      `but did not help with Demak's own wave 2 (${fmt(dem.cnn_main)} → ${fmt(dem.cnn_three)}), perhaps because the much larger ` +
-      `Karawang area dominates the training data.`,
-    `Local history helps: a CNN trained on Cirebon's January flood predicted December's new flooding better than the Demak ` +
-      `CNN (${fmt(d.local_history.cnn_main_new)} → ${fmt(d.local_history.cnn_local_new)}).`,
-    `Rice-field labels hurt: without them, the CNN trained on Demak + Cirebon went from ${fmt(d.rice_labels.cnn_with_rice)} ` +
-      `to ${fmt(d.rice_labels.cnn_without_rice)} in Karawang.`,
+    _t("Adding a second area helped the CNN in {a} of {b} tests in new places. The three-area model (Demak w1 + Cirebon + Karawang) was best in Pekalongan (CNN {p0} → {p1}), but did not help with Demak's own wave 2 ({d0} → {d1}), perhaps because the much larger Karawang area dominates the training data.", {
+      a: d.improved_place_tests, b: d.place_tests, p0: fmt(pek.cnn_main), p1: fmt(pek.cnn_three), d0: fmt(dem.cnn_main), d1: fmt(dem.cnn_three) }),
+    _t("Local history helps: a CNN trained on Cirebon's January flood predicted December's new flooding better than the Demak CNN ({a} → {b}).", {
+      a: fmt(d.local_history.cnn_main_new), b: fmt(d.local_history.cnn_local_new) }),
+    _t("Rice-field labels hurt: without them, the CNN trained on Demak + Cirebon went from {a} to {b} in Karawang.", {
+      a: fmt(d.rice_labels.cnn_with_rice), b: fmt(d.rice_labels.cnn_without_rice) }),
   ];
   $("md-points").replaceChildren(...pts.map((t) => el("li", {}, t)));
   const best = (r) => Math.max(r.cnn, r.logreg, r.ensemble);
   const cell = (r, k) => { const sp = el("span", {}, fmt(r[k])); if (r[k] === best(r)) sp.style.fontWeight = "650"; return sp; };
   $("md-six").replaceChildren(table([
-    { label: "Test flood (main model, trained on Demak wave 1)", render: (r) => r.test },
-    { label: `${potentialLabel("ensemble", 0.5)} · ${MAIN_TAG}`, num: true, render: (r) => cell(r, "ensemble") },
+    { label: "Test flood (main model, trained on Demak wave 1)", render: (r) => _tx(r.test) },
+    { label: `${potentialLabel("ensemble", 0.5)} · ${mainTag()}`, num: true, render: (r) => cell(r, "ensemble") },
     { label: "CNN", num: true, render: (r) => cell(r, "cnn") },
     { label: "Logistic regression", num: true, render: (r) => cell(r, "logreg") },
   ], d.six));
   $("md-more").replaceChildren(table([
-    { label: "Test flood", render: (r) => r.test },
-    { label: "Trained on", render: (r) => r.train },
+    { label: "Test flood", render: (r) => _tx(r.test) },
+    { label: "Trained on", render: (r) => _tx(r.train) },
     { label: "CNN: Demak w1 → more", num: true, render: (r) => `${fmt(r.cnn_main)} → ${fmt(r.cnn_more)}` },
     { label: "Logistic regression: Demak w1 → more", num: true, render: (r) => `${fmt(r.lr_main)} → ${fmt(r.lr_more)}` },
   ], [...d.more_areas, ...d.three_areas.map((x) => ({ test: x.test, train: "Demak w1 + Cirebon + Karawang",
@@ -1010,6 +1060,7 @@ async function renderMoreData() {
 
 // ------------------------------------------------------------------ boot
 async function boot() {
+  await loadI18n();
   const getJSON = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [results, chips, events] = await Promise.all([getJSON("assets/results.json"), getJSON("assets/chips.json"), getJSON("assets/events.json")]);
   state.results = results; state.chips = chips || [];
@@ -1021,7 +1072,7 @@ async function boot() {
   if (results) renderResults();
   if (list.length) { await setupEvents(list); renderRisk(); renderNewVsRepeat(); }
   if (!results || !list.length) document.body.insertBefore(el("p", { class: "msg err", style: "padding:12px 28px" },
-    "Site data missing: run  python -m app.build_assets  and reload."), document.body.firstChild.nextSibling);
+    _t("Site data missing: run  python -m app.build_assets  and reload.")), document.body.firstChild.nextSibling);
 
   const countries = [...new Set(state.chips.map((c) => c.country))].sort();
   countries.forEach((c) => $("f-country").appendChild(el("option", { value: c }, c)));

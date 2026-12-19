@@ -211,3 +211,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 .cautionary { color: #8a5a00; }
 .more-data-points { padding-left: 20px; max-width: 900px; }
 .more-data-points li { margin: 4px 0; }
+.lang-switch { display: inline-flex; border: 1px solid var(--grid); border-radius: 99px; overflow: hidden; }
+.lang-switch button { border: 0; border-radius: 0; background: transparent; padding: 3px 9px; font-size: .78rem; cursor: pointer; color: var(--ink-2); }
+.lang-switch button[aria-pressed="true"] { background: var(--ink); color: var(--surface, #fff); }
+#findings-more { margin: 28px 0 8px; }

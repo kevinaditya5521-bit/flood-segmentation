@@ -1,481 +1,468 @@
 <!DOCTYPE html>
+
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
 <title>Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2</title>
-<link rel="stylesheet" href="style.css">
+<link href="style.css" rel="stylesheet"/>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#top">Flood mapping</a>
-  <nav>
-    <a href="#top">Problem</a>
-    <a href="#results">Results</a>
-    <a href="#try">Try the model</a>
-    <a href="#upload">Your own image</a>
-    <a href="#demak">Case studies</a>
-    <a href="#risk">Flood risk</a>
-    <a href="#region">Test a new area</a>
-    <a href="#limits">Limits</a>
-  </nav>
-  <span id="status" class="status" title="Model server status">connecting…</span>
+<a class="brand" data-i18n="nav.01" href="#top">Flood mapping</a>
+<nav>
+<a data-i18n="nav.02" href="#top">Problem</a>
+<a data-i18n="nav.03" href="#results">Results</a>
+<a data-i18n="nav.04" href="#try">Try the model</a>
+<a data-i18n="nav.05" href="#upload">Your own image</a>
+<a data-i18n="nav.06" href="#demak">Case studies</a>
+<a data-i18n="nav.07" href="#risk">Flood risk</a>
+<a data-i18n="nav.08" href="#region">Test a new area</a>
+<a data-i18n="nav.09" href="#limits">Limits</a>
+</nav>
+<span class="lang-switch" id="lang-switch" role="group" aria-label="Language / Bahasa" data-i18n-attr="aria-label=attr.040"><button data-lang="id" lang="id" title="Bahasa Indonesia">ID</button><button data-lang="en" lang="en" title="English">EN</button></span>
+<span class="status" data-i18n="nav.10" data-i18n-attr="title=attr.001" id="status" title="Model server status">connecting…</span>
 </header>
-
 <main id="top">
-  <!-- ------------------------------------------------------------------ hero -->
-  <section class="hero">
-    <p class="eyebrow">Deep learning project · Sen1Floods11 · Sentinel-1 radar and Sentinel-2 optical</p>
-    <h1>Seeing floods through clouds</h1>
-    <p class="lede">Floods come with rain, and rain comes with clouds, which optical satellites can't see through.
+<!-- ------------------------------------------------------------------ hero -->
+<section class="hero">
+<p class="eyebrow" data-i18n="hero.01">Deep learning project · Sen1Floods11 · Sentinel-1 radar and Sentinel-2 optical</p>
+<h1 data-i18n="hero.02">Seeing floods through clouds</h1>
+<p class="lede" data-i18n="hero.03">Floods come with rain, and rain comes with clouds, which optical satellites can't see through.
       Radar can. We trained segmentation networks to map flood water from both kinds of imagery, measured
       how much each one helps, and then used the radar model on a real flood in Demak, Central Java, in 2024.</p>
-    <p class="problem"><b>Problem:</b> floods come with clouds. Can radar and deep learning map them anyway, and
+<p class="problem" data-i18n="hero.04"><b>Problem:</b> floods come with clouds. Can radar and deep learning map them anyway, and
       predict where the next one will go?</p>
-    <div class="findings">
-      <h2 class="findings-title">3 key findings</h2>
-      <ol>
-        <li><b>Radar sees floods through cloud.</b> In the four case studies with an optical check, optical had no
+<div class="findings">
+<h2 class="findings-title" data-i18n="hero.05">3 key findings</h2>
+<ol>
+<li data-i18n="hero.06"><b>Radar sees floods through cloud.</b> In the four case studies with an optical check, optical had no
           usable image on 12 of 20 radar dates, while radar saw the whole area every time.</li>
-        <li><b>The flood-potential map works in places it has never seen.</b> Trained on one Demak flood, the main
+<li data-i18n="hero.07"><b>The flood-potential map works in places it has never seen.</b> Trained on one Demak flood, the main
           model (Ensemble of CNN + logistic regression) scored <span class="term" data-term="auc">AUC</span> 0.81–0.88
           in five later floods, four of them in places it had never seen (0.84–0.87). In Demak wave 2 it flagged places
           that flooded for the first time 2–3× more often than chance.</li>
-        <li><b>Label quality is the biggest limit.</b> Radar also marks irrigated rice fields as "flood". In Indramayu
+<li data-i18n="hero.08"><b>Label quality is the biggest limit.</b> Radar also marks irrigated rice fields as "flood". In Indramayu
           this made every model look worse than random; with rice fields removed, the same model scored 0.88.</li>
-      </ol>
-    </div>
-    <div class="tiles">
-      <div class="tile"><span class="tile-num" id="t-s2">–</span><span class="tile-lab">test <span class="term" data-term="iou">IoU</span>, optical (E2 U-Net)</span></div>
-      <div class="tile"><span class="tile-num" id="t-s1">–</span><span class="tile-lab">test <span class="term" data-term="iou">IoU</span>, radar only (E1 U-Net)</span></div>
-      <div class="tile"><span class="tile-num" id="t-demak">–</span><span class="tile-lab">new flood water, Demak wave 1 (radar)</span></div>
-      <div class="tile"><span class="tile-num" id="t-cloud">–</span><span class="tile-lab">radar dates with no usable optical image</span></div>
-    </div>
-  </section>
-
-
-
-
-
-
-
-  <!-- ------------------------------------------------------------ results -->
-  <section id="results" class="band">
-    <h2>Results on the Sen1Floods11 test set</h2>
-    <p class="sub">Water IoU on the 30 test chips. Each bar is the mean of three seeds, the dots are the
+</ol>
+</div>
+<div class="tiles">
+<div class="tile"><span class="tile-num" id="t-s2">–</span><span class="tile-lab" data-i18n="hero.09">test <span class="term" data-term="iou">IoU</span>, optical (E2 U-Net)</span></div>
+<div class="tile"><span class="tile-num" id="t-s1">–</span><span class="tile-lab" data-i18n="hero.10">test <span class="term" data-term="iou">IoU</span>, radar only (E1 U-Net)</span></div>
+<div class="tile"><span class="tile-num" id="t-demak">–</span><span class="tile-lab" data-i18n="hero.11">new flood water, Demak wave 1 (radar)</span></div>
+<div class="tile"><span class="tile-num" id="t-cloud">–</span><span class="tile-lab" data-i18n="hero.12">radar dates with no usable optical image</span></div>
+</div>
+</section>
+<!-- ------------------------------------------------------------ results -->
+<section class="band" id="results">
+<h2 data-i18n="results.01">Results on the Sen1Floods11 test set</h2>
+<p class="sub" data-i18n="results.02">Water IoU on the 30 test chips. Each bar is the mean of three seeds, the dots are the
       individual seeds, and the whisker is ± 1 standard deviation. Models were chosen on validation; test is
       reported only.</p>
-    <div class="chart-card">
-      <div id="bar-chart" class="chart" role="img" aria-label="Test IoU by experiment"></div>
-      <ul class="legend">
-        <li><i style="background:var(--series-1)"></i>deep learning (3 seeds)</li>
-        <li><i style="background:var(--baseline)"></i>thresholding baseline</li>
-      </ul>
-    </div>
-    <details class="table-view"><summary>Show as a table</summary><div id="results-table"></div></details>
-
-    <div class="cards">
-      <article class="card">
-        <h3>RQ1 · Which input works best?</h3>
-        <p><b>Optical beats radar by a wide margin</b>: +0.255 IoU on test, 95% CI [0.116, 0.392].
+<div class="chart-card">
+<div aria-label="Test IoU by experiment" class="chart" data-i18n-attr="aria-label=attr.002" id="bar-chart" role="img"></div>
+<ul class="legend">
+<li data-i18n="results.03"><i style="background:var(--series-1)"></i>deep learning (3 seeds)</li>
+<li data-i18n="results.04"><i style="background:var(--baseline)"></i>thresholding baseline</li>
+</ul>
+</div>
+<details class="table-view"><summary data-i18n="results.05">Show as a table</summary><div id="results-table"></div></details>
+<div class="cards">
+<article class="card">
+<h3 data-i18n="results.06">RQ1 · Which input works best?</h3>
+<p data-i18n="results.07"><b>Optical beats radar by a wide margin</b>: +0.255 IoU on test, 95% CI [0.116, 0.392].
           Adding radar to optical changes nothing measurable (−0.005, CI [−0.029, 0.024]).</p>
-        <p class="note">But the labels exclude cloudy pixels, so the test set only scores optical where it
+<p class="note" data-i18n="results.08">But the labels exclude cloudy pixels, so the test set only scores optical where it
           can see. Under monsoon cloud (Demak, below) optical had no usable image at all on 2 of 6 dates.</p>
-      </article>
-      <article class="card">
-        <h3>RQ2 · Which architecture works best?</h3>
-        <p><b>U-Net and SegFormer-B0 tie</b> (difference −0.001, CI [−0.028, 0.024]). Both beat DeepLabV3+
+</article>
+<article class="card">
+<h3 data-i18n="results.09">RQ2 · Which architecture works best?</h3>
+<p data-i18n="results.10"><b>U-Net and SegFormer-B0 tie</b> (difference −0.001, CI [−0.028, 0.024]). Both beat DeepLabV3+
           by about 0.025. SegFormer is smaller and the most consistent across seeds (± 0.001).</p>
-        <p class="note">Intervals come from a paired bootstrap over test chips (5,000 resamples). With only 30
+<p class="note" data-i18n="results.11">Intervals come from a paired bootstrap over test chips (5,000 resamples). With only 30
           chips, differences under about 0.02 aren't claimed.</p>
-      </article>
-      <article class="card">
-        <h3>Against simple thresholding</h3>
-        <p>On radar, the best thresholding baseline reaches <b id="r-base">–</b> and the radar U-Net
+</article>
+<article class="card">
+<h3 data-i18n="results.12">Against simple thresholding</h3>
+<p data-i18n="results.13">On radar, the best thresholding baseline reaches <b id="r-base">–</b> and the radar U-Net
           <b id="r-e1">–</b>: a modest gain on the hardest input. In the error maps, radar's misses cluster in
           flooded vegetation and wind-roughened water, where the water doesn't look dark.</p>
-      </article>
-    </div>
-  </section>
-
-  <!-- ------------------------------------------------------------- try it -->
-  <section id="try">
-    <h2>Try the model on a test chip</h2>
-    <p class="sub">These are the 30 held-out Sen1Floods11 test chips (512 × 512 px, 10 m). None were seen in
+</article>
+</div>
+</section>
+<!-- ------------------------------------------------------------- try it -->
+<section id="try">
+<h2 data-i18n="try.01">Try the model on a test chip</h2>
+<p class="sub" data-i18n="try.02">These are the 30 held-out Sen1Floods11 test chips (512 × 512 px, 10 m). None were seen in
       training. Pick one, choose a model, and the server runs its three-seed ensemble live on the GPU,
       then scores the result against the hand-drawn label.</p>
-
-    <div class="try-grid">
-      <div class="picker">
-        <div class="filters">
-          <label>Country <select id="f-country"><option value="">All</option></select></label>
-          <label class="check"><input type="checkbox" id="f-s2"> has optical</label>
-          <label>Sort <select id="f-sort">
-            <option value="water">most water</option>
-            <option value="hard">hardest for radar</option>
-            <option value="id">name</option>
-          </select></label>
-        </div>
-        <div id="chip-list" class="chip-list" role="listbox" aria-label="Test chips"></div>
-      </div>
-
-      <div class="workbench">
-        <div class="wb-head">
-          <div>
-            <h3 id="chip-title">Pick a chip</h3>
-            <p class="meta" id="chip-meta"></p>
-          </div>
-          <div class="run">
-            <select id="exp-select" aria-label="Model"></select>
-            <button id="run-btn" class="primary" disabled>Run model</button>
-            <button id="all-btn" disabled title="Run every model on this chip">Compare all</button>
-          </div>
-        </div>
-
-        <div class="panels" id="input-panels">
-          <figure><div class="img-box"><img id="im-vh" alt="Sentinel-1 VH backscatter"></div><figcaption>Radar (S1 VH)</figcaption></figure>
-          <figure><div class="img-box"><img id="im-rgb" alt="Sentinel-2 true colour"><span class="na" id="na-rgb">no optical image</span></div><figcaption>Optical (S2 true colour)</figcaption></figure>
-          <figure><div class="img-box"><img id="im-label" alt="Hand label"></div><figcaption>Hand label (ground truth)</figcaption></figure>
-        </div>
-
-        <div id="pred" class="pred hidden">
-          <div class="panels">
-            <figure><div class="img-box"><img id="im-overlay" alt="Predicted water over radar"></div><figcaption>Predicted water on radar</figcaption></figure>
-            <figure><div class="img-box"><img id="im-prob" alt="Water probability"></div><figcaption>Water probability <span class="ramp" aria-hidden="true"></span></figcaption></figure>
-            <figure><div class="img-box"><img id="im-err" alt="Errors against the label"></div><figcaption>Errors against the label</figcaption></figure>
-          </div>
-          <ul class="legend" aria-label="Error map legend">
-            <li><i style="background:var(--tp)"></i>water, correct</li>
-            <li><i style="background:var(--fp)"></i>false alarm</li>
-            <li><i style="background:var(--fn)"></i>missed water</li>
-            <li><i style="background:var(--tn);border:1px solid var(--grid)"></i>dry, correct</li>
-            <li><i style="background:var(--nodata)"></i>no label</li>
-          </ul>
-          <dl class="scores" id="scores"></dl>
-        </div>
-        <div id="compare" class="compare hidden"></div>
-        <p class="msg" id="try-msg" role="status"></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ------------------------------------------------------------- upload -->
-  <section id="upload" class="band">
-    <h2>Map water in your own scene</h2>
-    <p class="sub">Drop a GeoTIFF: <b>2 bands</b> = Sentinel-1 VV and VH in dB (uses E1), <b>13 bands</b> = Sentinel-2 L1C
+<div class="try-grid">
+<div class="picker">
+<div class="filters">
+<label><span data-i18n="try.03">Country</span> <select id="f-country"><option data-i18n="try.opt1" value="">All</option></select></label>
+<label class="check"><input id="f-s2" type="checkbox"/> <span data-i18n="try.04">has optical</span></label>
+<label><span data-i18n="try.05">Sort</span> <select id="f-sort">
+<option data-i18n="try.opt2" value="water">most water</option>
+<option data-i18n="try.opt3" value="hard">hardest for radar</option>
+<option data-i18n="try.opt4" value="id">name</option>
+</select></label>
+</div>
+<div aria-label="Test chips" class="chip-list" data-i18n-attr="aria-label=attr.003" id="chip-list" role="listbox"></div>
+</div>
+<div class="workbench">
+<div class="wb-head">
+<div>
+<h3 data-i18n="try.06" id="chip-title">Pick a chip</h3>
+<p class="meta" id="chip-meta"></p>
+</div>
+<div class="run">
+<select aria-label="Model" data-i18n-attr="aria-label=attr.004" id="exp-select"></select>
+<button class="primary" data-i18n="try.07" disabled="" id="run-btn">Run model</button>
+<button data-i18n="try.08" data-i18n-attr="title=attr.005" disabled="" id="all-btn" title="Run every model on this chip">Compare all</button>
+</div>
+</div>
+<div class="panels" id="input-panels">
+<figure><div class="img-box"><img alt="Sentinel-1 VH backscatter" data-i18n-attr="alt=attr.006" id="im-vh"/></div><figcaption data-i18n="try.09">Radar (S1 VH)</figcaption></figure>
+<figure><div class="img-box"><img alt="Sentinel-2 true colour" data-i18n-attr="alt=attr.007" id="im-rgb"/><span class="na" data-i18n="try.10" id="na-rgb">no optical image</span></div><figcaption data-i18n="try.11">Optical (S2 true colour)</figcaption></figure>
+<figure><div class="img-box"><img alt="Hand label" data-i18n-attr="alt=attr.008" id="im-label"/></div><figcaption data-i18n="try.12">Hand label (ground truth)</figcaption></figure>
+</div>
+<div class="pred hidden" id="pred">
+<div class="panels">
+<figure><div class="img-box"><img alt="Predicted water over radar" data-i18n-attr="alt=attr.009" id="im-overlay"/></div><figcaption data-i18n="try.13">Predicted water on radar</figcaption></figure>
+<figure><div class="img-box"><img alt="Water probability" data-i18n-attr="alt=attr.010" id="im-prob"/></div><figcaption data-i18n="try.14">Water probability <span aria-hidden="true" class="ramp"></span></figcaption></figure>
+<figure><div class="img-box"><img alt="Errors against the label" data-i18n-attr="alt=attr.011" id="im-err"/></div><figcaption data-i18n="try.15">Errors against the label</figcaption></figure>
+</div>
+<ul aria-label="Error map legend" class="legend" data-i18n-attr="aria-label=attr.012">
+<li data-i18n="try.16"><i style="background:var(--tp)"></i>water, correct</li>
+<li data-i18n="try.17"><i style="background:var(--fp)"></i>false alarm</li>
+<li data-i18n="try.18"><i style="background:var(--fn)"></i>missed water</li>
+<li data-i18n="try.19"><i style="background:var(--tn);border:1px solid var(--grid)"></i>dry, correct</li>
+<li data-i18n="try.20"><i style="background:var(--nodata)"></i>no label</li>
+</ul>
+<dl class="scores" id="scores"></dl>
+</div>
+<div class="compare hidden" id="compare"></div>
+<p class="msg" id="try-msg" role="status"></p>
+</div>
+</div>
+</section>
+<!-- ------------------------------------------------------------- upload -->
+<section class="band" id="upload">
+<h2 data-i18n="upload.01">Map water in your own scene</h2>
+<p class="sub" data-i18n="upload.02">Drop a GeoTIFF: <b>2 bands</b> = Sentinel-1 VV and VH in dB (uses E1), <b>13 bands</b> = Sentinel-2 L1C
       (uses E2). Scenes up to 6,000 px per side are tiled (512 px tiles, 64 px overlap). You get the water
       area in km² and the mask as a GeoTIFF that opens in QGIS.</p>
-    <div class="up-grid">
-      <div>
-        <label id="drop" class="drop" tabindex="0">
-          <input type="file" id="file" accept=".tif,.tiff" hidden>
-          <span class="drop-main">Drop a .tif here or click to choose</span>
-          <span class="drop-sub">Processed on this laptop; nothing is uploaded to the internet.</span>
-        </label>
-        <button id="sample-btn" class="linkish">or use the Demak sample: radar, 9 Feb 2024, the day after breach 1</button>
-        <dl class="scores" id="up-scores"></dl>
-        <a id="up-dl" class="button hidden" download>Download water mask (GeoTIFF)</a>
-        <p class="msg" id="up-msg" role="status"></p>
-      </div>
-      <div>
-        <div class="compare-view hidden" id="up-view">
-          <img id="up-a" alt="Input scene">
-          <img id="up-b" alt="Predicted water" class="top">
-          <input type="range" min="0" max="100" value="50" class="slider" id="up-slider" aria-label="Before/after slider">
-          <span class="tag left">input</span><span class="tag right">predicted water</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ------------------------------------------------------- case studies -->
-  <section id="demak">
-    <div class="case-head">
-      <h2>Case studies</h2>
-      <div class="event-tabs" id="event-tabs" role="tablist" aria-label="Flood event"></div>
-    </div>
-    <h3 class="ev-title" id="ev-title"></h3>
-    <p class="sub" id="ev-summary"></p>
-    <p class="msg err hidden" id="ev-unverified">The dates for this event come from the radar data itself and
+<div class="up-grid">
+<div>
+<label class="drop" id="drop" tabindex="0">
+<input accept=".tif,.tiff" hidden="" id="file" type="file"/>
+<span class="drop-main" data-i18n="upload.03">Drop a .tif here or click to choose</span>
+<span class="drop-sub" data-i18n="upload.04">Processed on this laptop; nothing is uploaded to the internet.</span>
+</label>
+<button class="linkish" data-i18n="upload.05" id="sample-btn">or use the Demak sample: radar, 9 Feb 2024, the day after breach 1</button>
+<dl class="scores" id="up-scores"></dl>
+<a class="button hidden" data-i18n="upload.06" download="" id="up-dl">Download water mask (GeoTIFF)</a>
+<p class="msg" id="up-msg" role="status"></p>
+</div>
+<div>
+<div class="compare-view hidden" id="up-view">
+<img alt="Input scene" data-i18n-attr="alt=attr.013" id="up-a"/>
+<img alt="Predicted water" class="top" data-i18n-attr="alt=attr.014" id="up-b"/>
+<input aria-label="Before/after slider" class="slider" data-i18n-attr="aria-label=attr.015" id="up-slider" max="100" min="0" type="range" value="50"/>
+<span class="tag left" data-i18n="upload.07">input</span><span class="tag right" data-i18n="upload.08">predicted water</span>
+</div>
+</div>
+</div>
+</section>
+<!-- ------------------------------------------------------- case studies -->
+<section id="demak">
+<div class="case-head">
+<h2 data-i18n="demak.01">Case studies</h2>
+<div aria-label="Flood event" class="event-tabs" data-i18n-attr="aria-label=attr.016" id="event-tabs" role="tablist"></div>
+</div>
+<h3 class="ev-title" id="ev-title"></h3>
+<p class="sub" id="ev-summary"></p>
+<p class="msg err hidden" data-i18n="demak.02" id="ev-unverified">The dates for this event come from the radar data itself and
       haven't yet been checked against official reports.</p>
-    <ul class="msg warn hidden" id="ev-notes"></ul>
-    <p class="msg warn hidden" id="ev-hard">Hard case: radar is known to miss much of this flood (water under
+<ul class="msg warn hidden" id="ev-notes"></ul>
+<p class="msg warn hidden" data-i18n="demak.03" id="ev-hard">Hard case: radar is known to miss much of this flood (water under
       forest, between buildings and in narrow valleys). Read the maps as a lower bound, not the flood extent.</p>
-
-    <div class="chart-card" id="ev-timeline">
-      <h3 class="chart-title">Water outside permanent water bodies, per radar pass (km²)</h3>
-      <div id="water-chart" class="chart" role="img" aria-label="Water extent per radar date"></div>
-      <h3 class="chart-title">Daily rainfall, CHIRPS (mm)</h3>
-      <div id="rain-chart" class="chart short" role="img" aria-label="Daily rainfall"></div>
-      <div class="tooltip hidden" id="tl-tip"></div>
-    </div>
-    <details class="table-view" id="ev-table"><summary>Show as a table</summary><div id="demak-table"></div></details>
-
-    <h3 class="h3gap">Explore the maps</h3>
-    <p class="sub">Drag the slider to compare two layers. Scroll or use + / − to zoom, and drag to pan.</p>
-    <div class="map-tools">
-      <label>Left <select id="lay-a"></select></label>
-      <label>Right <select id="lay-b"></select></label>
-      <span class="presets" id="presets"></span>
-    </div>
-    <p class="note hidden" id="presets-note"></p>
-    <div class="map-wrap">
-      <div class="compare-view map" id="map-view">
-        <div class="layer"><img id="map-a" alt="Left map layer" draggable="false"></div>
-        <div class="layer top"><img id="map-b" alt="Right map layer" draggable="false"></div>
-        <input type="range" min="0" max="100" value="50" class="slider" id="map-slider" aria-label="Compare slider">
-        <span class="tag left" id="tag-a"></span><span class="tag right" id="tag-b"></span>
-        <div class="zoom-btns"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset view">⟲</button></div>
-      </div>
-      <aside class="map-side">
-        <ul class="legend vertical" id="map-legend"></ul>
-        <p class="coords" id="map-coords"></p>
-      </aside>
-    </div>
-
-    <div class="cards" id="change-cards"></div>
-    <details class="table-view details-block" id="ev-optical"><summary>Show details: radar vs optical, cloud cover</summary>
-    <div class="two-col">
-      <div>
-        <h3>Agreement with optical (clear pixels)</h3>
-        <div id="agree-table"></div>
-      </div>
-      <div>
-        <h3>Cloud over the optical scenes</h3>
-        <div id="cloud-table"></div>
-        <p class="note" id="cloud-note"></p>
-      </div>
-    </div>
-    </details>
-  </section>
-
-  <!-- ------------------------------------------------------- susceptibility -->
-  <section id="risk" class="band">
-    <h2>Predicting where it floods</h2>
-    <p class="sub">The maps above <b>detect</b> water that is already there. This part <b>predicts</b> where flooding is
+<div class="chart-card" id="ev-timeline">
+<h3 class="chart-title" data-i18n="demak.04">Water outside permanent water bodies, per radar pass (km²)</h3>
+<div aria-label="Water extent per radar date" class="chart" data-i18n-attr="aria-label=attr.017" id="water-chart" role="img"></div>
+<h3 class="chart-title" data-i18n="demak.05">Daily rainfall, CHIRPS (mm)</h3>
+<div aria-label="Daily rainfall" class="chart short" data-i18n-attr="aria-label=attr.018" id="rain-chart" role="img"></div>
+<div class="tooltip hidden" id="tl-tip"></div>
+</div>
+<details class="table-view" id="ev-table"><summary data-i18n="demak.06">Show as a table</summary><div id="demak-table"></div></details>
+<h3 class="h3gap" data-i18n="demak.07">Explore the maps</h3>
+<p class="sub" data-i18n="demak.08">Drag the slider to compare two layers. Scroll or use + / − to zoom, and drag to pan.</p>
+<div class="map-tools">
+<label><span data-i18n="demak.09">Left</span> <select id="lay-a"></select></label>
+<label><span data-i18n="demak.10">Right</span> <select id="lay-b"></select></label>
+<span class="presets" id="presets"></span>
+</div>
+<p class="note hidden" id="presets-note"></p>
+<div class="map-wrap">
+<div class="compare-view map" id="map-view">
+<div class="layer"><img alt="Left map layer" data-i18n-attr="alt=attr.019" draggable="false" id="map-a"/></div>
+<div class="layer top"><img alt="Right map layer" data-i18n-attr="alt=attr.020" draggable="false" id="map-b"/></div>
+<input aria-label="Compare slider" class="slider" data-i18n-attr="aria-label=attr.021" id="map-slider" max="100" min="0" type="range" value="50"/>
+<span class="tag left" id="tag-a"></span><span class="tag right" id="tag-b"></span>
+<div class="zoom-btns"><button aria-label="Zoom in" data-i18n-attr="aria-label=attr.022" id="zin">+</button><button aria-label="Zoom out" data-i18n-attr="aria-label=attr.023" id="zout">−</button><button aria-label="Reset view" data-i18n-attr="aria-label=attr.024" id="zreset">⟲</button></div>
+</div>
+<aside class="map-side">
+<ul class="legend vertical" id="map-legend"></ul>
+<p class="coords" id="map-coords"></p>
+</aside>
+</div>
+<div class="cards" id="change-cards"></div>
+<details class="table-view details-block" id="ev-optical"><summary data-i18n="demak.11">Show details: radar vs optical, cloud cover</summary>
+<div class="two-col">
+<div>
+<h3 data-i18n="demak.12">Agreement with optical (clear pixels)</h3>
+<div id="agree-table"></div>
+</div>
+<div>
+<h3 data-i18n="demak.13">Cloud over the optical scenes</h3>
+<div id="cloud-table"></div>
+<p class="note" id="cloud-note"></p>
+</div>
+</div>
+</details>
+</section>
+<!-- ------------------------------------------------------- susceptibility -->
+<section class="band" id="risk">
+<h2 data-i18n="risk.01">Predicting where it floods</h2>
+<p class="sub" data-i18n="risk.02">The maps above <b>detect</b> water that is already there. This part <b>predicts</b> where flooding is
       likely, using only things that exist before a flood: elevation, slope, height above the nearest river,
       distance to the river, land cover, and how often a place has been water since 1984. We trained it only
       on where <b>wave 1</b> flooded, then checked it against where <b>wave 2</b> flooded five weeks later, in
       areas the model never trained on.</p>
-    <p class="msg err hidden" id="risk-quick">These numbers come from a 1-minute smoke run. Run
+<p class="msg err hidden" data-i18n="risk.03" id="risk-quick">These numbers come from a 1-minute smoke run. Run
       <code>python -m src.susceptibility</code>, then <code>python -m app.build_assets</code>, for the real ones.</p>
-    <p class="msg hidden" id="risk-missing">Not run yet: <code>python -m src.susceptibility</code>, then
+<p class="msg hidden" data-i18n="risk.04" id="risk-missing">Not run yet: <code>python -m src.susceptibility</code>, then
       <code>python -m app.build_assets</code>.</p>
-    <div id="risk-body" class="hidden">
-      <div class="tiles three">
-        <div class="tile"><span class="tile-num" id="rk-capture">–</span><span class="tile-lab">of wave-2 flooding fell in the <span class="term" data-term="top20">20% of land rated most at risk</span> (a random map: 20%)</span></div>
-        <div class="tile"><span class="tile-num" id="rk-auc">–</span><span class="tile-lab"><span class="term" data-term="auc">AUC</span> predicting wave 2 in held-out areas (0.5 = guessing, 1 = perfect)</span></div>
-        <div class="tile"><span class="tile-num" id="rk-best">–</span><span class="tile-lab">best model</span></div>
-      </div>
-      <button id="risk-map-btn">Show the risk map next to wave 2 ↑</button>
-      <details class="table-view details-block"><summary>Show details: cross-validation table, what raises the risk</summary>
-      <div class="two-col">
-        <div>
-          <h3>Trained on wave 1, scored on held-out areas</h3>
-          <div id="risk-table"></div>
-          <p class="note">3-fold spatial cross-validation on 6 × 6 blocks, with a 480 m gap between training and test
+<div class="hidden" id="risk-body">
+<div class="tiles three">
+<div class="tile"><span class="tile-num" id="rk-capture">–</span><span class="tile-lab" data-i18n="risk.05">of wave-2 flooding fell in the <span class="term" data-term="top20">20% of land rated most at risk</span> (a random map: 20%)</span></div>
+<div class="tile"><span class="tile-num" id="rk-auc">–</span><span class="tile-lab" data-i18n="risk.06"><span class="term" data-term="auc">AUC</span> predicting wave 2 in held-out areas (0.5 = guessing, 1 = perfect)</span></div>
+<div class="tile"><span class="tile-num" id="rk-best">–</span><span class="tile-lab" data-i18n="risk.07">best model</span></div>
+</div>
+<button data-i18n="risk.08" id="risk-map-btn">Show the risk map next to wave 2 ↑</button>
+<details class="table-view details-block"><summary data-i18n="risk.09">Show details: cross-validation table, what raises the risk</summary>
+<div class="two-col">
+<div>
+<h3 data-i18n="risk.10">Trained on wave 1, scored on held-out areas</h3>
+<div id="risk-table"></div>
+<p class="note" data-i18n="risk.11">3-fold spatial cross-validation on 6 × 6 blocks, with a 480 m gap between training and test
             areas, and mean ± std over folds (CNN: 3 seeds per fold). "Terrain only" drops the water-history layer,
             to test whether the model just remembers where water has been before.</p>
-        </div>
-        <div>
-          <h3>What raises the risk (logistic regression)</h3>
-          <div id="risk-coef" class="chart" role="img" aria-label="Feature effects on flood risk"></div>
-          <ul class="legend"><li><i style="background:var(--new)"></i>raises flood risk</li><li><i style="background:var(--series-1)"></i>lowers flood risk</li></ul>
-          <p class="note">The effect of a one-standard-deviation change in each feature, with the others held fixed.
+</div>
+<div>
+<h3 data-i18n="risk.12">What raises the risk (logistic regression)</h3>
+<div aria-label="Feature effects on flood risk" class="chart" data-i18n-attr="aria-label=attr.025" id="risk-coef" role="img"></div>
+<ul class="legend"><li data-i18n="risk.13"><i style="background:var(--new)"></i>raises flood risk</li><li data-i18n="risk.14"><i style="background:var(--series-1)"></i>lowers flood risk</li></ul>
+<p class="note" data-i18n="risk.15">The effect of a one-standard-deviation change in each feature, with the others held fixed.
             The CNN also uses each cell's surroundings, so it has no single weight per feature.</p>
-        </div>
-      </div>
-      </details>
-      <div id="transfer" class="transfer hidden">
-        <h3 class="h3gap">Does it work somewhere else?</h3>
-        <p class="sub">We took the models trained on Demak's first flood, changed nothing, and asked them where
+</div>
+</div>
+</details>
+<div class="transfer hidden" id="transfer">
+<h3 class="h3gap" data-i18n="risk.16">Does it work somewhere else?</h3>
+<p class="sub" data-i18n="risk.17">We took the models trained on Demak's first flood, changed nothing, and asked them where
           each other flood would go. Then we compared the answer with that event's radar flood map. These are places
           the model has never seen, on another island and in another year.</p>
-        <div class="tiles three">
-          <div class="tile"><span class="tile-num" id="tr-lr">–</span><span class="tile-lab">logistic regression: AUC on the new events (range)</span></div>
-          <div class="tile"><span class="tile-num" id="tr-cnn">–</span><span class="tile-lab">CNN: AUC on the new events (range)</span></div>
-          <div class="tile"><span class="tile-num" id="tr-vs">–</span><span class="tile-lab">AUC within Demak (held-out areas), for comparison</span></div>
-        </div>
-        <details class="table-view details-block"><summary>Show details: each event and model</summary>
-        <div id="transfer-table"></div>
-        </details>
-        <p class="note">AUC 0.5 = guessing. "Top 20%" = share of the event's flooding inside the 20% of land the model
+<div class="tiles three">
+<div class="tile"><span class="tile-num" id="tr-lr">–</span><span class="tile-lab" data-i18n="risk.18">logistic regression: AUC on the new events (range)</span></div>
+<div class="tile"><span class="tile-num" id="tr-cnn">–</span><span class="tile-lab" data-i18n="risk.19">CNN: AUC on the new events (range)</span></div>
+<div class="tile"><span class="tile-num" id="tr-vs">–</span><span class="tile-lab" data-i18n="risk.20">AUC within Demak (held-out areas), for comparison</span></div>
+</div>
+<details class="table-view details-block"><summary data-i18n="risk.21">Show details: each event and model</summary>
+<div id="transfer-table"></div>
+</details>
+<p class="note" data-i18n="risk.22">AUC 0.5 = guessing. "Top 20%" = share of the event's flooding inside the 20% of land the model
           rates most at risk (a random map: 20%). Both models use all features, and the CNN is the mean of 3 seeds.</p>
-      </div>
-      <div id="nvr" class="hidden">
-        <div class="case-head">
-          <h3 class="h3gap" id="nvr-title">Did it predict new places, or just remember wave 1?</h3>
-          <span class="event-tabs hidden" id="nvr-tabs" role="tablist" aria-label="Area"></span>
-        </div>
-        <p class="sub" id="nvr-intro"></p>
-        <div class="map-tools"><span class="note">Potential map:</span><span class="presets" id="nvr-models" role="group" aria-label="Potential map"></span></div>
-        <ul class="msg warn hidden" id="nvr-notes"></ul>
-        <div class="panels nvr-panels">
-          <figure><div class="img-box"><img id="nvr-w1" alt="Wave 1 flooding, 9 Feb"></div>
-            <figcaption id="nvr-cap-w1">Wave 1 flood (9 Feb vs 28 Jan): the training data</figcaption></figure>
-          <figure><div class="img-box"><img id="nvr-risk" alt="Flood potential, main model"></div>
-            <figcaption><span id="nvr-cap-risk">Flood potential · main model</span> <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
-          <figure><div class="img-box"><img id="nvr-w2" alt="Wave 2 flooding, 28 Mar"></div>
-            <figcaption id="nvr-cap-w2">Wave 2 flood (28 Mar vs 28 Jan)</figcaption></figure>
-        </div>
-        <ul class="legend">
-          <li><i style="background:var(--water)"></i><span id="nvr-lg-1">flooded in wave 1</span></li>
-          <li><i style="background:var(--perm)"></i><span id="nvr-lg-2">wave 2: flooded again (also in wave 1)</span></li>
-          <li><i style="background:var(--new)"></i><span id="nvr-lg-3">wave 2: new flooding (dry in wave 1)</span></li>
-          <li><i style="background:var(--dry)"></i>dry</li>
-          <li><i style="background:var(--nodata)"></i>permanent or open water, not ranked</li>
-          <li><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: top-20% zone</li>
-          <li><i style="background:#a33e14;box-shadow:inset 0 0 0 2px #ffd84d"></i>yellow line: top-10% zone</li>
-        </ul>
-        <div id="nvr-cards" class="nvr-cards"></div>
-        <p class="note" id="nvr-sentence"></p>
-        <p class="note" id="nvr-rule"></p>
-        <details class="table-view details-block hidden" id="nvr-subsets-box">
-          <summary>Show details: all, repeated and new flooding</summary>
-          <div id="nvr-subsets"></div>
-        </details>
-      </div>
-      <div class="cards">
-        <article class="card"><h3>What this is, and isn't</h3><p>A <b>susceptibility</b> map ranks places by how
+</div>
+<div class="hidden" id="nvr">
+<div class="case-head">
+<h3 class="h3gap" data-i18n="risk.23" id="nvr-title">Did it predict new places, or just remember wave 1?</h3>
+<span aria-label="Area" class="event-tabs hidden" data-i18n-attr="aria-label=attr.026" id="nvr-tabs" role="tablist"></span>
+</div>
+<p class="sub" id="nvr-intro"></p>
+<div class="map-tools"><span class="note" data-i18n="risk.24">Potential map:</span><span aria-label="Potential map" class="presets" data-i18n-attr="aria-label=attr.027" id="nvr-models" role="group"></span></div>
+<ul class="msg warn hidden" id="nvr-notes"></ul>
+<div class="panels nvr-panels">
+<figure><div class="img-box"><img alt="Wave 1 flooding, 9 Feb" data-i18n-attr="alt=attr.028" id="nvr-w1"/></div>
+<figcaption data-i18n="risk.25" id="nvr-cap-w1">Wave 1 flood (9 Feb vs 28 Jan): the training data</figcaption></figure>
+<figure><div class="img-box"><img alt="Flood potential, main model" data-i18n-attr="alt=attr.029" id="nvr-risk"/></div>
+<figcaption data-i18n="risk.26"><span id="nvr-cap-risk">Flood potential · main model</span> <span aria-hidden="true" class="ramp risk"></span></figcaption></figure>
+<figure><div class="img-box"><img alt="Wave 2 flooding, 28 Mar" data-i18n-attr="alt=attr.030" id="nvr-w2"/></div>
+<figcaption data-i18n="risk.27" id="nvr-cap-w2">Wave 2 flood (28 Mar vs 28 Jan)</figcaption></figure>
+</div>
+<ul class="legend">
+<li data-i18n="risk.28"><i style="background:var(--water)"></i><span id="nvr-lg-1">flooded in wave 1</span></li>
+<li data-i18n="risk.29"><i style="background:var(--perm)"></i><span id="nvr-lg-2">wave 2: flooded again (also in wave 1)</span></li>
+<li data-i18n="risk.30"><i style="background:var(--new)"></i><span id="nvr-lg-3">wave 2: new flooding (dry in wave 1)</span></li>
+<li data-i18n="risk.31"><i style="background:var(--dry)"></i>dry</li>
+<li data-i18n="risk.32"><i style="background:var(--nodata)"></i>permanent or open water, not ranked</li>
+<li data-i18n="risk.33"><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: top-20% zone</li>
+<li data-i18n="risk.34"><i style="background:#a33e14;box-shadow:inset 0 0 0 2px #ffd84d"></i>yellow line: top-10% zone</li>
+</ul>
+<div class="nvr-cards" id="nvr-cards"></div>
+<p class="note" id="nvr-sentence"></p>
+<p class="note" id="nvr-rule"></p>
+<details class="table-view details-block hidden" id="nvr-subsets-box">
+<summary data-i18n="risk.sub1">Show details: all, repeated and new flooding</summary>
+<div id="nvr-subsets"></div>
+</details>
+</div>
+<div class="cards">
+<article class="card"><h3 data-i18n="risk.35">What this is, and isn't</h3><p data-i18n="risk.36">A <b>susceptibility</b> map ranks places by how
           likely they are to flood when the river overtops. It says nothing about <b>when</b>. Forecasting the
           timing would also need rain forecasts and river gauges for many events.</p></article>
-        <article class="card"><h3>Labels come from the radar model</h3><p>"Flooded" means the radar model saw new
+<article class="card"><h3 data-i18n="risk.37">Labels come from the radar model</h3><p data-i18n="risk.38">"Flooded" means the radar model saw new
           water there (land IoU about 0.5 against optical). Its mistakes become label noise, and wave 2 also
           includes rain flooding, not only the breach.</p></article>
-        <article class="card"><h3>Two places, two years</h3><p>Two events can't prove that the model works
+<article class="card"><h3 data-i18n="risk.39">Two places, two years</h3><p data-i18n="risk.40">Two events can't prove that the model works
           anywhere. Demak is a coastal rice plain; South Kalimantan is a peat and paddy lowland on another
           island. Doing well on both is encouraging, not a guarantee.</p></article>
-      </div>
-    </div>
-  </section>
-
-  <!-- ---------------------------------------------------------- new area -->
-  <section id="region">
-    <h2>Test a new area</h2>
-    <p class="sub">One run, start to finish, on this laptop: the radar model (E1) maps the water on the flood date,
+</div>
+</div>
+</section>
+<!-- ---------------------------------------------------------- new area -->
+<section id="region">
+<h2 data-i18n="region.01">Test a new area</h2>
+<p class="sub" data-i18n="region.02">One run, start to finish, on this laptop: the radar model (E1) maps the water on the flood date,
       permanent water and water that was already there are removed, then water high above the nearest river
       (HAND &gt; <span id="rg-hand">15</span> m) is dropped as false water. Separately, the susceptibility models
       rate every 30 m cell from the landscape alone (elevation, slope, height above the river, drainage area,
       distance to a river and land cover), without looking at the radar. Then we check how much of the real
       flood fell where they said.</p>
-    <div class="map-tools">
-      <label>Area <select id="rg-select" aria-label="Prepared area"></select></label>
-      <button id="rg-run" class="primary" disabled>Run</button>
-      <button id="rg-refresh" class="small" disabled title="Ignore the saved result and run everything again">Run again (no cache)</button>
-      <a id="rg-dl" class="button hidden" download>Download results (ZIP of GeoTIFFs)</a>
-    </div>
-    <p class="msg" id="rg-msg" role="status"></p>
-    <p class="msg warn hidden" id="rg-trained"></p>
-    <div id="rg-body" class="hidden">
-      <p class="meta" id="rg-meta"></p>
-      <div class="tiles">
-        <div class="tile"><span class="tile-num" id="rg-new">–</span><span class="tile-lab">new flood water (radar), after the HAND filter</span></div>
-        <div class="tile"><span class="tile-num" id="rg-new-raw">–</span><span class="tile-lab">new flood water before the HAND filter</span></div>
-        <div class="tile"><span class="tile-num" id="rg-zone">–</span><span class="tile-lab" id="rg-zone-lab">high-risk zone: the 20% of land the main model rates most at risk</span></div>
-        <div class="tile"><span class="tile-num" id="rg-capture">–</span><span class="tile-lab" id="rg-capture-lab">of the real flood fell inside that zone (a random map: 20%)</span></div>
-      </div>
-      <ul class="msg warn hidden" id="rg-warn"></ul>
-      <div class="panels rg-panels">
-        <figure><div class="img-box"><img id="rg-im-flood" alt="Radar flood map"></div>
-          <figcaption>Flood water seen by radar (E1)</figcaption></figure>
-        <figure data-kind="ensemble"><div class="img-box"><img id="rg-im-ensemble" alt="Flood potential, ensemble"></div>
-          <figcaption><span id="rg-cap-ensemble">Flood potential · Ensemble (CNN + LR)</span> <span class="ramp risk" aria-hidden="true"></span></figcaption></figure>
-        <figure data-kind="cnn"><div class="img-box"><img id="rg-im-cnn" alt="Flood potential, CNN"></div>
-          <figcaption><span id="rg-cap-cnn">Flood potential · CNN</span></figcaption></figure>
-        <figure data-kind="logreg"><div class="img-box"><img id="rg-im-logreg" alt="Flood potential, logistic regression"></div>
-          <figcaption><span id="rg-cap-logreg">Flood potential · Logistic regression</span></figcaption></figure>
-      </div>
-      <ul class="legend">
-        <li><i style="background:var(--new)"></i>new flood water</li>
-        <li><i style="background:var(--perm)"></i>water already there (permanent or before the flood)</li>
-        <li><i style="background:#a35fc4"></i>dropped by the HAND filter</li>
-        <li><i style="background:var(--nodata)"></i>no radar data; on the potential maps, permanent and open water (not ranked)</li>
-        <li><i style="background:linear-gradient(90deg,#fbf3ec,#f49565,#74290c)"></i>lower → higher flood potential (rank within this area)</li>
-        <li><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: edge of the top-20% zone</li>
-      </ul>
-      <div class="two-col">
-        <div>
-          <h3>Potential vs the real flood</h3>
-          <div class="compare-view" id="rg-view">
-            <img id="rg-a" alt="Flood potential (main model)">
-            <img id="rg-b" alt="Radar flood map" class="top">
-            <input type="range" min="0" max="100" value="50" class="slider" id="rg-slider" aria-label="Potential vs flood slider">
-            <span class="tag left" id="rg-tag-a">potential (main model)</span><span class="tag right">radar flood</span>
-          </div>
-        </div>
-        <div>
-          <h3>How well did the potential map predict this flood?</h3>
-          <div id="rg-scores"></div>
-          <p class="note" id="rg-score-note">AUC 0.5 = guessing, 1 = perfect. "In top 20%" = the share of flooded
+<div class="map-tools">
+<label><span data-i18n="region.03">Area</span> <select aria-label="Prepared area" data-i18n-attr="aria-label=attr.031" id="rg-select"></select></label>
+<button class="primary" data-i18n="region.04" disabled="" id="rg-run">Run</button>
+<button class="small" data-i18n="region.05" data-i18n-attr="title=attr.032" disabled="" id="rg-refresh" title="Ignore the saved result and run everything again">Run again (no cache)</button>
+<a class="button hidden" data-i18n="region.06" download="" id="rg-dl">Download results (ZIP of GeoTIFFs)</a>
+</div>
+<p class="msg" id="rg-msg" role="status"></p>
+<p class="msg warn hidden" id="rg-trained"></p>
+<div class="hidden" id="rg-body">
+<p class="meta" id="rg-meta"></p>
+<div class="tiles">
+<div class="tile"><span class="tile-num" id="rg-new">–</span><span class="tile-lab" data-i18n="region.07">new flood water (radar), after the HAND filter</span></div>
+<div class="tile"><span class="tile-num" id="rg-new-raw">–</span><span class="tile-lab" data-i18n="region.08">new flood water before the HAND filter</span></div>
+<div class="tile"><span class="tile-num" id="rg-zone">–</span><span class="tile-lab" data-i18n="region.09" id="rg-zone-lab">high-risk zone: the 20% of land the main model rates most at risk</span></div>
+<div class="tile"><span class="tile-num" id="rg-capture">–</span><span class="tile-lab" data-i18n="region.10" id="rg-capture-lab">of the real flood fell inside that zone (a random map: 20%)</span></div>
+</div>
+<ul class="msg warn hidden" id="rg-warn"></ul>
+<div class="panels rg-panels">
+<figure><div class="img-box"><img alt="Radar flood map" data-i18n-attr="alt=attr.033" id="rg-im-flood"/></div>
+<figcaption data-i18n="region.11">Flood water seen by radar (E1)</figcaption></figure>
+<figure data-kind="ensemble"><div class="img-box"><img alt="Flood potential, ensemble" data-i18n-attr="alt=attr.034" id="rg-im-ensemble"/></div>
+<figcaption data-i18n="region.12"><span id="rg-cap-ensemble">Flood potential · Ensemble (CNN + LR)</span> <span aria-hidden="true" class="ramp risk"></span></figcaption></figure>
+<figure data-kind="cnn"><div class="img-box"><img alt="Flood potential, CNN" data-i18n-attr="alt=attr.035" id="rg-im-cnn"/></div>
+<figcaption data-i18n="region.13"><span id="rg-cap-cnn">Flood potential · CNN</span></figcaption></figure>
+<figure data-kind="logreg"><div class="img-box"><img alt="Flood potential, logistic regression" data-i18n-attr="alt=attr.036" id="rg-im-logreg"/></div>
+<figcaption data-i18n="region.14"><span id="rg-cap-logreg">Flood potential · Logistic regression</span></figcaption></figure>
+</div>
+<ul class="legend">
+<li data-i18n="region.15"><i style="background:var(--new)"></i>new flood water</li>
+<li data-i18n="region.16"><i style="background:var(--perm)"></i>water already there (permanent or before the flood)</li>
+<li data-i18n="region.17"><i style="background:#a35fc4"></i>dropped by the HAND filter</li>
+<li data-i18n="region.18"><i style="background:var(--nodata)"></i>no radar data; on the potential maps, permanent and open water (not ranked)</li>
+<li data-i18n="region.19"><i style="background:linear-gradient(90deg,#fbf3ec,#f49565,#74290c)"></i>lower → higher flood potential (rank within this area)</li>
+<li data-i18n="region.20"><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: edge of the top-20% zone</li>
+</ul>
+<div class="two-col">
+<div>
+<h3 data-i18n="region.21">Potential vs the real flood</h3>
+<div class="compare-view" id="rg-view">
+<img alt="Flood potential (main model)" data-i18n-attr="alt=attr.037" id="rg-a"/>
+<img alt="Radar flood map" class="top" data-i18n-attr="alt=attr.038" id="rg-b"/>
+<input aria-label="Potential vs flood slider" class="slider" data-i18n-attr="aria-label=attr.039" id="rg-slider" max="100" min="0" type="range" value="50"/>
+<span class="tag left" data-i18n="region.22" id="rg-tag-a">potential (main model)</span><span class="tag right" data-i18n="region.23">radar flood</span>
+</div>
+</div>
+<div>
+<h3 data-i18n="region.24">How well did the potential map predict this flood?</h3>
+<div id="rg-scores"></div>
+<p class="note" data-i18n="region.25" id="rg-score-note">AUC 0.5 = guessing, 1 = perfect. "In top 20%" = the share of flooded
             30 m cells inside the 20% of cells the model rates most at risk. Flooded = at least half of a cell's
             10 m pixels are new flood water. The ensemble averages the two models' percentile ranks, so it needs no
             retraining.</p>
-          <p class="note" id="rg-main-note">The main map is a 50/50 rank average (<span class="term" data-term="ensemble">ensemble</span>) of the CNN and logistic regression.
+<p class="note" data-i18n="region.26" id="rg-main-note">The main map is a 50/50 rank average (<span class="term" data-term="ensemble">ensemble</span>) of the CNN and logistic regression.
             Across the six test runs on this page it was the most stable: never more than 0.011 AUC below the better
             single model. The CNN alone was stronger in Demak and Pekalongan, the logistic regression in Cirebon and
             Karawang.</p>
-          <details class="table-view details-block"><summary>Show details: time per step</summary>
-          <div id="rg-times"></div>
-          <p class="note" id="rg-time-note"></p>
-          </details>
-        </div>
-      </div>
-    </div>
-    <div id="more-data" class="hidden">
-      <h3 class="h3gap">Does more data help?</h3>
-      <ul class="more-data-points" id="md-points"></ul>
-      <div id="md-six"></div>
-      <details class="table-view details-block"><summary>Show details: models trained on more areas</summary>
-        <div id="md-more"></div>
-      </details>
-      <p class="note" id="md-note">AUC of the flood-potential map against each radar flood map. One flood per area, so
+<details class="table-view details-block"><summary data-i18n="region.27">Show details: time per step</summary>
+<div id="rg-times"></div>
+<p class="note" id="rg-time-note"></p>
+</details>
+</div>
+</div>
+</div>
+<div class="hidden" id="more-data">
+<h3 class="h3gap" data-i18n="region.28">Does more data help?</h3>
+<ul class="more-data-points" id="md-points"></ul>
+<div id="md-six"></div>
+<details class="table-view details-block"><summary data-i18n="region.29">Show details: models trained on more areas</summary>
+<div id="md-more"></div>
+</details>
+<p class="note" data-i18n="region.30" id="md-note">AUC of the flood-potential map against each radar flood map. One flood per area, so
         differences under about 0.02 can't be claimed.</p>
-    </div>
-    <div class="cards">
-      <article class="card"><h3>Trained in one place</h3><p>The susceptibility models were trained on a single
+</div>
+<div id="findings-more">
+<h3 class="h3gap" data-i18n="find.01">More findings</h3>
+<div class="cards">
+<article class="card"><h3 data-i18n="find.02">Why does the CNN sometimes lose to the regression?</h3><p data-i18n="find.03">The CNN rarely misses a flood outright. It rates flat rice land far from rivers too high, because in Demak the breach water spread over the whole plain. In Cirebon Dec 2025 and Karawang such dry land fills about a quarter of the CNN's top 20%. Five fixes were tried (overlap, residual, max rank, augmentation, distillation), but none beat the Ensemble 50/50 (mean AUC 0.853 over six tests), so the main model stays.</p></article>
+<article class="card"><h3 data-i18n="find.04">The CNN needs data from a similar place</h3><p data-i18n="find.05">On Cirebon's December 2025 flood, the CNN trained on Demak scored AUC 0.735, and the CNN trained on Cirebon's own January 2025 flood scored 0.868. The gain is mostly on places that flooded again (Ensemble 0.908 vs 0.860). On new flooding the two are level (0.841 vs 0.846).</p></article>
+</div>
+</div>
+<div class="cards">
+<article class="card"><h3 data-i18n="region.31">Trained in one place</h3><p data-i18n="region.32">The susceptibility models were trained on a single
         flood: Demak wave 1, a flat coastal rice plain. They have been checked on Demak wave 2 and on three
         Kalimantan lowlands, never in hilly terrain. Elevation and slope are clipped to Demak's range.</p></article>
-      <article class="card"><h3>Radar has blind spots</h3><p>Radar sees little water between buildings and under
+<article class="card"><h3 data-i18n="region.33">Radar has blind spots</h3><p data-i18n="region.34">Radar sees little water between buildings and under
         forest, so in dense cities and forests the flood map, and the score built on it, undercount.</p></article>
-      <article class="card"><h3>Potential, not a flood line</h3><p>The potential map ranks places by how likely
+<article class="card"><h3 data-i18n="region.35">Potential, not a flood line</h3><p data-i18n="region.36">The potential map ranks places by how likely
         they are to go under. It is not a forecast of where the water will stop. The top 20% is relative to this
         box: every box has one, even if nothing in it floods.</p></article>
-      <article class="card"><h3>New water isn't always flood</h3><p>Without a pre-flood scene, flooded paddies, fish
+<article class="card"><h3 data-i18n="region.37">New water isn't always flood</h3><p data-i18n="region.38">Without a pre-flood scene, flooded paddies, fish
         ponds and seasonal ponding count as new water. Even with one, the labels come from the radar model
         (land IoU about 0.5 against optical), so its errors become noise in the score.</p></article>
-    </div>
-  </section>
-
-  <!-- ------------------------------------------------------------- limits -->
-  <section id="limits" class="band">
-    <h2>What this can't tell you</h2>
-    <div class="cards">
-      <article class="card"><h3>No ground truth for the case studies</h3><p>There are no hand labels for Demak or South Kalimantan. The optical
+</div>
+</section>
+<!-- ------------------------------------------------------------- limits -->
+<section class="band" id="limits">
+<h2 data-i18n="limits.01">What this can't tell you</h2>
+<div class="cards">
+<article class="card"><h3 data-i18n="limits.02">No ground truth for the case studies</h3><p data-i18n="limits.03">There are no hand labels for Demak or South Kalimantan. The optical
         model and the NDWI index are references, not truth, and were taken a few days apart from the radar.</p></article>
-      <article class="card"><h3>Flood or rice field?</h3><p>Flooded paddies and rain ponding look like flood water
+<article class="card"><h3 data-i18n="limits.04">Flood or rice field?</h3><p data-i18n="limits.05">Flooded paddies and rain ponding look like flood water
         to radar. On 21 April, after both waves, 252 km² more water than in January remained, so "new water"
         overstates what the breaches alone caused.</p></article>
-      <article class="card"><h3>12-day revisit</h3><p>One orbit passes every 12 days, so the peak of each wave fell
+<article class="card"><h3 data-i18n="limits.06">12-day revisit</h3><p data-i18n="limits.07">One orbit passes every 12 days, so the peak of each wave fell
         between images and the peak extent is underestimated.</p></article>
-      <article class="card"><h3>Cities and small data</h3><p>Radar sees little water among buildings (double bounce),
+<article class="card"><h3 data-i18n="limits.08">Cities and small data</h3><p data-i18n="limits.09">Radar sees little water among buildings (double bounce),
         and the models were trained on only 100 chips with none from Indonesia. Test differences under about
         0.02 IoU aren't meaningful.</p></article>
-    </div>
-    <div class="sources" id="sources">
-      <h3>Data sources</h3>
-      <ul>
-        <li>Copernicus Sentinel-1 and Sentinel-2 (ESA), via Google Earth Engine.</li>
-        <li>Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA).</li>
-        <li>MERIT Hydro (CC-BY-NC 4.0; Yamazaki et al., 2019).</li>
-        <li>ESA WorldCover 10 m 2021 (CC-BY-4.0).</li>
-        <li>JRC Global Surface Water (Pekel et al., 2016).</li>
-        <li>CHIRPS daily rainfall (Funk et al., 2015).</li>
-        <li>Sen1Floods11 (Bonafilia et al., 2020).</li>
-      </ul>
-      <p class="foot">Models: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer-B0. API reference:
+</div>
+<div class="sources" id="sources">
+<h3 data-i18n="limits.10">Data sources</h3>
+<ul>
+<li data-i18n="limits.11">Copernicus Sentinel-1 and Sentinel-2 (ESA), via Google Earth Engine.</li>
+<li data-i18n="limits.12">Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA).</li>
+<li data-i18n="limits.13">MERIT Hydro (CC-BY-NC 4.0; Yamazaki et al., 2019).</li>
+<li data-i18n="limits.14">ESA WorldCover 10 m 2021 (CC-BY-4.0).</li>
+<li data-i18n="limits.15">JRC Global Surface Water (Pekel et al., 2016).</li>
+<li data-i18n="limits.16">CHIRPS daily rainfall (Funk et al., 2015).</li>
+<li data-i18n="limits.17">Sen1Floods11 (Bonafilia et al., 2020).</li>
+</ul>
+<p class="foot" data-i18n="limits.18">Models: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer-B0. API reference:
         <a href="/api/docs">/api/docs</a>.</p>
-    </div>
-  </section>
+</div>
+</section>
 </main>
 <script src="app.js"></script>
 </body>
