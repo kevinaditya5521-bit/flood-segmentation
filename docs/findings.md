@@ -340,3 +340,96 @@ AUC for each map, with the 50/50 ensemble as used by the pipeline (ranks over al
   are of that size.
 - The labels are the radar model's output and include rice-paddy water (73–95% of the new water falls on cropland, depending on the area).
 - Cirebon December and Pekalongan have fewer than 50,000 flooded cells, so their numbers are noisy.
+
+## Phase 7f: Perbaikan CNN (can the CNN be fixed?) — the main model stays
+
+The CNN potential map loses badly to the logistic regression on some floods (Cirebon Dec 2025: AUC 0.735 vs 0.853).
+`python -m src.cnn_fix` diagnoses why and tests five fixes. Outputs, models and figures are in
+`outputs/susceptibility_experiments/cnn_fix/` (not committed).
+
+**Setup.**
+- Scores use the website's prediction (tile 512, overlap 128). Step 0 reproduced the website's AUCs for the six tests
+  exactly, and Indramayu without cropland gives 0.856 / 0.873 / 0.882 (CNN / LR / ensemble), as in its `region.json`.
+- The 0.839 sometimes quoted for the Cirebon Dec ensemble comes from the first ensemble test, which ranked the maps
+  only over the scored cells. The website ranks over all valid cells and gets 0.852, which is the reference here.
+- All new models were trained on Demak wave 1 only: terrain only, the main model's standardization, the same small
+  U-Net and training recipe, seeds 42 / 0 / 1.
+- Settings were chosen only by 3-fold spatial CV inside Demak wave 1 (seed 42, held-out wave-1 AUC). For the residual
+  and distillation models, the frozen LR in the CV was trained on the same training folds.
+  - Residual L2: 0.01 → 0.809, **0.1 → 0.835**, 1 → 0.815.
+  - Distillation λ: 0.1 → 0.811, **0.5 → 0.821**, 1 → 0.801.
+  - Augmentation: 0.825. Plain CNN: 0.823.
+
+**Diagnosis.**
+- "CNN-missed" cells (flooded, LR rank in the top 20%, CNN rank below 50%) are rare: 0–1% of the flooded cells
+  everywhere except Karawang (24,039 cells, 22 km², 6%).
+- The CNN's deficit is a ranking problem, not missed floods:
+  - It puts many flooded cells only in the middle (rank 50–80% while the LR has them in its top 20%): 46% of the
+    flooded cells in Cirebon Dec, 36% in Cirebon Jan, 23–26% in Demak and Karawang.
+  - It fills its own top 20% with dry land the LR ranks low (LR rank below 50%): 28% of the CNN's top 20% in Cirebon
+    Dec, 24% in Karawang, 15% in Cirebon Jan, 2–8% elsewhere.
+- Those over-rated dry cells are flat, low cropland **far from rivers**: median 5.0 km in Cirebon Dec and Jan and 3.5 km
+  in Karawang, against 0.8–1.3 km for the flooded cells.
+- In Demak the breach water spread over the whole plain, so the CNN learned "flat, low rice land = flood" and gave
+  little weight to the river. It has learned Demak's flood pattern too closely (Demak overfit). Two other causes were
+  ruled out:
+  - **Out of the training range:** only 1–2% of the near-missed cells have a feature outside Demak's p1–p99, fewer
+    than the cells both models caught (9–15%).
+  - **Tile edges:** near-missed cells are as far from tile edges as the other flooded cells (median 110–150 cells).
+  - The CNN probabilities are not saturated either: under 2% of the cells score above 0.9.
+
+**Results** (AUC; the mean and minimum are over the first six tests; Indramayu is scored without cropland and is only a
+comparison):
+
+| Version | Demak 28 Mar | Demak 16 Mar | Cirebon Jan | Cirebon Dec | Karawang | Pekalongan | Indramayu | Mean (6) | Min (6) |
+|---|---|---|---|---|---|---|---|---|---|
+| CNN | 0.807 | 0.878 | 0.808 | 0.735 | 0.817 | 0.876 | 0.856 | 0.820 | 0.735 |
+| Logistic regression | 0.795 | 0.844 | 0.824 | 0.853 | 0.829 | 0.837 | 0.873 | 0.830 | 0.795 |
+| **Ensemble 50/50 (main)** | 0.812 | 0.880 | 0.843 | 0.852 | 0.864 | 0.865 | 0.882 | **0.853** | 0.812 |
+| a overlap 50% | 0.806 | 0.878 | 0.807 | 0.732 | 0.817 | 0.881 | 0.855 | 0.820 | 0.732 |
+| b residual (LR + CNN correction) | 0.834 | 0.889 | 0.804 | 0.680 | 0.773 | 0.878 | 0.882 | 0.810 | 0.680 |
+| ensemble(b + LR) | 0.819 | 0.877 | 0.836 | 0.819 | 0.825 | 0.859 | 0.885 | 0.839 | 0.819 |
+| c max rank | 0.811 | 0.877 | 0.824 | 0.853 | 0.841 | 0.837 | 0.871 | 0.841 | 0.811 |
+| d augmentation | 0.818 | 0.879 | 0.798 | 0.692 | 0.769 | 0.871 | 0.864 | 0.804 | 0.692 |
+| ensemble(d + LR) | 0.819 | 0.883 | 0.843 | 0.841 | 0.843 | 0.868 | 0.887 | 0.849 | 0.819 |
+| e distillation | 0.822 | 0.873 | 0.839 | 0.803 | 0.831 | 0.852 | 0.879 | 0.837 | 0.803 |
+| ensemble(e + LR) | 0.811 | 0.864 | 0.836 | 0.837 | 0.836 | 0.847 | 0.882 | 0.839 | 0.811 |
+
+Other metrics:
+
+| Version | Top 20% mean (min) | Top 10% mean | AP mean | CNN-missed cells now in the top 20% |
+|---|---|---|---|---|
+| CNN | 0.477 (0.349) | 0.287 | 0.353 | 0% |
+| Logistic regression | 0.520 (0.403) | 0.287 | 0.334 | 100% |
+| **Ensemble 50/50 (main)** | **0.559** (0.451) | **0.323** | **0.382** | 16% |
+| a overlap | 0.479 (0.346) | 0.290 | 0.355 | 0% |
+| b residual | 0.456 (0.197) | 0.254 | 0.341 | 23% |
+| ensemble(b + LR) | 0.531 (0.451) | 0.285 | 0.351 | 55% |
+| c max rank | 0.544 (0.454) | 0.308 | 0.361 | 80% |
+| d augmentation | 0.441 (0.238) | 0.257 | 0.342 | 0% |
+| ensemble(d + LR) | 0.557 (0.475) | 0.312 | 0.376 | 16% |
+| e distillation | 0.527 (0.466) | 0.283 | 0.351 | 22% |
+| ensemble(e + LR) | 0.531 (0.441) | 0.288 | 0.346 | 46% |
+
+- **The overlap prediction (a)** changes the mean AUC by +0.0002, so the residual model was also scored with it
+  ("b residual (overlap)": 0.808; with LR: 0.839). Neither version changes the conclusion.
+- **The residual model (b)** is the best model inside Demak (0.834 and 0.889) but the worst on the new places (Cirebon
+  Dec 0.680, Karawang 0.773). The CNN correction learns Demak's pattern on top of the LR and drags it away from what
+  transfers. This is the same overfitting the diagnosis found.
+- **Distillation (e)** is the best single CNN on the new places (Cirebon Dec 0.735 → 0.803, Karawang 0.817 → 0.831) and
+  has the highest single-CNN minimum (0.803). It is still below the ensemble.
+- **Max rank (c)** puts most of the CNN-missed cells back in the top 20% (80%), but its mean AUC (0.841) and top 20%
+  (0.544) are below the ensemble.
+
+**Decision** (rule fixed before the results):
+- The candidate is the version with the highest mean AUC over the six tests, other than the main model:
+  ensemble(d + LR), 0.849.
+- Its mean AUC is 0.003 **below** the main ensemble, Karawang drops by 0.021 (more than 0.02), and its mean top 20% drops
+  by 0.002. It fails all three conditions.
+- **The main model stays** (Ensemble 50/50 of the CNN and the LR in `outputs/susceptibility_model/`). Nothing on the
+  website changed.
+
+**Caveats:**
+- One flood per area, so differences under about 0.02 AUC can't be claimed. The gains of d and e inside Demak are of
+  that size.
+- The labels include rice-paddy water.
