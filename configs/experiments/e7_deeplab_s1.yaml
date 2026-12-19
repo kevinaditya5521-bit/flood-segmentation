@@ -1,0 +1,11 @@
+# E7 (Phase 9): DeepLabV3+ / ResNet34, Sentinel-1 only, hand labels, working tier.
+# Radar-only counterpart of E4. Same recipe as E1 (base.yaml), no tuning.
+name: e7_deeplab_s1
+data:
+  root: data/work
+  inputs: s1
+  stats: data/processed/norm_stats_work.json
+model:
+  arch: deeplabv3plus
+  encoder: resnet34
+  pretrained: imagenet

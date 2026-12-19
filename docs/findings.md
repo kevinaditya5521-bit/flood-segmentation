@@ -672,3 +672,50 @@ Checks: the history models equal E3 "local" (Subang 0.860, Pati 0.973, Grobogan 
 rows equal E1, the final-test rows equal the holdout table, and the Demak w1 numbers are unchanged. The history
 models were not retrained: train_subang_first/, train_pati_first/ and train_grobogan_first/ were saved by E3.
 Indramayu is scored here on the standard labels; Phase 7g's Indramayu figures are without cropland.
+
+## Phase 9: radar-only architectures (E6, E7)
+
+**Question:** is U-Net the best architecture for radar alone? E4 and E5 tested DeepLabV3+ and SegFormer only on
+S1+S2. E6 = SegFormer (MiT-B0), E7 = DeepLabV3+ (ResNet34), both Sentinel-1 only, working tier (100 / 30 / 30
+chips), `norm_stats_work.json`, ImageNet weights, every other setting exactly E1's (base.yaml), no tuning; seeds
+42, 0, 1; best epoch on valid IoU, test only reported. Configs: `configs/experiments/e6_segformer_s1.yaml`,
+`e7_deeplab_s1.yaml`. Tables in `outputs/figures/phase9/`, rows in `outputs/results.csv`.
+
+**Decision rule (fixed before the results):** a new radar model is "better than E1" only if its mean valid IoU is
+≥ E1 + 0.02 AND the lower bound of the test bootstrap interval is > 0.
+
+| Experiment | Valid IoU | Test IoU | Test flood-only IoU | Test P / R |
+|---|---|---|---|---|
+| E1 U-Net · S1 | 0.592 ± 0.011 | 0.519 ± 0.008 | 0.462 ± 0.014 | 0.71 / 0.66 |
+| E6 SegFormer-B0 · S1 | 0.605 ± 0.021 | 0.509 ± 0.008 | 0.443 ± 0.011 | 0.79 / 0.59 |
+| E7 DeepLabV3+ · S1 | **0.624 ± 0.001** | **0.531 ± 0.011** | **0.470 ± 0.015** | 0.78 / 0.62 |
+
+Paired bootstrap (chips, seeds pooled, 5,000 resamples), IoU(a) − IoU(b) [95% CI]:
+
+| a vs b | Valid diff | Test diff | Test flood-only diff | Separable? |
+|---|---|---|---|---|
+| E6 vs E1 | +0.013 [−0.048, 0.069] | −0.011 [−0.099, 0.141] | −0.019 [−0.112, 0.148] | no |
+| E7 vs E1 | +0.033 [−0.003, 0.073] | +0.012 [−0.055, 0.138] | +0.008 [−0.062, 0.145] | no (valid P(a>b) = 0.96) |
+| E6 vs E7 | −0.020 [−0.061, 0.013] | −0.022 [−0.057, 0.030] | −0.027 [−0.064, 0.032] | no |
+
+Error themes (test, seeds pooled, IoU from counts summed within each bin):
+
+| Theme | Chips | E1 U-Net S1 | E6 SegFormer S1 | E7 DeepLabV3+ S1 |
+|---|---|---|---|---|
+| <1% water in chip | 9 | 0.05 | 0.14 | 0.16 |
+| 1–10% water | 15 | 0.35 | 0.42 | 0.37 |
+| >10% water | 5 | 0.61 | 0.53 | 0.57 |
+| no permanent water (JRC ≤1%) | 23 | 0.29 | 0.22 | 0.27 |
+| has permanent water | 7 | 0.79 | 0.78 | 0.80 |
+
+- **Decision: neither E6 nor E7 is "better than E1".** E7 meets the valid condition (+0.032 ≥ 0.02), but its
+  test interval includes zero (lower bound −0.055). E6 meets neither.
+- E7 is the most stable across seeds on valid (std 0.001) and the best on every split, by small margins.
+- Both new models are more precise and less complete than U-Net (P 0.78–0.79, R 0.59–0.62 vs 0.71 / 0.66). They
+  find more of the small water in nearly dry chips (<1% water: 0.14–0.16 vs 0.05) and less of the large floods
+  (>10%: 0.53–0.57 vs 0.61).
+- Unlike S1+S2, where DeepLabV3+ was the weakest (E4), with radar alone it is not worse than U-Net.
+- Time and memory on the RTX 4050 laptop: 1.4–2.4 min of training per run (2.1–3.6 min with evaluation);
+  peak GPU memory 2.7–4.5 GB as read by nvidia-smi for the whole card, including the website server that was
+  running at the same time with the E1 models loaded, so the runs themselves used less. SegFormer-B0 has 3.7 M
+  parameters, DeepLabV3+ 22.4 M, U-Net 24.4 M.
