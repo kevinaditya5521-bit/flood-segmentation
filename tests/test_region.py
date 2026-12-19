@@ -816,3 +816,18 @@ def test_cirebon_december_uses_its_own_history_model():
     assert h["compare_label"] == "General model (Demak)"
     for name in ("cirebon", "karawang", "pekalongan", "indramayu", "demak_2024", "demak_2024_16mar"):
         assert rg.history_model(rg.get_region(name, rg.REGIONS_ROOT)) is None
+
+
+def test_hidden_regions_are_not_listed(region_dirs, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app.server as srv
+
+    data, root, cache = region_dirs
+    make_region(root)
+    make_region(root, name="holdout")
+    p = root / "holdout" / "region.json"
+    meta = json.loads(p.read_text(encoding="utf-8"))
+    p.write_text(json.dumps(meta | {"hidden": True}), encoding="utf-8")
+    names = [r["name"] for r in TestClient(srv.app).get("/api/regions").json()]
+    assert names == ["testland"]

@@ -135,3 +135,32 @@ def test_decision_rule():
     two_drops = {f"r{i}": res(0.90, 0.83) for i in range(4)} | {"x": res(0.80, 0.83), "y": res(0.80, 0.83)}
     assert not mr.decide(two_drops)["conditions"]["drops_ok"]
     assert not mr.decide({f"r{i}": res(0.86, 0.83, 0.4, 0.5) for i in range(5)})["replace_if_time_allows"]
+
+
+def test_holdout_areas_never_enter_training(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(mr, "CACHE", tmp_path)
+    rules = {"regions": {"demak": ["demak_w1"], "kendal": ["kendal_2025_01"], "brebes": ["brebes_2024_02"],
+                         "ngawi_madiun": [], "pati": ["pati_2023_03"]}, "events": {}}
+    (tmp_path / "rules.json").write_text(json.dumps(rules), encoding="utf-8")
+    kept = mr.regions_kept()
+    assert set(kept) == {"demak", "pati"} and not set(kept) & mr.HOLDOUT
+    assert set(mr.holdout_kept()) == {"kendal", "brebes"}
+
+
+def test_lowland_mask_is_hand_le_15_within_valid():
+    c = _event("x", size=8)
+    c["features"][NAMES.index("hand")] = np.arange(64, dtype=np.float32).reshape(8, 8)
+    c["valid"][0, 0] = False
+    m = mr.lowland_mask(c)
+    assert m.sum() == 15 and not m[0, 0]              # hand 1..15 (cell 0 is invalid)
+
+
+def test_fine_tuning_leaves_the_initial_model_untouched(world):
+    regions, events = world
+    setup = mr.fold_setup(regions, events, NAMES)
+    base, _ = mr.train("cnn", setup["items"], CPU, 0, steps=4, eval_every=2)
+    before = {k: v.clone() for k, v in base.state_dict().items()}
+    tuned, _ = mr.train("cnn", setup["items"][:1], CPU, 0, steps=4, lr=1e-2, init=base, eval_every=2)
+    assert all(torch.equal(before[k], v) for k, v in base.state_dict().items())
+    assert any(not torch.equal(before[k], v) for k, v in tuned.state_dict().items())

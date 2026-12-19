@@ -1,0 +1,38 @@
+{
+  "title": "Subang, West Java (Feb 2021)",
+  "short": "Subang Feb 2021",
+  "group": "Pantura Jawa",
+  "bbox": [
+    107.5,
+    -6.55,
+    107.9,
+    -6.1
+  ],
+  "flood_date": "2021-02-07",
+  "flood_acq_utc": "2021-02-13",
+  "flood_acq_local": "2021-02-13 18:14 WIB",
+  "before_date": "2021-01-08",
+  "before_acq_local": "2021-01-08 18:14 WIB",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "ASCENDING",
+  "relative_orbit": 98,
+  "platform": "Sentinel-1A",
+  "source": "Sentinel-1 GRD track 98 (ascending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-19 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD and news reports, February 2021: floods in northern Subang (Pamanukan, Legonkulon, Ciasem, Blanakan, Pusakanagara), 21,574 houses in 21 districts.",
+  "verified": true,
+  "verification": "Flood dates from the project author's list (BPBD and news reports, 2026-12-19). Radar pass chosen by screening every pass from H-1 to H+6; the before scene is the driest pass of the same track 7-30 days before the flood (rule of 2026-12-19). Screening: low-lying land with VH < -20 dB 26.9% before -> 23.1% at the flood pass, 113 mm CHIRPS rain in the 7 days before.",
+  "notes": "Rice-planting season: low-lying land was already 27% wet on the before scene (8 Jan 2021), so part of the new water on cropland can be planting water.",
+  "trained_here": false,
+  "files": {
+    "s1_flood": "subang_2021_02_flood_s1.tif",
+    "s1_before": "subang_2021_02_before_s1.tif",
+    "terrain": "subang_2021_02_terrain30m.tif",
+    "jrc": "subang_2021_02_jrc.tif"
+  },
+  "history_model": {
+    "folder": "loro_subang",
+    "label": "Combined model without Subang (LORO)",
+    "compare_label": "General model (Demak)",
+    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Subang left out, so this area was never seen in training. The general model, trained on Demak wave 1, is scored beside it."
+  }
+}

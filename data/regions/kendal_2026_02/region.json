@@ -1,0 +1,34 @@
+{
+  "title": "Kendal, Central Java (Kali Bodri) (Feb 2026)",
+  "short": "Kendal Feb 2026",
+  "group": "Pantura Jawa",
+  "bbox": [
+    109.95,
+    -7.15,
+    110.4,
+    -6.75
+  ],
+  "flood_date": "2026-02-10",
+  "flood_acq_utc": "2026-02-09",
+  "flood_acq_local": "2026-02-10 05:17 WIB",
+  "before_date": "2026-01-29",
+  "before_acq_local": "2026-01-29 05:17 WIB",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "DESCENDING",
+  "relative_orbit": 76,
+  "platform": "Sentinel-1A",
+  "source": "Sentinel-1 GRD track 76 (descending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-19 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD and news reports, about 10 February 2026: 11 villages flooded in Kendal.",
+  "verified": true,
+  "verification": "Flood dates from the project author's list (BPBD and news reports, 2026-12-19). Radar pass chosen by screening every pass from H-1 to H+6; the before scene is the driest pass of the same track 7-30 days before the flood (rule of 2026-12-19). Screening: low-lying land with VH < -20 dB 2.7% before -> 2.2% at the flood pass, 98 mm CHIRPS rain in the 7 days before.",
+  "notes": "The coastal plain is narrow: 60% of the land in the box is above 100 m (the hills south of Kendal) and the radar signal is weak.",
+  "trained_here": false,
+  "files": {
+    "s1_flood": "kendal_2026_02_flood_s1.tif",
+    "s1_before": "kendal_2026_02_before_s1.tif",
+    "terrain": "../kendal_2025_01/kendal_2025_01_terrain30m.tif",
+    "jrc": "../kendal_2025_01/kendal_2025_01_jrc.tif"
+  },
+  "hidden": true,
+  "hidden_reason": "Final holdout of the combined model (Phase 8): scored offline only."
+}

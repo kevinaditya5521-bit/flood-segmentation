@@ -1,0 +1,38 @@
+{
+  "title": "Pati, Central Java (Juwana river plain) (Jan 2026)",
+  "short": "Pati Jan 2026",
+  "group": "Pantura Jawa",
+  "bbox": [
+    110.9,
+    -6.95,
+    111.35,
+    -6.5
+  ],
+  "flood_date": "2026-01-14",
+  "flood_acq_utc": "2026-01-16",
+  "flood_acq_local": "2026-01-17 05:17 WIB",
+  "before_date": "2026-01-05",
+  "before_acq_local": "2026-01-05 05:17 WIB",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "DESCENDING",
+  "relative_orbit": 76,
+  "platform": "Sentinel-1A",
+  "source": "Sentinel-1 GRD track 76 (descending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-19 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD and news reports, January 2026: peak about 14 Jan, 93 villages flooded on the Juwana river plain.",
+  "verified": true,
+  "verification": "Flood dates from the project author's list (BPBD and news reports, 2026-12-19). Radar pass chosen by screening every pass from H-1 to H+6; the before scene is the driest pass of the same track 7-30 days before the flood (rule of 2026-12-19). Screening: low-lying land with VH < -20 dB 3.1% before -> 9.4% at the flood pass, 184 mm CHIRPS rain in the 7 days before.",
+  "notes": "The box includes the Muria volcano (north-west corner, up to 1,510 m), which never floods.",
+  "trained_here": false,
+  "files": {
+    "s1_flood": "pati_2026_01_flood_s1.tif",
+    "s1_before": "pati_2026_01_before_s1.tif",
+    "terrain": "../pati_2023_03/pati_2023_03_terrain30m.tif",
+    "jrc": "../pati_2023_03/pati_2023_03_jrc.tif"
+  },
+  "history_model": {
+    "folder": "loro_pati",
+    "label": "Combined model without Pati (LORO)",
+    "compare_label": "General model (Demak)",
+    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Pati left out, so this area was never seen in training. The general model, trained on Demak wave 1, is scored beside it."
+  }
+}

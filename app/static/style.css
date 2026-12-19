@@ -215,3 +215,6 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 .lang-switch button { border: 0; border-radius: 0; background: transparent; padding: 3px 9px; font-size: .78rem; cursor: pointer; color: var(--ink-2); }
 .lang-switch button[aria-pressed="true"] { background: var(--ink); color: var(--surface, #fff); }
 #findings-more { margin: 28px 0 8px; }
+#findings-more .card.wide { grid-column: 1 / -1; }
+#findings-more .card img.curve { display: block; width: 100%; max-width: 820px; margin: 12px auto 4px; }
+#findings-more .card table { margin-top: 10px; }

@@ -22,6 +22,7 @@ Settings shared by every run (fixed before any result):
 from __future__ import annotations
 
 import argparse
+import copy
 import itertools
 import json
 import time
@@ -66,6 +67,12 @@ REGIONS = {
 }
 # training never uses two dates of one flood wave: Demak's 16 Mar is the same wave as 28 Mar (test only)
 TEST_ONLY = {"demak_2024_16mar"}
+# Final holdout areas (chosen before any result): never used to train, validate, standardise or pick settings.
+HOLDOUT = {"kendal", "brebes", "ngawi_madiun"}
+# Holdout events dropped by the user's extra rule (doubtful signal: low-lying water fell at the flood pass),
+# fixed before the holdout was scored.
+HOLDOUT_DOUBTFUL = {"kendal_2025_01": "doubtful signal: low-lying land with VH < -20 dB fell from 5.7% (before, 28 Dec "
+                                      "2024) to 4.8% at the flood pass (21 Jan 2025); only 12,324 flooded cells"}
 
 
 # --------------------------------------------------------------------------- data
@@ -231,7 +238,7 @@ def train(kind: str, items: list[dict], device, seed: int, steps: int = STEPS, l
     items' val masks. Returns (model, history)."""
     set_seed(seed)
     n = items[0]["x"].shape[0]
-    model = (init if init is not None else make_model(kind, n)).to(device)
+    model = (copy.deepcopy(init) if init is not None else make_model(kind, n)).to(device)   # never tune `init` in place
     lr = lr if lr is not None else LR[kind]
     pos = sum(int((it["y_train"] == 1).sum()) for it in items)
     neg = sum(int((it["y_train"] == 0).sum()) for it in items)
@@ -373,7 +380,12 @@ def regions_kept() -> dict[str, list[str]]:
     if not f.exists():
         raise FileNotFoundError("run python -m src.multi_region --prepare first")
     rules = json.loads(f.read_text(encoding="utf-8"))
-    return {r: v for r, v in rules["regions"].items() if v}
+    return {r: v for r, v in rules["regions"].items() if v and r not in HOLDOUT}
+
+
+def holdout_kept() -> dict[str, list[str]]:
+    rules = json.loads((CACHE / "rules.json").read_text(encoding="utf-8"))
+    return {r: v for r, v in rules["regions"].items() if v and r in HOLDOUT}
 
 
 def load_all(regions, e1=None):
@@ -450,8 +462,8 @@ def run_loro(test: str, regions, events, device, parts=("cnn", "rl", "mlp", "ric
 
 
 def run_curve(test: str, regions, events, device, log=print, seed: int = 0):
-    """E2: train with k = 1, 3 (2 fixed random combinations each), k = half (1 combination, if >= 7 other regions)
-    other regions; CNN seed 0 + RL + Ensemble; k = all is E1."""
+    """E2: train with k = 1 and k = 3 other regions (2 fixed random combinations each); CNN seed 0 + RL +
+    Ensemble; k = all is E1. (The middle k was dropped to fit the time limit, decided before any result.)"""
     others = sorted(r for r in regions if r != test)
     rng = np.random.default_rng(1000 + sorted(regions).index(test))
     plan = []
@@ -461,9 +473,6 @@ def run_curve(test: str, regions, events, device, log=print, seed: int = 0):
             while len(combos) < min(2, len(list(itertools.combinations(others, k)))):
                 combos.add(tuple(sorted(rng.choice(others, k, replace=False))))
             plan += [(k, c) for c in sorted(combos)]
-    if len(others) >= 7:
-        k = int(np.ceil(len(others) / 2))
-        plan.append((k, tuple(sorted(rng.choice(others, k, replace=False)))))
     out_f = OUT / "learning_curve" / f"{test}.json"
     out_f.parent.mkdir(parents=True, exist_ok=True)
     res = json.loads(out_f.read_text(encoding="utf-8")) if out_f.exists() else {"test": test, "runs": []}
@@ -563,10 +572,62 @@ def run_all_regions(regions, events, device, log=print):
     setup = fold_setup(regions, events, names_all, "nocrop")
     cnns = [train("cnn", setup["items"], device, s, log=log)[0] for s in SEEDS]
     rl = train("logreg", setup["items"], device, SEEDS[0], log=log)[0]
-    save_bundle(OUT / "train_all_regions", cnns, rl, setup["names"], setup["mean"], setup["std"], setup["clip"],
+    mlps = [train("mlp", setup["items"], device, s, log=log)[0] for s in SEEDS]
+    d = OUT / "train_all_regions"
+    save_bundle(d, cnns, rl, setup["names"], setup["mean"], setup["std"], setup["clip"],
                 {"train_event": "all_regions", "train_regions": sorted(regions), "labels": "nocrop",
-                 "sampling": "balanced per region, then per event"})
-    log(f"saved {OUT / 'train_all_regions'}")
+                 "sampling": "balanced per region, then per event", "mlp": [f"mlp_seed{s}.pt" for s in SEEDS]})
+    for s, m in zip(SEEDS, mlps):   # the MLP baseline, kept beside the bundle for the holdout test
+        torch.save(m.state_dict(), d / f"mlp_seed{s}.pt")
+    log(f"saved {d}")
+
+
+LOWLAND_HAND = 15.0   # "lowland" extra metric: valid cells with HAND <= 15 m (the screening's plausible-flood land)
+
+
+def lowland_mask(c: dict) -> np.ndarray:
+    return c["valid"] & (c["features"][c["names"].index("hand")] <= LOWLAND_HAND)
+
+
+def run_holdout(device, log=print) -> dict:
+    """Final holdout test (areas never used for training, validation, standardization or settings): the all-regions
+    model (CNN, RL, Ensemble, MLP) against the main model (Ensemble Demak w1), standard / nocrop / lowland labels."""
+    from src.susceptibility import load_saved_model
+    d = OUT / "train_all_regions"
+    b = load_saved_model(d, device)
+    meta = b["meta"]
+    names = meta["features"]
+    setup = {"names": names, "mean": np.asarray(meta["mean"], np.float32), "std": np.asarray(meta["std"], np.float32),
+             "clip": {k: tuple(v) for k, v in meta["clip_ranges"].items()}}
+    mlps = []
+    for s in SEEDS:
+        m = make_model("mlp", len(names))
+        m.load_state_dict(torch.load(d / f"mlp_seed{s}.pt", map_location=device))
+        mlps.append(m.to(device).eval())
+    rules = json.loads((CACHE / "rules.json").read_text(encoding="utf-8"))
+    res = {"model": str(d), "train_regions": meta.get("train_regions"), "rules": {}, "events": {}}
+    for r in sorted(HOLDOUT):
+        for n in REGIONS[r]:
+            res["rules"][n] = rules["events"].get(n, {"keep": False, "reasons": ["not labelled"]})
+    for n, why in HOLDOUT_DOUBTFUL.items():
+        res["rules"][n] = {**res["rules"].get(n, {}), "keep": False,
+                           "reasons": res["rules"].get(n, {}).get("reasons", []) + [why]}
+    for r, evs in holdout_kept().items():
+        for n in evs:
+            if n in HOLDOUT_DOUBTFUL:
+                continue
+            c = load_event(n)
+            setup["feat_idx"] = [c["names"].index(k) for k in names]
+            maps = predict_maps({"cnn": b["cnn"], "logreg": [b["logreg"]], "mlp": mlps}, c, setup, device)
+            maps.update({f"main_{k}": v for k, v in main_model_maps(c, device).items()})
+            low = lowland_mask(c)
+            e = score_event(maps, c)
+            for k, m in maps.items():
+                e[k]["lowland"] = scores(m, c["y"], low)
+            res["events"][n] = {"region": r, **e}
+            log(f"[holdout] {n}: " + "  ".join(f"{k} {v['standard']['auc']:.3f}" for k, v in e.items()))
+    (OUT / "holdout.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
+    return res
 
 
 # --------------------------------------------------------------------------- report and decision
@@ -687,6 +748,7 @@ def plot_curve(summary: dict, path: Path, lang: str = "en"):
                         color=color, alpha=0.12)
     ax.set_xlabel(labels["x"]); ax.set_ylabel(labels["y"]); ax.set_title(labels["t"], fontsize=10)
     ax.set_xticks(ks)
+    ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.02))   # ticks that read exactly at 2 decimals
     if lang == "id":
         ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.2f}".replace(".", ",")))
     ax.grid(alpha=0.3); ax.legend(fontsize=8, frameon=False)
@@ -698,7 +760,7 @@ def plot_curve(summary: dict, path: Path, lang: str = "en"):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for f in ("prepare", "loro", "curve", "finetune", "all-regions", "report"):
+    for f in ("prepare", "loro", "curve", "finetune", "all-regions", "report", "holdout"):
         ap.add_argument(f"--{f}", action="store_true")
     ap.add_argument("--test", nargs="+", default=None)
     ap.add_argument("--parts", nargs="+", default=["cnn", "rl", "mlp", "rice"])
@@ -741,6 +803,8 @@ def main() -> None:
                 run_finetune(t, regions, events, device)
     if args.all_regions:
         run_all_regions(regions, events, device)
+    if args.holdout:
+        run_holdout(device)
     if args.report:
         rep = report()
         cs = curve_summary()

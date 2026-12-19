@@ -491,3 +491,139 @@ already follows this rule, since the main model was trained on Demak wave 1. Cir
 - The labels include rice-paddy water.
 - Differences under about 0.02 AUC can't be claimed. That covers the new-flooding comparison and the CNN vs ensemble
   gap.
+- Fish ponds and swamp: 31% of the December flood cells fall on fish ponds or swamp. That is above the 30% limit set
+  later for new areas in the combined model (Phase 8), so Cirebon Dec was left out of that model and its results here
+  are read with care. The web shows this note on the Cirebon Dec region and on the Cirebon panel tab (ID/EN). The
+  history model and the numbers above are unchanged.
+
+## Phase 8: combined model of eight Java areas (leave-one-region-out)
+
+**Question:** does one model trained on many flood areas predict an unseen area better than the main model, which
+was trained on Demak wave 1 only? All rules, settings and the decision rule were fixed before any result
+(src/multi_region.py, outputs/susceptibility_experiments/).
+
+**Areas (8, 15 events).** Kept by the fixed drop rules (≥ 500 flooded 30 m cells, irrigation check, ≤ 30% of
+flooded cells on fish ponds or swamp):
+
+- Demak (wave 1, 28 Mar, 16 Mar test only), Cirebon (Jan 2025), Karawang (Feb 2021), Pekalongan (Feb 2021);
+- new: Subang (Feb 2021, Jan 2026), Pati (Mar 2023, Jan 2026), Grobogan (Mar 2025, Feb 2026), Serang (Jan 2026).
+
+Dropped: Cirebon Dec 2025 (31% of flooded cells on ponds/swamp), Gresik (ponds > 30% in every event), Bojonegoro
+(no radar pass covering the box near the flood), Bekasi (no box fits between DKI + 2 km and Karawang). Kendal,
+Brebes and Ngawi/Madiun missed the 19:00 deadline and were kept apart as a final holdout (below).
+
+**Settings.** Terrain only (14 features); training labels without cropland cells, scoring on the standard labels
+(the website's) and, extra, without cropland; balanced sampling per area, then per event; 1,200 steps (the
+pilot's validation loss was not clearly still falling, so steps were not doubled); validation on spatial blocks
+of the training areas only (480 m buffer); standardization per fold; CNN seeds 0, 1, 2; logistic regression
+(RL) with balanced weights; Ensemble 50/50 rank average; MLP 14 → 64 → 64 → 1 per pixel (same features as the
+CNN). Metrics are averaged per event, then per area with equal weight.
+
+### E1: leave-one-region-out (AUC, standard labels)
+
+| Area (test) | Ensemble LORO | Ensemble Demak w1 | Diff | CNN LORO (seed range) | RL LORO | MLP LORO | Ensemble, rice labels |
+|---|---|---|---|---|---|---|---|
+| Cirebon | 0.851 | 0.843 | +0.008 | 0.847 (0.842–0.846) | 0.835 | 0.839 | 0.855 |
+| Karawang | 0.847 | 0.864 | -0.017 | 0.859 (0.840–0.858) | 0.794 | 0.841 | 0.834 |
+| Pekalongan | 0.868 | 0.865 | +0.003 | 0.883 (0.849–0.885) | 0.836 | 0.860 | 0.882 |
+| Subang | 0.866 | 0.848 | +0.018 | 0.852 (0.831–0.857) | 0.846 | 0.853 | 0.872 |
+| Pati | 0.950 | 0.958 | -0.008 | 0.965 (0.947–0.968) | 0.920 | 0.937 | 0.962 |
+| Grobogan | 0.886 | 0.829 | +0.057 | 0.837 (0.764–0.862) | 0.890 | 0.891 | 0.898 |
+| Serang | 0.885 | 0.867 | +0.018 | 0.885 (0.871–0.889) | 0.857 | 0.870 | 0.883 |
+| Demak | 0.816 | 0.850 | -0.035 | 0.826 (0.812–0.828) | 0.793 | 0.803 | 0.813 |
+| **Mean of 7 (no Demak)** | **0.879** | **0.867** | **+0.011** | 0.876 | 0.854 | 0.870 | 0.884 |
+
+Mean over the 7 areas other than Demak: top 20% capture 68.9% (combined Ensemble) vs 65.8% (Demak w1), top 10%
+45.6% vs 46.2%, AP 0.314 vs 0.327.
+
+Demak is reported apart: its rows include wave 1, which the main model was trained on. On the held-out Demak
+waves alone, the combined Ensemble scored 0.809 vs 0.812 (28 Mar) and 0.858 vs 0.880 (16 Mar).
+
+**Decision rule (fixed in advance).**
+
+| Condition | Result | Pass |
+|---|---|---|
+| Mean Ensemble AUC gain ≥ 0.01 | +0.011 | yes |
+| Paired bootstrap over areas (10,000 resamples, seed 12345): 95% CI lower bound > 0 | −0.003 (CI −0.003 to +0.029) | **no** |
+| At most one area drops > 0.02, none > 0.04 | largest drop −0.017 (Karawang) | yes |
+| Mean top 20% does not drop | 68.9% vs 65.8% | yes |
+
+**The website keeps the Demak wave 1 model.** The combined models are saved (loro_<area>/, train_all_regions/)
+and used only for the four new areas in "Test a new area", each with the LORO model that never saw it.
+
+Other comparisons (paired bootstrap over the 7 areas):
+- CNN vs MLP: +0.005 (CI −0.016 to +0.020). The CNN's spatial context adds little over a per-pixel model.
+- CNN vs RL: +0.021 (CI −0.007 to +0.046).
+- Ensemble trained with rice labels vs without: +0.005 (CI −0.002 to +0.011).
+- Grobogan is the one big gain (+0.057). The Demak CNN fails there (0.699), and every combined model does better.
+
+### E2: learning curve (CNN seed 0, RL, their Ensemble; mean over the 7 areas)
+
+| Training areas (k) | CNN | RL | Ensemble | CNN − RL |
+|---|---|---|---|---|
+| 1 (2 random combinations) | 0.855 | 0.852 | 0.867 | +0.003 |
+| 3 (2 random combinations) | 0.859 | 0.860 | 0.874 | −0.000 |
+| 7 (all others = E1) | 0.868 | 0.854 | 0.874 | +0.014 |
+
+The middle k was dropped to fit the time limit (decided before any result). More areas help the CNN, and the gap
+to the regression widens from 0.003 to 0.014. The regression stays flat. The Ensemble gains mostly from one to
+three areas. Chart: outputs/susceptibility_experiments/learning_curve/learning_curve_{en,id}.png (on the website
+in "More findings").
+
+### E3: local transfer learning (areas with two kept events)
+
+The LORO model without the area, fine-tuned on the area's first flood (CNN, learning rate 10× smaller, best step
+picked on validation blocks inside the first flood; RL retrained with the first flood added), was tested on the
+second flood. It was compared with (1) the local history model (trained on the first flood only; Demak = the main
+model), (2) LORO alone and (4) the memorizer (first-flood map used as the score). Ensemble AUC:
+
+| Area (first → second) | Subset | (1) Local history | (2) LORO | (3) LORO + fine-tune | (4) Memorizer |
+|---|---|---|---|---|---|
+| Demak (w1 → 28 Mar) | all | **0.812** | 0.809 | 0.798 | 0.558 |
+| | new | 0.799 | **0.806** | 0.793 | 0.487 |
+| Subang (Feb 2021 → Jan 2026) | all | **0.860** | 0.849 | 0.852 | 0.617 |
+| | new | **0.837** | 0.831 | 0.833 | 0.478 |
+| Pati (Mar 2023 → Jan 2026) | all | **0.973** | 0.956 | 0.950 | 0.614 |
+| | new | **0.969** | 0.954 | 0.947 | 0.498 |
+| Grobogan (Mar 2025 → Feb 2026) | all | **0.907** | 0.869 | 0.892 | 0.595 |
+| | new | **0.897** | 0.860 | 0.883 | 0.493 |
+
+- The area's own earlier flood is the best teacher in all four areas, also on new flooding (except Demak, where all
+  three are within 0.013).
+- Fine-tuning helps the LORO model where it was weak (Grobogan +0.023, Subang +0.003) and hurts where it was
+  already good (Demak −0.011, Pati −0.006). It never reaches the local history model + 0.01, so the history rule
+  stays as it is (no switch to "LORO + fine-tune").
+- Grobogan's second flood is small (14,240 cells), so its numbers are noisy.
+- A bug was found and fixed before these numbers: fine-tuning first changed the LORO model in place, so "LORO
+  alone" was scored with the tuned model. train() now copies the starting model, with a test.
+
+### Uji akhir (holdout): Brebes and Ngawi/Madiun
+
+These areas were downloaded and labelled only after E1–E3 and the all-regions model were finished. They were never
+used for training, validation, standardization or picking any setting. The all-regions model
+(train_all_regions/, all 8 areas) was scored against the main model (Ensemble Demak w1). Cells are
+AUC / top 20% / AP. "Lowland" = valid cells with HAND ≤ 15 m (harder: the easy hill cells are left out).
+
+- Kendal was dropped. Feb 2026 had 39% of its flooded cells on ponds/swamp. Jan 2025 passed the fixed rules, but
+  its signal stayed doubtful: low-lying water with VH < −20 dB fell from 5.7% before to 4.8% at the flood pass, and
+  it has only 12,324 flooded cells.
+- Brebes Jan 2025 and Ngawi/Madiun Mar 2024 were dropped at screening (the passes cover 27% and 8% of the box).
+
+| Event | Labels | Flooded cells | Ensemble (all areas) | CNN (all areas) | RL (all areas) | MLP (all areas) | Ensemble Demak w1 (main) |
+|---|---|---|---|---|---|---|---|
+| brebes_2024_02 | standard | 53,987 | 0.854 / 67.9% / 0.153 | 0.867 / 71.9% / 0.165 | 0.829 / 64.6% / 0.133 | 0.843 / 67.0% / 0.154 | 0.851 / 71.3% / 0.161 |
+| brebes_2024_02 | lowland | 53,987 | 0.820 / 61.8% / 0.153 | 0.836 / 65.8% / 0.165 | 0.791 / 58.1% / 0.133 | 0.808 / 61.8% / 0.155 | 0.819 / 63.7% / 0.161 |
+| ngawi_madiun_2019_03 | standard | 24,939 | 0.884 / 82.4% / 0.084 | 0.903 / 85.0% / 0.184 | 0.846 / 70.0% / 0.055 | 0.857 / 69.8% / 0.074 | 0.824 / 64.5% / 0.115 |
+| ngawi_madiun_2019_03 | lowland | 24,939 | 0.832 / 68.2% / 0.084 | 0.862 / 76.1% / 0.184 | 0.782 / 58.3% / 0.055 | 0.797 / 62.0% / 0.074 | 0.769 / 57.2% / 0.116 |
+| ngawi_madiun_2025_03 | standard | 51,324 | 0.913 / 91.6% / 0.116 | 0.906 / 89.7% / 0.108 | 0.901 / 90.5% / 0.101 | 0.911 / 91.5% / 0.113 | 0.799 / 60.2% / 0.096 |
+| ngawi_madiun_2025_03 | lowland | 51,324 | 0.874 / 80.5% / 0.116 | 0.863 / 78.8% / 0.108 | 0.858 / 79.7% / 0.101 | 0.872 / 83.2% / 0.113 | 0.738 / 53.6% / 0.098 |
+| **Mean of 2 areas** | standard | | 0.876 / 77.4% | 0.886 / 79.6% | 0.851 / 72.4% | 0.863 / 73.8% | 0.832 / 66.8% |
+| **Mean of 2 areas** | lowland | | 0.837 / 68.1% | 0.849 / 71.6% | 0.806 / 63.5% | 0.821 / 67.2% | 0.786 / 59.5% |
+| **Mean of 2 areas** | nocrop | | 0.939 / 90.4% | 0.945 / 93.1% | 0.895 / 84.6% | 0.905 / 86.2% | 0.909 / 84.6% |
+
+- On both holdout areas the all-regions Ensemble is at or above the main model: Brebes +0.003 (level), Ngawi/Madiun
+  +0.06 and +0.11.
+- Ngawi/Madiun is hilly inland land, unlike Demak. There the Demak CNN fails (0.69 and 0.60), and the combined CNN
+  does not (0.90 and 0.91).
+- With only two areas this is a check, not proof. It agrees with E1: the combined model helps most where the land
+  is least like Demak (Grobogan, Ngawi/Madiun).

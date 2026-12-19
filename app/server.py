@@ -320,6 +320,8 @@ def regions():
 
     out = []
     for name, meta in rg.list_regions(rg.REGIONS_ROOT).items():
+        if meta.get("hidden"):   # e.g. the combined model's final holdout areas: scored offline, not on the website
+            continue
         cache = rg.CACHE_ROOT / name / "web.json"
         cached = False
         if cache.exists():

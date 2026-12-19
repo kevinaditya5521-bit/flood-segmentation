@@ -1,0 +1,34 @@
+{
+  "title": "Brebes, Central Java (Pemali river) (Feb 2024)",
+  "short": "Brebes Feb 2024",
+  "group": "Pantura Jawa",
+  "bbox": [
+    108.85,
+    -7.1,
+    109.3,
+    -6.75
+  ],
+  "flood_date": "2024-02-26",
+  "flood_acq_utc": "2024-02-25",
+  "flood_acq_local": "2024-02-26 05:25 WIB",
+  "before_date": "2024-02-02",
+  "before_acq_local": "2024-02-02 05:25 WIB",
+  "timezone": "WIB (UTC+7)",
+  "orbit": "DESCENDING",
+  "relative_orbit": 149,
+  "platform": "Sentinel-1A",
+  "source": "Sentinel-1 GRD track 149 (descending) via Google Earth Engine (computePixels, project banjir-binus); Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4. Downloaded 2026-12-19 with src.gee.export_indonesia.export_event(local=True) and src.gee.terrain.fetch_terrain.",
+  "flood_reports": "BPBD and news reports, about 26 February 2024: floods in 7 districts along the Pemali (Jatibarang, Wanasari, Brebes, Larangan, Songgom).",
+  "verified": true,
+  "verification": "Flood dates from the project author's list (BPBD and news reports, 2026-12-19). Radar pass chosen by screening every pass from H-1 to H+6; the before scene is the driest pass of the same track 7-30 days before the flood (rule of 2026-12-19). Screening: low-lying land with VH < -20 dB 3.0% before -> 4.5% at the flood pass, 49 mm CHIRPS rain in the 7 days before.",
+  "notes": "The January 2025 flood was left out: no radar pass covered the box between H-1 and H+6.",
+  "trained_here": false,
+  "files": {
+    "s1_flood": "brebes_2024_02_flood_s1.tif",
+    "s1_before": "brebes_2024_02_before_s1.tif",
+    "terrain": "brebes_2024_02_terrain30m.tif",
+    "jrc": "brebes_2024_02_jrc.tif"
+  },
+  "hidden": true,
+  "hidden_reason": "Final holdout of the combined model (Phase 8): scored offline only."
+}
