@@ -442,7 +442,9 @@ CIREBON_PANEL = {
     "notes": ["Weak signal: about 41 km² of new water in December (45,000 cells of 30 m), so these numbers are noisy.",
               "Different orbits: the January labels come from ascending track 25 (evening), the December labels from "
               "descending track 149 (morning, four days after the flood began).",
-              "January was rice-planting season, so the training labels include a lot of paddy water."],
+              "January was rice-planting season, so the training labels include a lot of paddy water.",
+              "31% of the December flood cells fall on fish ponds or swamp (above the 30% limit used for new areas), "
+              "so read the Cirebon Dec results with care."],
 }
 DEMAK16_PANEL = {
     **DEMAK_PANEL, "key": "demak_2024_16mar", "json": "demak16_new_vs_repeat.json",
