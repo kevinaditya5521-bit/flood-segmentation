@@ -52,6 +52,7 @@ HAND_MAX_M = 15.0                    # new water above this height above the nea
 JRC_OCCURRENCE_MIN = 90.0            # occurrence (0-100) counted as permanent water when no JRC file exists
 TOP_FRAC = CAPTURE_FRAC              # the high-risk zone: this share of the region's land
 OUT_OF_RANGE_WARN = 0.5              # warn when more than this share of cells is outside Demak's range
+TRAIN_AREA_NAMES = {"demak_2024": "Demak", "cirebon": "Cirebon"}   # for the out-of-range warning
 OPEN_WATER_SHARE = 0.5               # WorldCover water share at which a 30 m cell is open water, not land
                                      # (JRC GSW does not reach far offshore, so the open sea can be missing from it)
 THRESHOLD = 0.5                      # water probability -> water
@@ -86,6 +87,26 @@ def get_region(name: str, root: Path = REGIONS_ROOT) -> dict:
     if name not in regions:   # names are looked up in the list, never used as a path
         raise KeyError(f"unknown region {name!r}; known: {sorted(regions)}")
     return regions[name]
+
+
+def history_model(region: dict) -> dict | None:
+    """The region's own susceptibility model (the "history rule"), from region.json:
+
+        "history_model": {"folder": "train_cirebon", "label": "...", "compare_label": "..."}
+
+    `folder` names a model under outputs/susceptibility_experiments/ (trained on an earlier flood of the same
+    area). The website then uses that model as the main model here and scores the general model (the
+    saved main model) beside it. None when the region has no such rule."""
+    h = region.get("history_model")
+    if not h:
+        return None
+    from src.susceptibility_experiments import model_dir
+    folder = str(h["folder"])
+    path = model_dir(folder)             # validates the name: a folder under outputs/susceptibility_experiments/
+    if folder == "main":
+        raise ValueError("history_model.folder must be an experiment folder, not the main model")
+    return {"folder": folder, "dir": path, "label": h.get("label") or folder,
+            "compare_label": h.get("compare_label") or "General model"}
 
 
 def region_files(region: dict, root: Path = REGIONS_ROOT, data_root: Path = DATA_ROOT) -> dict[str, Path | None]:
@@ -250,12 +271,15 @@ def top_zone(rank: np.ndarray, frac: float = TOP_FRAC) -> np.ndarray:
 
 
 def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: Path = REGIONS_ROOT,
-               data_root: Path = DATA_ROOT, lock=None, log=print) -> dict:
+               data_root: Path = DATA_ROOT, lock=None, log=print, compare: tuple | None = None,
+               model_label: str | None = None) -> dict:
     """Run the whole pipeline for one prepared region; writes GeoTIFFs + summary.json to out_dir.
 
     `loaded_e1` = src.predict.load_runs(...) for the E1 seeds; `bundle` =
     src.susceptibility.load_saved_model(). Returns the summary plus the arrays the website draws
     (under "arrays": not JSON, not written to summary.json).
+    `compare` = (bundle, label): a second susceptibility model scored on the same flood (for a region with a
+    history model, the general model); `model_label` names the main one.
     """
     timings: dict[str, float] = {}
     t_all = time.perf_counter()
@@ -355,10 +379,11 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
     land30 = valid30 & ~perm30 & ~open_water30          # the cells that are ranked and can be in the zone
     ranks = {k: rank_within(sus[k], land30) for k in SUS_MODELS}
     zones = {k: top_zone(ranks[k]) for k in ranks}
+    train_area = TRAIN_AREA_NAMES.get(bundle["meta"].get("train_event"), str(bundle["meta"].get("train_event")).title())
     for feat, rep in sus["clip"].items():
         if rep["outside_frac"] > OUT_OF_RANGE_WARN:
             lo, hi = rep["range"]
-            warnings.append(f"{rep['outside_frac']:.0%} of the cells have {feat} outside Demak's range "
+            warnings.append(f"{rep['outside_frac']:.0%} of the cells have {feat} outside {train_area}'s range "
                             f"({lo:.0f}–{hi:.0f}); it was clipped, so treat the risk map with extra caution.")
     tick("susceptibility", t0)
 
@@ -367,9 +392,14 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
     base = before if before is not None else np.where(nodata, MASK_NODATA, 0).astype(np.uint8)
     y = flood_labels(base, [flood], permanent)
     y[~valid30] = -1
-    scores = None
+    scores = compare_out = None
     if (y == 1).any() and (y == 0).any():
         scores = {k: score_map(sus[k], y, valid30) for k in SUS_MODELS}
+        if compare is not None:
+            c_bundle, c_label = compare
+            sus_c = predict_susceptibility(c_bundle, feats, f_names, valid30)
+            compare_out = {"label": c_label, "train_event": c_bundle["meta"].get("train_event"),
+                           "scores": {k: score_map(sus_c[k], y, valid30) for k in SUS_MODELS}}
     else:
         warnings.append("No flooded cells in the radar map, so the risk maps can't be scored here.")
     t30 = transform30
@@ -402,14 +432,15 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
         "top_frac": TOP_FRAC, "zone_km2": zone_km2, "main_map": MAIN_MAP,
         "land_km2": area_km2(land30, t30, crs),
         "open_water_not_ranked_km2": area_km2(valid30 & (perm30 | open_water30), t30, crs),
-        "scores": scores,
+        "scores": scores, "compare": compare_out,
         "label_counts": {"flooded": int((y == 1).sum()), "dry": int((y == 0).sum())},
         "clip": sus["clip"], "warnings": warnings, "timings_s": timings,
         "e1": {"exp": loaded_e1[1]["name"], "n_models": len(loaded_e1[0]), "device": str(loaded_e1[2])},
         "susceptibility_model": {"variant": meta["variant"], "train_event": meta["train_event"],
                                  "ensemble_cnn_weight": ENSEMBLE_CNN_WEIGHT,
                                  "train_wave": meta["train_wave"], "cnn_seeds": meta["cnn"]["seeds"],
-                                 "features": meta["features"], "created": meta["created"]},
+                                 "features": meta["features"], "created": meta["created"],
+                                 "label": model_label, "history": model_label is not None},
         "files": {k: p.name for k, p in written.items()},
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
@@ -433,9 +464,14 @@ def main() -> None:
     device = torch.device(args.device) if args.device else None
     loaded = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], device)
     bundle = load_saved_model(device=loaded[2])
-    s = run_region(args.region, loaded, bundle, args.out)
+    h = history_model(get_region(args.region))
+    if h:   # the region's own history model is the main model; the general model is scored beside it
+        s = run_region(args.region, loaded, load_saved_model(h["dir"], loaded[2]), args.out,
+                       compare=(bundle, h["compare_label"]), model_label=h["label"])
+    else:
+        s = run_region(args.region, loaded, bundle, args.out)
     s.pop("arrays")
-    print(json.dumps({k: s[k] for k in ("areas_km2", "zone_km2", "scores", "warnings", "timings_s")}, indent=1))
+    print(json.dumps({k: s[k] for k in ("areas_km2", "zone_km2", "scores", "compare", "warnings", "timings_s")}, indent=1))
 
 
 if __name__ == "__main__":

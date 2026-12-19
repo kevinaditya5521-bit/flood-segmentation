@@ -437,7 +437,8 @@ CIREBON_PANEL = {
              "first time.",
     "first": "January", "second": "December", "first_date": "2025-01-18", "second_date": "2025-12-17",
     "baseline_date": "2024-12-25", "second_baseline_date": "2025-11-11",
-    "model": "Cirebon model (trained on the January 2025 flood only): CNN 3 seeds + logistic regression",
+    "model": "Cirebon history model (trained on the January 2025 flood only): CNN 3 seeds + logistic regression",
+    "model_label": "Cirebon history (Jan 2025)", "compare_label": "General model (Demak)",
     "notes": ["Weak signal: about 41 km² of new water in December (45,000 cells of 30 m), so these numbers are noisy.",
               "Different orbits: the January labels come from ascending track 25 (evening), the December labels from "
               "descending track 149 (morning, four days after the flood began).",
@@ -470,11 +471,26 @@ def first_second_case(first: str, second: str, loaded_e1, second_root: Path | No
     return {**b, "event": f"{first}->{second}", "labels": {"first": a["labels"]["flood"], "second": b["labels"]["flood"]}}
 
 
+SUBSET_METRICS = ("auc", "capture20", "capture10", "ap")
+
+
+def subsets_table(sub: dict) -> dict:
+    """{all|repeat|new: {kind: {auc, capture20, capture10, ap}, flooded_cells, flooded_km2}} from new_vs_repeat."""
+    out = {}
+    for name, row in sub.items():
+        out[name] = {"flooded_cells": row["flooded_cells"], "flooded_km2": row["flooded_km2"]}
+        for kind in (*PANEL_KINDS, "memorizer"):
+            if kind in row:
+                out[name][kind] = {m: row[kind].get(m) for m in SUBSET_METRICS}
+    return out
+
+
 def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wave2: str = "during2",
-              fracs=(0.2, 0.1), layer_px: int = 900, panel: dict | None = None) -> dict:
+              fracs=(0.2, 0.1), layer_px: int = 900, panel: dict | None = None, compare: dict | None = None) -> dict:
     """A website 'first flood -> second flood' panel: three PNG maps + the numbers, written to
     assets/<key>/nvr_*.png and assets/<json> (new files only), and listed in assets/new_vs_repeat_panels.json.
-    `panel`: texts and dates (default: Demak wave 1 -> wave 2, DEMAK_PANEL)."""
+    `panel`: texts and dates (default: Demak wave 1 -> wave 2, DEMAK_PANEL). `compare`: another model's
+    new_vs_repeat result for the same case (the "second" entry), shown as a comparison row in the subsets table."""
     panel = {**DEMAK_PANEL, **(panel or {})}
     from app.render import NODATA_COLOR, RISK_RAMP, hex_rgb, png_bytes, prob_map, thin, zone_outline
 
@@ -549,6 +565,10 @@ def web_panel(bundle: dict, case: dict, assets: Path, wave1: str = "during", wav
            "cells": {"new": sub["new"]["flooded_cells"], "repeat": sub["repeat"]["flooded_cells"],
                      "new_km2": sub["new"]["flooded_km2"], "repeat_km2": sub["repeat"]["flooded_km2"]},
            "new_flood_auc": {kind: sub["new"][kind]["auc"] for kind in (*PANEL_KINDS, "memorizer")},
+           "model_label": panel.get("model_label"),
+           "subsets": subsets_table(sub),
+           "compare": ({"label": panel.get("compare_label") or "General model", "subsets": subsets_table(compare["subsets"])}
+                       if compare else None),
            "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water against the pre-flood "
                    "scene (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked "
                    "land by the selected map."}
@@ -647,7 +667,8 @@ def main() -> None:
         print("wrote", dest)
         if args.panel:
             panel = web_panel(load_saved_model(model_dir(args.models[0]), device), case, REPO / "app" / "static" / "assets",
-                              "first", "second", panel=PANELS[args.panel])
+                              "first", "second", panel=PANELS[args.panel],
+                              compare=out.get("main") if args.models[0] != "main" else None)
             for key, c in panel["cards"].items():
                 for kind in (*PANEL_KINDS, "memorizer"):
                     z = c[kind]

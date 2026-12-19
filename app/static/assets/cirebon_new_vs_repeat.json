@@ -9,7 +9,7 @@
  "wave2_date": "2025-12-17",
  "baseline_date": "2024-12-25",
  "second_baseline_date": "2025-11-11",
- "model": "Cirebon model (trained on the January 2025 flood only): CNN 3 seeds + logistic regression",
+ "model": "Cirebon history model (trained on the January 2025 flood only): CNN 3 seeds + logistic regression",
  "notes": [
   "Weak signal: about 41 km\u00b2 of new water in December (45,000 cells of 30 m), so these numbers are noisy.",
   "Different orbits: the January labels come from ascending track 25 (evening), the December labels from descending track 149 (morning, four days after the flood began).",
@@ -37,87 +37,263 @@
   "top20": {
    "frac": 0.2,
    "ensemble": {
-    "new_flood_captured": 0.6581168430153568,
+    "new_flood_captured": 0.6580042008154524,
     "frac": 0.2,
-    "zone_cells": 211768,
-    "base_rate": 0.026154315626393747,
-    "dry_share": 0.44979411431377736,
-    "hit_rate": 0.14819636333095368
+    "zone_cells": 211769,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.4498156009614249,
+    "hit_rate": 0.14815709081747272
    },
    "cnn": {
-    "new_flood_captured": 0.6577463049116884,
+    "new_flood_captured": 0.6576335406284749,
     "frac": 0.2,
-    "zone_cells": 211768,
-    "base_rate": 0.026154315626393747,
-    "dry_share": 0.43733708586755315,
-    "hit_rate": 0.1548469993737448
+    "zone_cells": 211769,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.4373161322006526,
+    "hit_rate": 0.15477810171687723
    },
    "logreg": {
-    "new_flood_captured": 0.6150520811890156,
+    "new_flood_captured": 0.6151723569869445,
     "frac": 0.2,
-    "zone_cells": 211768,
-    "base_rate": 0.026154315626393747,
-    "dry_share": 0.531024517396396,
-    "hit_rate": 0.11567396446547032
+    "zone_cells": 211769,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.5310786753490832,
+    "hit_rate": 0.1156438390269059
    },
    "memorizer": {
-    "new_flood_captured": 0.025660191661399746,
+    "new_flood_captured": 0.02568611354689453,
     "frac": 0.2,
-    "zone_cells": 211768,
-    "base_rate": 0.026154315626393747,
-    "dry_share": 0.023374636394544974,
-    "hit_rate": 0.026154315626393743
+    "zone_cells": 211769,
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.02348313492531957,
+    "hit_rate": 0.0261452406437196
    }
   },
   "top10": {
    "frac": 0.1,
    "ensemble": {
-    "new_flood_captured": 0.4924039688747993,
+    "new_flood_captured": 0.4923190972365224,
     "frac": 0.1,
     "zone_cells": 105884,
-    "base_rate": 0.026154315626393747,
-    "dry_share": 0.4067281175626157,
-    "hit_rate": 0.23649746900106813
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.4067847833478146,
+    "hit_rate": 0.2364413075780089
    },
    "cnn": {
-    "new_flood_captured": 0.44481040800362304,
+    "new_flood_captured": 0.4449569622338454,
     "frac": 0.1,
     "zone_cells": 105884,
-    "base_rate": 0.026154315626393747,
-    "dry_share": 0.37946243058441315,
-    "hit_rate": 0.24968267005151945
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.37938687620414796,
+    "hit_rate": 0.24963281969580045
    },
    "logreg": {
-    "new_flood_captured": 0.4706657334595908,
+    "new_flood_captured": 0.47073843746138955,
     "frac": 0.1,
     "zone_cells": 105884,
-    "base_rate": 0.026154315626393747,
-    "dry_share": 0.4755014921990102,
-    "hit_rate": 0.1902558194963057
+    "base_rate": 0.026145240643719602,
+    "dry_share": 0.47552038079407655,
+    "hit_rate": 0.1902284011916584
    },
    "memorizer": {
     "new_flood_captured": 0.0,
     "frac": 0.1,
     "zone_cells": 105884,
-    "base_rate": 0.026154315626393747,
+    "base_rate": 0.026145240643719602,
     "dry_share": 0.0,
     "hit_rate": null
    }
   }
  },
- "iou_wave1_wave2": 0.09699488760701583,
- "share_of_wave2_also_wave1": 0.4601004712367743,
+ "iou_wave1_wave2": 0.09700911979454686,
+ "share_of_wave2_also_wave1": 0.4601943042617994,
  "cells": {
-  "new": 24289,
-  "repeat": 20699,
-  "new_km2": 21.666379451875024,
-  "repeat_km2": 18.464093755975867
+  "new": 24281,
+  "repeat": 20700,
+  "new_km2": 21.65924285922106,
+  "repeat_km2": 18.464986183657757
  },
  "new_flood_auc": {
-  "ensemble": 0.8414656500159249,
-  "cnn": 0.8351495489256858,
-  "logreg": 0.8260677279967911,
-  "memorizer": 0.40840437701625354
+  "ensemble": 0.841470745233259,
+  "cnn": 0.8351308787670565,
+  "logreg": 0.8260986592335428,
+  "memorizer": 0.40841619582733757
+ },
+ "model_label": "Cirebon history (Jan 2025)",
+ "subsets": {
+  "all": {
+   "flooded_cells": 44981,
+   "flooded_km2": 40.124229042878824,
+   "ensemble": {
+    "auc": 0.8719358194070784,
+    "capture20": 0.7263511260309908,
+    "capture10": 0.5432960583357418,
+    "ap": 0.3014677863515262
+   },
+   "cnn": {
+    "auc": 0.8683496045758666,
+    "capture20": 0.7276627909561815,
+    "capture10": 0.5070140726084347,
+    "ap": 0.27630652723366234
+   },
+   "logreg": {
+    "auc": 0.8534088838851569,
+    "capture20": 0.6746404037260176,
+    "capture10": 0.5019230341699829,
+    "ap": 0.25927603137519617
+   },
+   "memorizer": {
+    "auc": 0.6385133479582373,
+    "capture20": 0.46363613333544873,
+    "capture10": 0.2361577373598186,
+    "ap": 0.06869100555203603
+   }
+  },
+  "repeat": {
+   "flooded_cells": 20700,
+   "flooded_km2": 18.464986183657757,
+   "ensemble": {
+    "auc": 0.9076712042386971,
+    "capture20": 0.8431400966183575,
+    "capture10": 0.6628502415458937,
+    "ap": 0.18997816901783948
+   },
+   "cnn": {
+    "auc": 0.9073150094726646,
+    "capture20": 0.8519806763285024,
+    "capture10": 0.6353140096618357,
+    "ap": 0.19093202725193661
+   },
+   "logreg": {
+    "auc": 0.885443645468048,
+    "capture20": 0.7700966183574879,
+    "capture10": 0.5817391304347826,
+    "ap": 0.1530444592502016
+   },
+   "memorizer": {
+    "auc": 0.9084161958273376,
+    "capture20": 1.0,
+    "capture10": 0.5014718564662919,
+    "ap": 0.09972971801060893
+   }
+  },
+  "new": {
+   "flooded_cells": 24281,
+   "flooded_km2": 21.65924285922106,
+   "ensemble": {
+    "auc": 0.841470745233259,
+    "capture20": 0.6580042008154524,
+    "capture10": 0.4923190972365224,
+    "ap": 0.19452276693191956
+   },
+   "cnn": {
+    "auc": 0.8351308787670565,
+    "capture20": 0.6576335406284749,
+    "capture10": 0.4449569622338454,
+    "ap": 0.15477335447824564
+   },
+   "logreg": {
+    "auc": 0.8260986592335428,
+    "capture20": 0.6151723569869445,
+    "capture10": 0.47073843746138955,
+    "ap": 0.16540784829253471
+   },
+   "memorizer": {
+    "auc": 0.40841619582733757,
+    "capture20": 0.02568611354689453,
+    "capture10": 0.0,
+    "ap": 0.02324775359162043
+   }
+  }
+ },
+ "compare": {
+  "label": "General model (Demak)",
+  "subsets": {
+   "all": {
+    "flooded_cells": 44981,
+    "flooded_km2": 40.124229042878824,
+    "ensemble": {
+     "auc": 0.8524217285269811,
+     "capture20": 0.7017407349769903,
+     "capture10": 0.43878526488962005,
+     "ap": 0.18016160495480874
+    },
+    "cnn": {
+     "auc": 0.7350249073360707,
+     "capture20": 0.34943642871434605,
+     "capture10": 0.1704719770569796,
+     "ap": 0.07573263991319518
+    },
+    "logreg": {
+     "auc": 0.8531071507754071,
+     "capture20": 0.7072986372023743,
+     "capture10": 0.4251795202418799,
+     "ap": 0.1691268882247281
+    },
+    "memorizer": {
+     "auc": 0.6385133479582373,
+     "capture20": 0.46363613333544873,
+     "capture10": 0.2361577373598186,
+     "ap": 0.06869100555203603
+    }
+   },
+   "repeat": {
+    "flooded_cells": 20700,
+    "flooded_km2": 18.464986183657757,
+    "ensemble": {
+     "auc": 0.8600185042948574,
+     "capture20": 0.7317874396135265,
+     "capture10": 0.43077294685990336,
+     "ap": 0.07712662353935996
+    },
+    "cnn": {
+     "auc": 0.7243761869006683,
+     "capture20": 0.29584541062801933,
+     "capture10": 0.11391304347826087,
+     "ap": 0.03256770096962483
+    },
+    "logreg": {
+     "auc": 0.8645615866167355,
+     "capture20": 0.7608212560386474,
+     "capture10": 0.4508695652173913,
+     "ap": 0.07598947023704877
+    },
+    "memorizer": {
+     "auc": 0.9084161958273376,
+     "capture20": 1.0,
+     "capture10": 0.5014718564662919,
+     "ap": 0.09972971801060893
+    }
+   },
+   "new": {
+    "flooded_cells": 24281,
+    "flooded_km2": 21.65924285922106,
+    "ensemble": {
+     "auc": 0.8459453371759229,
+     "capture20": 0.7082492483835098,
+     "capture10": 0.49359581565833366,
+     "ap": 0.12923357029459784
+    },
+    "cnn": {
+     "auc": 0.744103137763682,
+     "capture20": 0.40541987562291504,
+     "capture10": 0.22317861702565792,
+     "ap": 0.047511486052709544
+    },
+    "logreg": {
+     "auc": 0.8433420331148702,
+     "capture20": 0.704254355257197,
+     "capture10": 0.4531938552777892,
+     "ap": 0.11526894216343828
+    },
+    "memorizer": {
+     "auc": 0.40841619582733757,
+     "capture20": 0.02568611354689453,
+     "capture10": 0.0,
+     "ap": 0.02324775359162043
+    }
+   }
+  }
  },
  "rule": "30 m cells; flooded = at least half of a cell's 10 m pixels are new water against the pre-flood scene (E1, minus JRC permanent water, HAND > 15 m dropped). Zones: the top 20% / 10% of ranked land by the selected map."
 }

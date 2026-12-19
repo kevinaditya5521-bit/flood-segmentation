@@ -279,12 +279,13 @@ def samples():
 REGION_CACHE_VERSION = 4   # bump when the response format or the pipeline changes
 
 
-@lru_cache(maxsize=1)
-def susceptibility_bundle():
+@lru_cache(maxsize=4)
+def susceptibility_bundle(model_dir: str | None = None):
+    """The saved susceptibility model: the main model, or (model_dir) a region's history model."""
     from src.susceptibility import MODEL_DIR, load_saved_model
 
     try:
-        return load_saved_model(MODEL_DIR, device())
+        return load_saved_model(Path(model_dir) if model_dir else MODEL_DIR, device())
     except FileNotFoundError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -298,6 +299,10 @@ def _region_cache_key(name: str) -> str:
     parts = [str(REGION_CACHE_VERSION), json.dumps(rg.get_region(name, rg.REGIONS_ROOT), sort_keys=True)]
     meta = MODEL_DIR / "model.json"
     parts.append(meta.read_text(encoding="utf-8") if meta.exists() else "")
+    h = rg.history_model(rg.get_region(name, rg.REGIONS_ROOT))
+    if h:
+        hm = Path(h["dir"]) / "model.json"
+        parts.append(hm.read_text(encoding="utf-8") if hm.exists() else "missing history model")
     from src.susceptibility import ENSEMBLE_CNN_WEIGHT, MAIN_MAP
     parts.append(f"{rg.HAND_MAX_M}|{rg.JRC_OCCURRENCE_MIN}|{rg.TOP_FRAC}|{rg.OPEN_WATER_SHARE}|{ENSEMBLE_CNN_WEIGHT}|{MAIN_MAP}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
@@ -305,7 +310,7 @@ def _region_cache_key(name: str) -> str:
 
 def _region_public(meta: dict) -> dict:
     keys = ("name", "title", "short", "bbox", "flood_date", "before_date", "timezone", "source", "verified",
-            "verification", "notes", "trained_here", "cautionary", "cautionary_label")
+            "verification", "notes", "trained_here", "cautionary", "cautionary_label", "history_model")
     return {k: meta.get(k) for k in keys}
 
 
@@ -379,11 +384,17 @@ def region_run(req: RegionRequest):
     _loaded.add("e1_unet_s1")
     load["load_e1"] = time.perf_counter() - t0
     t0 = time.perf_counter()
-    bundle = susceptibility_bundle()
+    try:
+        h = rg.history_model(meta)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, f"bad history_model in region.json: {e}") from None
+    bundle = susceptibility_bundle(str(h["dir"])) if h else susceptibility_bundle()
+    compare = (susceptibility_bundle(), h["compare_label"]) if h else None
     load["load_susceptibility"] = time.perf_counter() - t0
     try:
         with _model_lock:   # one GPU job at a time
-            s = rg.run_region(name, loaded, bundle, rg.CACHE_ROOT / name, rg.REGIONS_ROOT, rg.DATA_ROOT, log=lambda *_: None)
+            s = rg.run_region(name, loaded, bundle, rg.CACHE_ROOT / name, rg.REGIONS_ROOT, rg.DATA_ROOT,
+                              log=lambda *_: None, compare=compare, model_label=h["label"] if h else None)
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(400, str(e)) from None
     t0 = time.perf_counter()

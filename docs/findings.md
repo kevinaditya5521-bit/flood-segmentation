@@ -433,3 +433,61 @@ Other metrics:
 - One flood per area, so differences under about 0.02 AUC can't be claimed. The gains of d and e inside Demak are of
   that size.
 - The labels include rice-paddy water.
+
+## Phase 7g: history rule — Cirebon Dec 2025 uses Cirebon's own model
+
+An area with an earlier flood on record is predicted by a model trained only on that earlier flood. Demak wave 2
+already follows this rule, since the main model was trained on Demak wave 1. Cirebon Dec 2025 now does too:
+- `data/regions/cirebon_2025_12/region.json` has `history_model`: `train_cirebon`, the CNN (3 seeds, 0/1/2) and the
+  logistic regression trained only on the Cirebon January 2025 flood. Both are terrain only and standardized on
+  Cirebon January; no other area is used.
+- Its main map is their Ensemble 50/50 (rank average), shown as "main model: Cirebon history (Jan 2025)".
+- The general model (Demak wave 1) is scored beside it as "General model (Demak)".
+- No other region changed. The six-test tables above (Phase 7e, 7f) are still the general model in every area,
+  Cirebon Dec included.
+
+**"Test a new area", Cirebon Dec 2025** (all flooding: 44,981 flooded cells of 1,065,145 scored, 30 m):
+
+| Model | AUC | Top 20% | AP |
+|---|---|---|---|
+| **Ensemble 50/50 · Cirebon history (Jan 2025), main** | **0.872** | **72.6%** | **0.301** |
+| CNN (3 seeds) · Cirebon history | 0.868 | 72.8% | 0.276 |
+| Logistic regression · Cirebon history | 0.853 | 67.5% | 0.259 |
+| General model (Demak): Ensemble 50/50 | 0.852 | 70.2% | 0.180 |
+| General model (Demak): CNN | 0.735 | 34.9% | 0.076 |
+| General model (Demak): logistic regression | 0.853 | 70.7% | 0.169 |
+| Random map | 0.500 | 20% | 0.042 |
+
+**"Did it predict new places…", tab Cirebon 2025** (the same labels; repeated = also flooded in January):
+
+| Flooding | Model | AUC | Top 20% | Top 10% | AP |
+|---|---|---|---|---|---|
+| All (44,981 cells, 40 km²) | **Ensemble · Cirebon history** | **0.872** | 72.6% | 54.3% | 0.301 |
+| | CNN · Cirebon history | 0.868 | 72.8% | 50.7% | 0.276 |
+| | LR · Cirebon history | 0.853 | 67.5% | 50.2% | 0.259 |
+| | Memorizer (January flood map) | 0.639 | 46.4% | 23.6% | 0.069 |
+| | General model (Demak): Ensemble | 0.852 | 70.2% | 43.9% | 0.180 |
+| Repeated (20,700 cells, 18 km²) | **Ensemble · Cirebon history** | **0.908** | 84.3% | 66.3% | 0.190 |
+| | CNN · Cirebon history | 0.907 | 85.2% | 63.5% | 0.191 |
+| | LR · Cirebon history | 0.885 | 77.0% | 58.2% | 0.153 |
+| | Memorizer | 0.908 | 100.0% | 50.1% | 0.100 |
+| | General model (Demak): Ensemble | 0.860 | 73.2% | 43.1% | 0.077 |
+| New (24,281 cells, 22 km²) | **Ensemble · Cirebon history** | **0.841** | 65.8% | 49.2% | 0.195 |
+| | CNN · Cirebon history | 0.835 | 65.8% | 44.5% | 0.155 |
+| | LR · Cirebon history | 0.826 | 61.5% | 47.1% | 0.165 |
+| | Memorizer | 0.408 | 2.6% | 0.0% | 0.023 |
+| | General model (Demak): Ensemble | 0.846 | 70.8% | 49.4% | 0.129 |
+
+- **Cards:** in the top 20% zone of the history ensemble, 45.0% of the area stayed dry in January. Of those dry cells,
+  14.8% flooded in December, against 2.6% by chance. In the top 10% zone the figure is 23.6%.
+- **All flooding:** the history model is ahead of the general one (ensemble AUC 0.872 vs 0.852, AP 0.301 vs 0.180),
+  mostly on the places that flooded again (0.908 vs 0.860).
+- **New flooding:** the two are level (0.841 vs 0.846). The history model knows where January flooded, which does not
+  help with places that were dry then.
+
+**Caveats:**
+- The signal is weak: 44,981 flooded cells, about 40 km².
+- January (ascending 25) and December (descending 149) come from different orbits.
+- The labels include rice-paddy water.
+- Differences under about 0.02 AUC can't be claimed. That covers the new-flooding comparison and the CNN vs ensemble
+  gap.

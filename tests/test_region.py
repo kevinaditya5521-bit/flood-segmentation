@@ -3,6 +3,8 @@
 import io
 import json
 import zipfile
+import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -714,3 +716,103 @@ def test_more_data_summary_reads_the_saved_results(tmp_path):
     assert len(out["six"]) == 6 and out["place_tests"] == 4 and out["improved_place_tests"] == 3
     assert out["local_history"] == {"cnn_main_new": 0.744, "cnn_local_new": 0.835}
     assert out["rice_labels"]["cnn_with_rice"] == 0.79 and out["rice_labels"]["cnn_without_rice"] == 0.85
+
+
+# --------------------------------------------------------------------------- history rule (a region's own model)
+
+
+def _add_history(root, name, folder="hist_model", label="Testland history (Jan)", compare_label="General model (X)"):
+    p = root / name / "region.json"
+    meta = json.loads(p.read_text())
+    meta["history_model"] = {"folder": folder, "label": label, "compare_label": compare_label}
+    p.write_text(json.dumps(meta))
+
+
+def test_history_model_resolves_and_validates(region_dirs, monkeypatch, tmp_path):
+    import src.susceptibility_experiments as se
+
+    data, root, cache = region_dirs
+    make_region(root)
+    assert rg.history_model(rg.get_region("testland", root)) is None
+    monkeypatch.setattr(se, "EXP_ROOT", tmp_path / "exp")
+    _add_history(root, "testland")
+    h = rg.history_model(rg.get_region("testland", root))
+    assert h["dir"] == tmp_path / "exp" / "hist_model" and h["label"] == "Testland history (Jan)"
+    assert h["compare_label"] == "General model (X)"
+    for bad in ("../escape", "main", ".hidden"):
+        _add_history(root, "testland", folder=bad)
+        with pytest.raises(ValueError):
+            rg.history_model(rg.get_region("testland", root))
+
+
+def test_run_region_with_history_model_scores_the_general_model_beside_it(region_dirs, bundle, monkeypatch):
+    data, root, cache = region_dirs
+    make_region(root)
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    b = load_saved_model(bundle[0], CPU)
+    plain = rg.run_region("testland", FAKE_E1, b, None, root, data, log=lambda *_: None)
+    s = rg.run_region("testland", FAKE_E1, b, None, root, data, log=lambda *_: None, compare=(b, "General model (X)"),
+                      model_label="Testland history (Jan)")
+    assert plain["compare"] is None and plain["susceptibility_model"]["history"] is False
+    assert s["susceptibility_model"]["label"] == "Testland history (Jan)" and s["susceptibility_model"]["history"]
+    assert s["compare"]["label"] == "General model (X)" and set(s["compare"]["scores"]) == {"cnn", "logreg", "ensemble"}
+    # the same model on both sides gives the same scores, and the main scores don't change with a comparison
+    for k in ("cnn", "logreg", "ensemble"):
+        assert s["compare"]["scores"][k]["auc"] == s["scores"][k]["auc"] == plain["scores"][k]["auc"]
+
+
+def test_region_api_uses_the_history_model(region_dirs, bundle, monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    import app.server as srv
+    import src.susceptibility_experiments as se
+
+    data, root, cache = region_dirs
+    make_region(root)
+    exp = tmp_path / "exp"
+    shutil.copytree(bundle[0], exp / "hist_model")
+    monkeypatch.setattr(se, "EXP_ROOT", exp)
+    _add_history(root, "testland")
+    monkeypatch.setattr(rg, "water_mask", fake_water_mask)
+    monkeypatch.setattr(srv, "get_models", lambda exp_name: FAKE_E1)
+    main_b = load_saved_model(bundle[0], CPU)
+    asked = []
+
+    def fake_bundle(model_dir=None):
+        asked.append(model_dir)
+        return main_b if model_dir is None else load_saved_model(Path(model_dir), CPU)
+
+    monkeypatch.setattr(srv, "susceptibility_bundle", fake_bundle)
+    client = TestClient(srv.app)
+    assert client.get("/api/regions").json()[0]["history_model"]["label"] == "Testland history (Jan)"
+    j = client.post("/api/region/run", json={"name": "testland"}).json()
+    assert asked == [str(exp / "hist_model"), None]          # the history model is the main one, then the general
+    assert j["susceptibility_model"]["label"] == "Testland history (Jan)"
+    assert j["compare"]["label"] == "General model (X)" and j["region_meta"]["history_model"]["folder"] == "hist_model"
+    # changing the history model invalidates the cache
+    key = srv._region_cache_key("testland")
+    mj = exp / "hist_model" / "model.json"
+    mj.write_text(mj.read_text().replace('"created"', '"note": "retrained", "created"'))
+    assert srv._region_cache_key("testland") != key
+
+
+def test_subsets_table_shape():
+    import src.susceptibility_experiments as se
+
+    m = {"auc": 0.8, "capture20": 0.5, "capture10": 0.3, "ap": 0.2, "base_rate": 0.1}
+    sub = {s: {"flooded_cells": 10, "flooded_km2": 0.009, "dry_cells": 90,
+               **{k: dict(m) for k in ("cnn", "logreg", "ensemble", "memorizer")}} for s in ("all", "repeat", "new")}
+    t = se.subsets_table(sub)
+    assert set(t) == {"all", "repeat", "new"}
+    assert t["new"]["memorizer"] == {"auc": 0.8, "capture20": 0.5, "capture10": 0.3, "ap": 0.2}
+    assert t["all"]["flooded_cells"] == 10 and "dry_cells" not in t["all"]
+
+
+def test_cirebon_december_uses_its_own_history_model():
+    """The prepared Cirebon Dec 2025 region is predicted by the Cirebon January model, with the Demak one beside it."""
+    meta = rg.get_region("cirebon_2025_12", rg.REGIONS_ROOT)
+    h = rg.history_model(meta)
+    assert h["folder"] == "train_cirebon" and h["label"] == "Cirebon history (Jan 2025)"
+    assert h["compare_label"] == "General model (Demak)"
+    for name in ("cirebon", "karawang", "pekalongan", "indramayu", "demak_2024", "demak_2024_16mar"):
+        assert rg.history_model(rg.get_region(name, rg.REGIONS_ROOT)) is None
