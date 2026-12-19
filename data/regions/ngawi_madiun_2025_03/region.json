@@ -1,6 +1,6 @@
 {
-  "title": "Ngawi / Madiun, East Java (Bengawan Madiun) (Mar 2025)",
-  "short": "Ngawi/Madiun Mar 2025",
+  "title": "Final test \u00b7 Ngawi / Madiun, East Java (Bengawan Madiun) (Mar 2025)",
+  "short": "Final test · Ngawi/Madiun Mar 2025",
   "group": "Jawa Timur (pedalaman)",
   "bbox": [
     111.35,
@@ -21,7 +21,7 @@
   "flood_reports": "BPBD and news reports, about 28-29 March 2025: floods along the Bengawan Madiun.",
   "verified": true,
   "verification": "Flood dates from the project author's list (BPBD and news reports, 2026-12-19). Radar pass chosen by screening every pass from H-1 to H+6; the before scene is the driest pass of the same track 7-30 days before the flood (rule of 2026-12-19). Screening: low-lying land with VH < -20 dB 0.7% before -> 4.1% at the flood pass, 98 mm CHIRPS rain in the 7 days before.",
-  "notes": "Inland plain, no land below 10 m; 47% of the land in the box is above 100 m. Weak radar signal. The March 2024 flood was left out (no full radar pass between H-1 and H+6).",
+  "notes": "Final test (holdout) of the combined model: this area was kept out of all training, validation and model choice. Inland plain, no land below 10 m; 47% of the land in the box is above 100 m. Weak radar signal. The March 2024 flood was left out (no full radar pass between H-1 and H+6).",
   "trained_here": false,
   "files": {
     "s1_flood": "ngawi_madiun_2025_03_flood_s1.tif",
@@ -29,6 +29,5 @@
     "terrain": "../ngawi_madiun_2019_03/ngawi_madiun_2019_03_terrain30m.tif",
     "jrc": "../ngawi_madiun_2019_03/ngawi_madiun_2019_03_jrc.tif"
   },
-  "hidden": true,
-  "hidden_reason": "Final holdout of the combined model (Phase 8): scored offline only."
+  "final_test": true
 }

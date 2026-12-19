@@ -30,9 +30,9 @@
     "jrc": "../grobogan_2025_03/grobogan_2025_03_jrc.tif"
   },
   "history_model": {
-    "folder": "loro_grobogan",
-    "label": "Combined model without Grobogan (LORO)",
-    "compare_label": "General model (Demak)",
-    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Grobogan left out, so this area was never seen in training. The general model, trained on Demak wave 1, is scored beside it."
+    "folder": "train_grobogan_first",
+    "label": "Grobogan history model (Mar 2025)",
+    "compare_label": "Demak w1 model (comparison)",
+    "rule": "History rule: an area with an earlier flood on record is predicted by a model trained only on that earlier flood (here Grobogan, Mar 2025: CNN 3 seeds + logistic regression, terrain only, standardized on that flood, no other area). The Demak wave 1 model is scored beside it for comparison."
   }
 }

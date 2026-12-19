@@ -25,5 +25,11 @@
     "s1_before": "pekalongan_before_s1.tif",
     "terrain": "pekalongan_terrain30m.tif",
     "jrc": "pekalongan_jrc.tif"
+  },
+  "history_model": {
+    "folder": "loro_pekalongan",
+    "label": "Combined model without Pekalongan (LORO)",
+    "compare_label": "Demak w1 model (comparison)",
+    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Pekalongan left out, so this area was never seen in training. The Demak wave 1 model is scored beside it for comparison."
   }
 }

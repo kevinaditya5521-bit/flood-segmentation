@@ -22,5 +22,11 @@
     "s1_before": "cirebon_before_s1.tif",
     "terrain": "cirebon_terrain30m.tif",
     "jrc": "cirebon_jrc.tif"
+  },
+  "history_model": {
+    "folder": "loro_cirebon",
+    "label": "Combined model without Cirebon (LORO)",
+    "compare_label": "Demak w1 model (comparison)",
+    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Cirebon left out, so this area was never seen in training. The Demak wave 1 model is scored beside it for comparison."
   }
 }

@@ -22,9 +22,9 @@
   "trained_here": false,
   "history_model": {
     "folder": "train_cirebon",
-    "label": "Cirebon history (Jan 2025)",
-    "compare_label": "General model (Demak)",
-    "rule": "History rule: an area with an earlier flood on record is predicted by a model trained only on that earlier flood (here Cirebon, January 2025: CNN 3 seeds + logistic regression, terrain only, standardized on Cirebon January, no other area). The general model, trained on Demak wave 1, is scored beside it."
+    "label": "Cirebon history model (Jan 2025)",
+    "compare_label": "Demak w1 model (comparison)",
+    "rule": "History rule: an area with an earlier flood on record is predicted by a model trained only on that earlier flood (here Cirebon, January 2025: CNN 3 seeds + logistic regression, terrain only, standardized on Cirebon January, no other area). The Demak wave 1 model is scored beside it for comparison."
   },
   "files": {
     "s1_flood": "cirebon_2025_12_flood_s1.tif",

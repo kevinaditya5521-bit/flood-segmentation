@@ -627,3 +627,48 @@ AUC / top 20% / AP. "Lowland" = valid cells with HAND ≤ 15 m (harder: the easy
   does not (0.90 and 0.91).
 - With only two areas this is a check, not proof. It agrees with E1: the combined model helps most where the land
   is least like Demak (Grobogan, Ngawi/Madiun).
+
+### Team decision: which potential model each area uses (20 Dec 2026)
+
+The rule fixed in advance chose the Demak wave 1 model for the website, because the bootstrap gain of the combined
+model was not yet significant (95% interval −0.003 to +0.029). After the final test the team chose the combined
+model for areas without a flood history of their own: on the two areas kept out of everything (Brebes,
+Ngawi/Madiun) the combined Ensemble scored AUC 0.876 against 0.832 for Demak w1, with the gain mostly in the hilly
+Ngawi/Madiun area. The combined model's AP is slightly lower (0.314 vs 0.327 over the seven LORO areas). This is a
+choice made after seeing the final test, so the final test is no longer an untouched check of that choice.
+
+Rule (src/region.py `history_model` / `DEFAULT_MODEL`, data/regions/*/region.json):
+
+1. An area with its own earlier flood → its history model (Ensemble 50/50 of CNN + RL trained only on that flood).
+2. An area in the combined model's training set without a history → the LORO model without that area.
+3. Every other area (Indramayu, the final-test areas, any area added later) → the combined 8-area model
+   (train_all_regions/).
+
+The Demak w1 model (outputs/susceptibility_model/, unchanged) is scored beside the main model in every area as
+"Demak w1 model (comparison)". Brebes and Ngawi/Madiun are now listed on the website as "Final test"; Kendal stays
+hidden (dropped). Ensemble AUC, standard labels, from the website's own pipeline (cache recomputed):
+
+| Area / event | Model before | AUC before | Model now | AUC now | Demak w1 beside it |
+|---|---|---|---|---|---|
+| Demak 28 Mar 2024 | Demak w1 | 0.812 | Demak history (w1) | 0.812 | – |
+| Demak 16 Mar 2024 | Demak w1 | 0.880 | Demak history (w1) | 0.880 | – |
+| Cirebon Dec 2025 | Cirebon history (Jan 2025) | 0.872 | Cirebon history (Jan 2025) | 0.872 | 0.852 |
+| Subang Jan 2026 | LORO without Subang | 0.849 | Subang history (Feb 2021) | 0.860 | 0.842 |
+| Pati Jan 2026 | LORO without Pati | 0.956 | Pati history (Mar 2023) | 0.973 | 0.963 |
+| Grobogan Feb 2026 | LORO without Grobogan | 0.869 | Grobogan history (Mar 2025) | 0.907 | 0.824 |
+| Cirebon Jan 2025 | Demak w1 | 0.843 | LORO without Cirebon | 0.851 | 0.843 |
+| Karawang Feb 2021 | Demak w1 | 0.864 | LORO without Karawang | 0.847 | 0.864 |
+| Pekalongan Feb 2021 | Demak w1 | 0.865 | LORO without Pekalongan | 0.868 | 0.865 |
+| Subang Feb 2021 | LORO without Subang | 0.884 | LORO without Subang | 0.884 | 0.854 |
+| Pati Mar 2023 | LORO without Pati | 0.945 | LORO without Pati | 0.945 | 0.953 |
+| Grobogan Mar 2025 | LORO without Grobogan | 0.902 | LORO without Grobogan | 0.902 | 0.834 |
+| Serang Jan 2026 | LORO without Serang | 0.885 | LORO without Serang | 0.885 | 0.867 |
+| Indramayu Apr 2019 | Demak w1 | 0.443 | Combined 8 areas | 0.488 | 0.443 |
+| Brebes Feb 2024 (final test) | hidden | – | Combined 8 areas | 0.854 | 0.851 |
+| Ngawi/Madiun Mar 2019 (final test) | hidden | – | Combined 8 areas | 0.884 | 0.824 |
+| Ngawi/Madiun Mar 2025 (final test) | hidden | – | Combined 8 areas | 0.913 | 0.799 |
+
+Checks: the history models equal E3 "local" (Subang 0.860, Pati 0.973, Grobogan 0.907; difference 0.000), the LORO
+rows equal E1, the final-test rows equal the holdout table, and the Demak w1 numbers are unchanged. The history
+models were not retrained: train_subang_first/, train_pati_first/ and train_grobogan_first/ were saved by E3.
+Indramayu is scored here on the standard labels; Phase 7g's Indramayu figures are without cropland.

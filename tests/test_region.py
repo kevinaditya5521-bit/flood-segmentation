@@ -67,6 +67,8 @@ def region_dirs(tmp_path, monkeypatch):
     monkeypatch.setattr(rg, "REGIONS_ROOT", root)
     monkeypatch.setattr(rg, "CACHE_ROOT", cache)
     monkeypatch.setattr(rg, "DATA_ROOT", data)
+    import src.susceptibility_experiments as se
+    monkeypatch.setattr(se, "EXP_ROOT", tmp_path / "no_experiments")   # no combined model: the main model is used
     return data, root, cache
 
 
@@ -733,8 +735,8 @@ def test_history_model_resolves_and_validates(region_dirs, monkeypatch, tmp_path
 
     data, root, cache = region_dirs
     make_region(root)
-    assert rg.history_model(rg.get_region("testland", root)) is None
     monkeypatch.setattr(se, "EXP_ROOT", tmp_path / "exp")
+    assert rg.history_model(rg.get_region("testland", root)) is None   # no rule and no combined model on disk
     _add_history(root, "testland")
     h = rg.history_model(rg.get_region("testland", root))
     assert h["dir"] == tmp_path / "exp" / "hist_model" and h["label"] == "Testland history (Jan)"
@@ -812,10 +814,52 @@ def test_cirebon_december_uses_its_own_history_model():
     """The prepared Cirebon Dec 2025 region is predicted by the Cirebon January model, with the Demak one beside it."""
     meta = rg.get_region("cirebon_2025_12", rg.REGIONS_ROOT)
     h = rg.history_model(meta)
-    assert h["folder"] == "train_cirebon" and h["label"] == "Cirebon history (Jan 2025)"
-    assert h["compare_label"] == "General model (Demak)"
-    for name in ("cirebon", "karawang", "pekalongan", "indramayu", "demak_2024", "demak_2024_16mar"):
-        assert rg.history_model(rg.get_region(name, rg.REGIONS_ROOT)) is None
+    assert h["folder"] == "train_cirebon" and h["label"] == "Cirebon history model (Jan 2025)"
+    assert h["compare_label"] == "Demak w1 model (comparison)"
+    for name in ("demak_2024", "demak_2024_16mar"):   # Demak keeps the Demak wave 1 model (its own history)
+        meta = rg.get_region(name, rg.REGIONS_ROOT)
+        assert rg.history_model(meta) is None and meta["main_label"] == "Demak history model (wave 1)"
+
+
+# the model rule per region (team decision): history model > LORO model > combined 8-area model
+MODEL_RULES = {
+    "cirebon_2025_12": "train_cirebon", "subang_2026_01": "train_subang_first", "pati_2026_01": "train_pati_first",
+    "grobogan_2026_02": "train_grobogan_first",
+    "cirebon": "loro_cirebon", "karawang": "loro_karawang", "pekalongan": "loro_pekalongan", "serang_2026_01": "loro_serang",
+    "subang_2021_02": "loro_subang", "pati_2023_03": "loro_pati", "grobogan_2025_03": "loro_grobogan",
+}
+
+
+def test_each_region_uses_the_model_its_rule_names():
+    for name, folder in MODEL_RULES.items():
+        h = rg.history_model(rg.get_region(name, rg.REGIONS_ROOT))
+        assert h is not None and h["folder"] == folder, name
+        assert h["compare_label"] == "Demak w1 model (comparison)", name
+
+
+def test_areas_without_a_rule_use_the_combined_model(region_dirs, monkeypatch, tmp_path):
+    import src.susceptibility_experiments as se
+
+    data, root, cache = region_dirs
+    make_region(root)
+    (tmp_path / "exp" / "train_all_regions").mkdir(parents=True)
+    (tmp_path / "exp" / "train_all_regions" / "model.json").write_text("{}")
+    monkeypatch.setattr(se, "EXP_ROOT", tmp_path / "exp")
+    h = rg.history_model(rg.get_region("testland", root))   # e.g. an area a user adds
+    assert h["folder"] == "train_all_regions" and h["label"] == "Combined model, 8 areas" and h["default"]
+
+
+def test_new_and_final_test_areas_use_the_combined_model():
+    for name in ("indramayu", "brebes_2024_02", "ngawi_madiun_2019_03", "ngawi_madiun_2025_03"):
+        assert rg.history_model(rg.get_region(name, rg.REGIONS_ROOT))["folder"] == "train_all_regions", name
+
+
+def test_final_test_areas_are_listed_and_marked():
+    for name in ("brebes_2024_02", "ngawi_madiun_2019_03", "ngawi_madiun_2025_03"):
+        meta = rg.get_region(name, rg.REGIONS_ROOT)
+        assert not meta.get("hidden") and meta["final_test"] and meta["title"].startswith("Final test · ")
+    for name in ("kendal_2025_01", "kendal_2026_02"):   # dropped by the screening rules: stay hidden
+        assert rg.get_region(name, rg.REGIONS_ROOT).get("hidden")
 
 
 def test_hidden_regions_are_not_listed(region_dirs, monkeypatch):

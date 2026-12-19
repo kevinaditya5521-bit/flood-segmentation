@@ -1,6 +1,6 @@
 {
-  "title": "Brebes, Central Java (Pemali river) (Feb 2024)",
-  "short": "Brebes Feb 2024",
+  "title": "Final test \u00b7 Brebes, Central Java (Pemali river) (Feb 2024)",
+  "short": "Final test · Brebes Feb 2024",
   "group": "Pantura Jawa",
   "bbox": [
     108.85,
@@ -21,7 +21,7 @@
   "flood_reports": "BPBD and news reports, about 26 February 2024: floods in 7 districts along the Pemali (Jatibarang, Wanasari, Brebes, Larangan, Songgom).",
   "verified": true,
   "verification": "Flood dates from the project author's list (BPBD and news reports, 2026-12-19). Radar pass chosen by screening every pass from H-1 to H+6; the before scene is the driest pass of the same track 7-30 days before the flood (rule of 2026-12-19). Screening: low-lying land with VH < -20 dB 3.0% before -> 4.5% at the flood pass, 49 mm CHIRPS rain in the 7 days before.",
-  "notes": "The January 2025 flood was left out: no radar pass covered the box between H-1 and H+6.",
+  "notes": "Final test (holdout) of the combined model: this area was kept out of all training, validation and model choice. The January 2025 flood was left out: no radar pass covered the box between H-1 and H+6.",
   "trained_here": false,
   "files": {
     "s1_flood": "brebes_2024_02_flood_s1.tif",
@@ -29,6 +29,5 @@
     "terrain": "brebes_2024_02_terrain30m.tif",
     "jrc": "brebes_2024_02_jrc.tif"
   },
-  "hidden": true,
-  "hidden_reason": "Final holdout of the combined model (Phase 8): scored offline only."
+  "final_test": true
 }

@@ -32,7 +32,7 @@
   "history_model": {
     "folder": "loro_subang",
     "label": "Combined model without Subang (LORO)",
-    "compare_label": "General model (Demak)",
-    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Subang left out, so this area was never seen in training. The general model, trained on Demak wave 1, is scored beside it."
+    "compare_label": "Demak w1 model (comparison)",
+    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Subang left out, so this area was never seen in training. The Demak wave 1 model is scored beside it for comparison."
   }
 }

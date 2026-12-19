@@ -98,15 +98,43 @@ def history_model(region: dict) -> dict | None:
     area). The website then uses that model as the main model here and scores the general model (the
     saved main model) beside it. None when the region has no such rule."""
     h = region.get("history_model")
-    if not h:
-        return None
     from src.susceptibility_experiments import model_dir
+    if not h:
+        if region.get("main_model") == "demak_w1":   # Demak: the main (Demak wave 1) model is its history model
+            return None
+        return default_model()
     folder = str(h["folder"])
     path = model_dir(folder)             # validates the name: a folder under outputs/susceptibility_experiments/
     if folder == "main":
         raise ValueError("history_model.folder must be an experiment folder, not the main model")
     return {"folder": folder, "dir": path, "label": h.get("label") or folder,
-            "compare_label": h.get("compare_label") or "General model"}
+            "compare_label": h.get("compare_label") or DEFAULT_MODEL["compare_label"], "rule": h.get("rule")}
+
+
+# Model choice for the flood-potential map (team decision, Dec 2026):
+#   area with its own earlier flood  -> its history model ("history_model" in region.json)
+#   area in the combined model's training set without a history -> the LORO model without it ("history_model")
+#   any other area (new areas, the final-test areas, anything added later) -> DEFAULT_MODEL below
+# The Demak wave 1 model (outputs/susceptibility_model/, the "main model" of src.susceptibility) is scored
+# beside it everywhere as the comparison. Demak itself ("main_model": "demak_w1") keeps the Demak w1 model.
+DEFAULT_MODEL = {
+    "folder": "train_all_regions",
+    "label": "Combined model, 8 areas",
+    "compare_label": "Demak w1 model (comparison)",
+    "rule": ("Combined model: CNN 3 seeds + logistic regression, terrain only, trained on all eight areas of the "
+             "combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang). This area was "
+             "not used in training. The Demak wave 1 model is scored beside it for comparison."),
+}
+
+
+def default_model() -> dict | None:
+    """The combined 8-area model for an area without its own rule; None when that model is not on disk
+    (then the Demak wave 1 main model is used, as before)."""
+    from src.susceptibility_experiments import model_dir
+    path = model_dir(DEFAULT_MODEL["folder"])
+    if not (path / "model.json").exists():
+        return None
+    return {**DEFAULT_MODEL, "dir": path, "default": True}
 
 
 def region_files(region: dict, root: Path = REGIONS_ROOT, data_root: Path = DATA_ROOT) -> dict[str, Path | None]:
@@ -469,7 +497,7 @@ def main() -> None:
         s = run_region(args.region, loaded, load_saved_model(h["dir"], loaded[2]), args.out,
                        compare=(bundle, h["compare_label"]), model_label=h["label"])
     else:
-        s = run_region(args.region, loaded, bundle, args.out)
+        s = run_region(args.region, loaded, bundle, args.out, model_label=get_region(args.region).get("main_label"))
     s.pop("arrays")
     print(json.dumps({k: s[k] for k in ("areas_km2", "zone_km2", "scores", "compare", "warnings", "timings_s")}, indent=1))
 

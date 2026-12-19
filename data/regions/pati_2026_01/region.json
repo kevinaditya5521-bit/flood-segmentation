@@ -30,9 +30,9 @@
     "jrc": "../pati_2023_03/pati_2023_03_jrc.tif"
   },
   "history_model": {
-    "folder": "loro_pati",
-    "label": "Combined model without Pati (LORO)",
-    "compare_label": "General model (Demak)",
-    "rule": "Combined model (LORO): CNN 3 seeds + logistic regression, terrain only, trained on the other seven areas of the combined model (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang) with Pati left out, so this area was never seen in training. The general model, trained on Demak wave 1, is scored beside it."
+    "folder": "train_pati_first",
+    "label": "Pati history model (Mar 2023)",
+    "compare_label": "Demak w1 model (comparison)",
+    "rule": "History rule: an area with an earlier flood on record is predicted by a model trained only on that earlier flood (here Pati, Mar 2023: CNN 3 seeds + logistic regression, terrain only, standardized on that flood, no other area). The Demak wave 1 model is scored beside it for comparison."
   }
 }

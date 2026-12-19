@@ -18,5 +18,7 @@
     "s1_before": "../../indonesia/demak_2024/demak_2024_before_s1.tif",
     "terrain": "../../indonesia/demak_2024/demak_2024_terrain30m.tif",
     "jrc": "../../indonesia/demak_2024/demak_2024_jrc.tif"
-  }
+  },
+  "main_model": "demak_w1",
+  "main_label": "Demak history model (wave 1)"
 }

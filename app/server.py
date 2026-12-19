@@ -310,8 +310,15 @@ def _region_cache_key(name: str) -> str:
 
 def _region_public(meta: dict) -> dict:
     keys = ("name", "title", "short", "bbox", "flood_date", "before_date", "timezone", "source", "verified",
-            "verification", "notes", "trained_here", "cautionary", "cautionary_label", "history_model")
-    return {k: meta.get(k) for k in keys}
+            "verification", "notes", "trained_here", "cautionary", "cautionary_label", "history_model", "main_label",
+            "final_test")
+    out = {k: meta.get(k) for k in keys}
+    if not out["history_model"] and meta.get("main_model") != "demak_w1":
+        from src import region as rg
+        d = rg.default_model()   # no rule of its own: the combined 8-area model
+        if d:
+            out["history_model"] = {k: d[k] for k in ("folder", "label", "compare_label", "rule")}
+    return out
 
 
 @app.get("/api/regions")
@@ -396,7 +403,8 @@ def region_run(req: RegionRequest):
     try:
         with _model_lock:   # one GPU job at a time
             s = rg.run_region(name, loaded, bundle, rg.CACHE_ROOT / name, rg.REGIONS_ROOT, rg.DATA_ROOT,
-                              log=lambda *_: None, compare=compare, model_label=h["label"] if h else None)
+                              log=lambda *_: None, compare=compare,
+                              model_label=h["label"] if h else meta.get("main_label"))
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(400, str(e)) from None
     t0 = time.perf_counter()
