@@ -39,6 +39,20 @@ from src.predict import area_km2, change_classes, load_runs, predict_geotiff, wr
 
 S1_RUNS = [f"outputs/e1_unet_s1_s{s}" for s in (42, 0, 1)]
 S2_RUNS = [f"outputs/e2_unet_s2_s{s}" for s in (42, 0, 1)]
+S1_EXPS = ("e1_unet_s1", "e6_segformer_s1", "e7_deeplab_s1")   # radar-only models (Phase 9: E6, E7)
+
+
+def s1_model(exp: str) -> tuple[list[str], str]:
+    """(3 seed runs, mask suffix) for a radar model: e1_unet_s1 -> e1_s1, e6_segformer_s1 -> e6_s1."""
+    if exp not in S1_EXPS:
+        raise ValueError(f"unknown radar model {exp!r}; one of {S1_EXPS}")
+    return [f"outputs/{exp}_s{s}" for s in (42, 0, 1)], f"{exp.split('_')[0]}_s1"
+
+
+def default_out(event: str, exp: str) -> Path:
+    """E1 writes to outputs/<event>/; another radar model to outputs/<event>_<e6|e7>/, so E1's files stay."""
+    tag = exp.split("_")[0]
+    return REPO / "outputs" / (event if tag == "e1" else f"{event}_{tag}")
 
 
 def manifest_path(event: str) -> Path:
@@ -78,12 +92,16 @@ def main() -> None:
     ap.add_argument("--scenes", type=Path, default=None, help="default data/indonesia/<event>")
     ap.add_argument("--out", type=Path, default=None, help="default outputs/<event>")
     ap.add_argument("--redo", action="store_true")
+    ap.add_argument("--s1-exp", default="e1_unet_s1", choices=S1_EXPS, help="radar model (default E1)")
+    ap.add_argument("--s2-from", type=Path, default=None,
+                    help="folder with this event's E2 masks to reuse (e.g. the E1 output), instead of predicting them again")
     args = ap.parse_args()
+    s1_runs, s1_suffix = s1_model(args.s1_exp)
 
     ev = get_event(args.event)
     name = ev["name"]
     scenes = args.scenes or REPO / "data" / "indonesia" / name
-    out = args.out or REPO / "outputs" / name
+    out = args.out or default_out(name, args.s1_exp)
     out.mkdir(parents=True, exist_ok=True)
     tz = event_tz(ev)
     manifest = load_manifest(manifest_path(name))
@@ -98,9 +116,12 @@ def main() -> None:
     if base not in s1_phases:
         raise SystemExit(f"the baseline phase {base!r} has no S1 scene in {scenes}")
 
-    s1_masks = predict_phases(S1_RUNS, s1_phases, "s1", "e1_s1", scenes, out, name, args.redo)
+    s1_masks = predict_phases(s1_runs, s1_phases, "s1", s1_suffix, scenes, out, name, args.redo)
     s2_masks = {}
-    if s2_phases:
+    if s2_phases and args.s2_from and all((args.s2_from / f"{name}_{ph}_e2_s2_clear_mask.tif").exists() for ph in s2_phases):
+        s2_masks = {ph: args.s2_from / f"{name}_{ph}_e2_s2_clear_mask.tif" for ph in s2_phases}
+        print("reuse E2 masks from", args.s2_from)
+    elif s2_phases:
         raw = predict_phases(S2_RUNS, s2_phases, "s2", "e2_s2", scenes, out, name, args.redo)
         for ph in s2_phases:
             m, prof = read1(raw[ph])

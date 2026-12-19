@@ -719,3 +719,32 @@ Error themes (test, seeds pooled, IoU from counts summed within each bin):
   peak GPU memory 2.7–4.5 GB as read by nvidia-smi for the whole card, including the website server that was
   running at the same time with the E1 models loaded, so the runs themselves used less. SegFormer-B0 has 3.7 M
   parameters, DeepLabV3+ 22.4 M, U-Net 24.4 M.
+
+### B2: the radar models in Indonesia (no retraining)
+
+Indonesian results are **agreement with optical maps (or with E1), not ground truth**: there are no hand labels
+for these floods. Every model runs the same pipeline as E1 (3-seed ensemble, 512 px tiles, 64 px overlap,
+threshold 0.5; the same new-water, JRC, HAND and sea rules). E6/E7 outputs are in separate folders
+(`outputs/<event>_e6/`, `outputs/<event>_e7/`, `outputs/phase9_regions/`); E1's outputs are unchanged.
+Code: `scripts/run_case_study.py --s1-exp`, `scripts/phase9_regions.py`.
+
+#### Seven other Java areas (flood date vs "before"; no optical check)
+
+No Sentinel-2 scene within ±7 days of these radar dates is on the laptop, and none was downloaded, so these rows
+have **no optical check**: only the km² of new flood water (after the HAND filter) and the IoU of each new model's
+flood map against E1's. The E1 rerun reproduces the website's flood maps exactly (checked on Cirebon).
+
+| Area / event | E1 km² | E6 km² | E7 km² | IoU E6 vs E1 | IoU E7 vs E1 |
+|---|---|---|---|---|---|
+| Cirebon Jan 2025 | 189.1 | 87.8 | 166.8 | 0.33 | 0.69 |
+| Karawang Feb 2021 | 390.4 | 306.1 | 329.8 | 0.66 | 0.75 |
+| Pekalongan Feb 2021 | 33.3 | 35.0 | 35.8 | 0.66 | 0.70 |
+| Subang Feb 2021 | 183.6 | 168.6 | 195.4 | 0.50 | 0.60 |
+| Pati Mar 2023 | 40.9 | 43.2 | 37.0 | 0.52 | 0.53 |
+| Grobogan Mar 2025 | 39.6 | 9.7 | 40.4 | 0.17 | 0.54 |
+| Serang Jan 2026 | 48.0 | 40.8 | 52.1 | 0.28 | 0.54 |
+| **Mean** | | | | **0.45** | **0.62** |
+
+- E7 maps nearly the same flood as E1 (IoU 0.53–0.75, km² within −15% to +10%). E6 often maps much less (Cirebon
+  −54%, Grobogan −76%), which fits its lower recall on Sen1Floods11 (0.59).
+- Without an optical reference this cannot say which model is right, only how much they differ.
