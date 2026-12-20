@@ -1222,3 +1222,76 @@ v3: 17 of 18 chip-dates are usable. Only South Kalimantan chip 3 after (NoData 5
 - Vegetated water (flooded rice, swamp under vegetation) is hard to label from optical images: MNDWI > 0 catches some of it and misses some.
 - S1 and S2 are up to 2 days apart.
 - The reused Demak "after" scene is L1C (top of atmosphere), while all the others are L2A.
+
+### label v3 checked by the team (approved per chip)
+
+**How.**
+- The team looked only at the 4-panel review PNGs in `outputs/indo_labels/review/`, with no model prediction, and approved or rejected each usable v3 chip-date.
+- No label file was changed (MD5 checked before and after).
+- **Chips the team was unsure about are not used.**
+- Decisions are in `data/indo_labels/approval.csv` (git-ignored) and are copied here:
+
+| Chip | Condition | Approved | Note |
+|---|---|---|---|
+| demak_1 | before | ya |  |
+| demak_1 | after | tidak | kabut tipis tidak tersaring |
+| demak_2 | before | ya |  |
+| demak_2 | after | ya |  |
+| demak_3 | before | tidak | petak tambak hitam di selatan tidak dilabeli (ragu) |
+| demak_3 | after | ya |  |
+| demak_4 | before | ya |  |
+| demak_4 | after | ya |  |
+| cirebon_1 | before | ya |  |
+| cirebon_1 | after | tidak | kabut menutupi separuh chip |
+| cirebon_2 | before | ya |  |
+| cirebon_2 | after | tidak | kabut dan awan |
+| kalsel_1 | before | tidak | sungai berkelok tidak dilabeli (ragu) |
+| kalsel_1 | after | ya |  |
+| kalsel_2 | before | ya |  |
+| kalsel_2 | after | tidak | danau biru tua di tengah tidak dilabeli |
+| kalsel_3 | before | ya |  |
+
+**Final labels:** 11 chip-dates, 206,518 water pixels out of 2,623,001 valid pixels (10 m).
+- 201,846 of the water pixels are after the floods, and South Kalimantan chip 1 alone holds 145,937.
+- Cirebon has no approved "after" chip (both were hazy). South Kalimantan chip 3 "after" was not usable (NoData > 50%).
+
+| Area | Condition | Chips | Model | TP | FP | FN | IoU | Precision | Recall |
+|---|---|---|---|---|---|---|---|---|---|
+| Cirebon | before | 2 | E1 | 465 | 2,637 | 354 | 0.135 | 0.150 | 0.568 |
+| Cirebon | before | 2 | E7 | 449 | 2,198 | 370 | 0.149 | 0.170 | 0.548 |
+| Cirebon | before | 2 | Otsu VH | 685 | 223,975 | 134 | 0.003 | 0.003 | 0.836 |
+| Demak | before | 3 | E1 | 866 | 1,234 | 1,013 | 0.278 | 0.412 | 0.461 |
+| Demak | before | 3 | E7 | 837 | 1,388 | 1,042 | 0.256 | 0.376 | 0.445 |
+| Demak | before | 3 | Otsu VH | 1,772 | 314,865 | 107 | 0.006 | 0.006 | 0.943 |
+| Demak | after | 3 | E1 | 27,380 | 5,888 | 28,529 | 0.443 | 0.823 | 0.490 |
+| Demak | after | 3 | E7 | 26,560 | 5,209 | 29,349 | 0.435 | 0.836 | 0.475 |
+| Demak | after | 3 | Otsu VH | 33,813 | 228,812 | 22,096 | 0.119 | 0.129 | 0.605 |
+| South Kalimantan | before | 2 | E1 | 94 | 657 | 1,880 | 0.036 | 0.125 | 0.048 |
+| South Kalimantan | before | 2 | E7 | 110 | 953 | 1,864 | 0.038 | 0.103 | 0.056 |
+| South Kalimantan | before | 2 | Otsu VH | 1,859 | 170,735 | 115 | 0.011 | 0.011 | 0.942 |
+| South Kalimantan | after | 1 | E1 | 61,650 | 5,666 | 84,287 | 0.407 | 0.916 | 0.422 |
+| South Kalimantan | after | 1 | E7 | 64,616 | 6,130 | 81,321 | 0.425 | 0.913 | 0.443 |
+| South Kalimantan | after | 1 | Otsu VH | 67,547 | 7,336 | 78,390 | 0.441 | 0.902 | 0.463 |
+| **All areas** | before | 7 | E1 | 1,425 | 4,528 | 3,247 | 0.155 | 0.239 | 0.305 |
+| **All areas** | before | 7 | E7 | 1,396 | 4,539 | 3,276 | 0.152 | 0.235 | 0.299 |
+| **All areas** | before | 7 | Otsu VH | 4,316 | 709,575 | 356 | 0.006 | 0.006 | 0.924 |
+| **All areas** | after | 4 | E1 | 89,030 | 11,554 | 112,816 | 0.417 | 0.885 | 0.441 |
+| **All areas** | after | 4 | E7 | 91,176 | 11,339 | 110,670 | 0.428 | 0.889 | 0.452 |
+| **All areas** | after | 4 | Otsu VH | 101,360 | 236,148 | 100,486 | 0.231 | 0.300 | 0.502 |
+| **All approved** | both | 11 | E1 | 90,455 | 16,082 | 116,063 | **0.406** | 0.849 | 0.438 |
+| **All approved** | both | 11 | E7 | 92,572 | 15,878 | 113,946 | **0.416** | 0.854 | 0.448 |
+| **All approved** | both | 11 | Otsu VH | 105,676 | 945,723 | 100,842 | **0.092** | 0.101 | 0.512 |
+
+TP/FP/FN are summed over the chips of each row; NoData is ignored.
+
+**Reading.**
+- On the approved chips, E1 scores IoU **0.406** (precision 0.85, recall 0.44) and E7 0.416.
+  - The 0.010 gap is far inside what 11 chips can resolve, and E1 stays the detection model.
+  - Otsu VH reaches 0.092: it marks most dark land as water.
+- Both radar models are **precise but miss half the water**. Most of the misses are on South Kalimantan chip 1 and Demak chip 3 after the floods: water among vegetation and shallow flooded fields, which radar sees less clearly than open water.
+- E1's 0.406 sits below its Sen1Floods11 test IoU (0.519). It is the same order as the MMFlood Togo scene (Phase 10), and above MMFlood's flooded-field scenes.
+- **Limits.**
+  - Only 11 chip-dates, and 71% of the water pixels come from one chip (South Kalimantan 1 after).
+  - The approved labels are automatic v3 labels that people accepted, not drawn by hand.
+  - Doubtful chips were left out, which may favour easy scenes.
+  - The "after" dates are 27–37 days after the flood peaks.

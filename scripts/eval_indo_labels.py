@@ -70,7 +70,8 @@ def main() -> None:
     chips = json.loads((D / "chips.json").read_text(encoding="utf-8"))
     summ = next((D / f"label_summary_v{v}.json" for v in (3, 2) if (D / f"label_summary_v{v}.json").exists()), None)
     usable = {(r["chip"], r["cond"]): r["usable"] for r in json.loads(summ.read_text(encoding="utf-8"))} if summ else {}
-    e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], None)
+    runs = {"E1": "e1_unet_s1", "E7": "e7_deeplab_s1"}      # both radar-only, 3 seeds, the same path
+    loaded = {k: load_runs([REPO / "outputs" / f"{v}_s{s}" for s in (42, 0, 1)], None) for k, v in runs.items()}
     OUT.mkdir(parents=True, exist_ok=True)
     hfile = OUT / "label_hashes.json"
     first = json.loads(hfile.read_text(encoding="utf-8")) if hfile.exists() else {}
@@ -91,11 +92,12 @@ def main() -> None:
                     vh = s.read(2).astype(np.float32)
                 vh[vh <= -9999] = np.nan
                 valid = (label >= 0) & np.isfinite(vh)
-                water = rg.water_mask(e1, sp)
-                for model, pred in (("E1", (water == 1).astype(np.uint8)), ("Otsu VH", otsu_from_vh(vh))):
+                preds = [(k, (rg.water_mask(m, sp) == 1).astype(np.uint8)) for k, m in loaded.items()]
+                for model, pred in preds + [("Otsu VH", otsu_from_vh(vh))]:
                     r = score(pred, label, valid)
                     rows.append({"area": area, "chip": c["id"], "kind": c["kind"], "cond": cond, "model": model,
                                  "label_water_pct": 100 * float(((label == 1) & valid).sum()) / max(1, int(valid.sum())),
+                                 "label_water_px": int(((label == 1) & valid).sum()),
                                  "label_corrected": key in first and first[key] != hashes[key],
                                  "usable": usable.get((c["id"], cond), True), **r,
                                  **metrics(r["tp"], r["fp"], r["fn"])})
@@ -116,13 +118,20 @@ def main() -> None:
     g.to_csv(OUT / f"scores_by_group{suffix}.csv", index=False)
     gu = group(df[df["usable"]])     # chips flagged "not usable" (NoData > 50%) left out
     gu.to_csv(OUT / f"scores_by_group_usable{suffix}.csv", index=False)
+    def pooled(frame, by):
+        p = frame.groupby(by)[["tp", "fp", "fn"]].sum().reset_index()
+        return pd.concat([p, pd.DataFrame([metrics(*x) for x in p[["tp", "fp", "fn"]].itertuples(index=False)])], axis=1)
+    pooled(df, ["cond", "model"]).to_csv(OUT / f"scores_by_cond{suffix}.csv", index=False)
+    pooled(df, ["model"]).to_csv(OUT / f"scores_all{suffix}.csv", index=False)
     corrected = int(df.drop_duplicates(["area", "chip", "cond"])["label_corrected"].sum())
     if approved is not None:
         print(f"label v3 checked by the team (approved per chip): {len(df.drop_duplicates(['chip', 'cond']))} chip-dates")
     else:
         print("label v3 automatic, not yet checked by a person" if corrected == 0 else f"{corrected} labels corrected by hand")
     pd.set_option("display.width", 200)
-    print("all chips:"); print(g.round(3).to_string(index=False))
+    print("by area and condition:"); print(g.round(3).to_string(index=False))
+    print("by condition:"); print(pooled(df, ["cond", "model"]).round(3).to_string(index=False))
+    print("all chips:"); print(pooled(df, ["model"]).round(3).to_string(index=False))
     print("usable chips only (NoData <= 50%):"); print(gu.round(3).to_string(index=False))
 
 
