@@ -932,3 +932,57 @@ CNN 0.765 / 0.872 for South / West) are close to the Demak w1 rows here.
 - Up to about 4 days can separate the radar scene and the EMS delineation.
 
 Figures: `outputs/figures/mmflood/<scene>_radar_e1_ems.png`. Numbers: `outputs/mmflood/results.csv`. Code: `scripts/mmflood_fetch.py`, `scripts/phase10_mmflood.py`. The website is unchanged.
+
+### Phase 10b: second average, test scenes with at least 20 km² of EMS flood
+
+**Rule (set by the user before any result).**
+- Take test scenes with at least 20 km² of EMS flood, from different countries, the largest per country.
+- If fewer than three exist, take the largest available and note its area. Never lower the 20 km² limit.
+
+**Search.** All 386 test masks were read: about 5 MB fetched, slowly, after Zenodo rate-limited parallel requests (HTTP 429).
+- 8 scenes reach 20 km², all from three countries: Togo, Guyana and Spain. The next largest is Ireland at 19.6 km², below the limit.
+- So the rule gives exactly three scenes and nothing had to be relaxed:
+  - Togo EMSR470-0-7: 56.4 km² of EMS mask;
+  - Guyana EMSR514-0-7: 46.3 km²;
+  - Spain EMSR388-0-1: 26.3 km².
+- The Guyana scene has no hydro file in MMFlood, so it is scored with no permanent water. Its "no sea" score uses the DEM rule from Phase 10.
+
+| Scene | Country | Model | Res | IoU flood | IoU flood, no sea | Precision | Recall | Flood km² (pred / EMS) |
+|---|---|---|---|---|---|---|---|---|
+| EMSR470 | Togo | E1 | 10m | 0.787 | 0.787 | 0.929 | 0.837 | 50.2 / 55.7 |
+| EMSR470 | Togo | E7 | 10m | 0.789 | 0.789 | 0.936 | 0.834 | 49.6 / 55.7 |
+| EMSR470 | Togo | Otsu | 10m | 0.651 | 0.651 | 0.808 | 0.770 | 53.1 / 55.7 |
+| EMSR470 | Togo | E1 | 20m | 0.288 | 0.288 | 0.946 | 0.293 | 17.2 / 55.7 |
+| EMSR470 | Togo | E7 | 20m | 0.327 | 0.327 | 0.925 | 0.336 | 20.2 / 55.7 |
+| EMSR470 | Togo | Otsu | 20m | 0.532 | 0.532 | 0.810 | 0.608 | 41.8 / 55.7 |
+| EMSR514 | Guyana | E1 | 10m | 0.266 | 0.298 | 0.534 | 0.346 | 30.0 / 46.3 |
+| EMSR514 | Guyana | E7 | 10m | 0.141 | 0.155 | 0.483 | 0.166 | 15.8 / 46.3 |
+| EMSR514 | Guyana | Otsu | 10m | 0.474 | 0.557 | 0.567 | 0.745 | 60.8 / 46.3 |
+| EMSR514 | Guyana | E1 | 20m | 0.007 | 0.007 | 0.254 | 0.007 | 1.3 / 46.3 |
+| EMSR514 | Guyana | E7 | 20m | 0.000 | 0.000 | 0.077 | 0.000 | 0.1 / 46.3 |
+| EMSR514 | Guyana | Otsu | 20m | 0.474 | 0.532 | 0.593 | 0.702 | 54.7 / 46.3 |
+| EMSR388 | Spain | E1 | 10m | 0.015 | 0.015 | 0.156 | 0.016 | 2.8 / 26.3 |
+| EMSR388 | Spain | E7 | 10m | 0.000 | 0.000 | 0.052 | 0.000 | 0.2 / 26.3 |
+| EMSR388 | Spain | Otsu | 10m | 0.172 | 0.172 | 0.191 | 0.639 | 88.1 / 26.3 |
+| EMSR388 | Spain | E1 | 20m | 0.000 | 0.000 | 0.000 | 0.000 | 0.0 / 26.3 |
+| EMSR388 | Spain | E7 | 20m | 0.000 | 0.000 | – | 0.000 | 0.0 / 26.3 |
+| EMSR388 | Spain | Otsu | 20m | 0.165 | 0.165 | 0.183 | 0.616 | 88.3 / 26.3 |
+| **Mean of 3 (≥ 20 km²)** | | E1 | 10m | 0.356 | 0.367 | 0.540 | 0.400 | |
+| **Mean of 3 (≥ 20 km²)** | | E1 | 20m | 0.098 | 0.098 | 0.400 | 0.100 | |
+| **Mean of 3 (≥ 20 km²)** | | E7 | 10m | 0.310 | 0.315 | 0.491 | 0.333 | |
+| **Mean of 3 (≥ 20 km²)** | | E7 | 20m | 0.109 | 0.109 | 0.501 | 0.112 | |
+| **Mean of 3 (≥ 20 km²)** | | Otsu | 10m | 0.432 | 0.460 | 0.522 | 0.718 | |
+| **Mean of 3 (≥ 20 km²)** | | Otsu | 20m | 0.390 | 0.409 | 0.529 | 0.642 | |
+
+**What it shows.**
+- **Togo**: E1 scores 0.787 (precision 0.93, recall 0.84), the best of the six scenes. Open river water is dark on radar: VV is 9 dB lower inside the EMS mask than outside.
+- **Guyana**, flooded rice fields: E1 reaches 0.266 and Otsu 0.474. E1 finds only part of each flooded field (recall 0.35); a simple dark-pixel threshold does better here.
+- **Spain**, the September 2019 DANA in the south-east: every model scores near zero, Otsu 0.172.
+  - Inside the EMS mask, VH is only 3 dB darker and VV only 1 dB darker than outside, so on this radar scene the flooding hardly shows as open water.
+  - The likely reasons are shallow water among crops and orchards, or water that had already receded. This is the limit of radar, not only of the model.
+- **Mean of the three large-flood scenes at 10 m:** E1 0.356, E7 0.310, Otsu 0.432.
+  - The ranking depends on the scene: E1 wins clearly on open water (Togo), Otsu on flooded fields (Guyana, Spain).
+  - With three scenes, no ranking can be claimed.
+- **At 20 m**, E1 and E7 again collapse, to a mean of 0.098 and 0.109, while Otsu holds at 0.390.
+
+Numbers: `outputs/mmflood/results_large.csv`. Run: `python scripts/phase10_mmflood.py --set large`.

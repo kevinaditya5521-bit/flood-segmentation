@@ -2,6 +2,15 @@
 
     python scripts/mmflood_fetch.py get ...        # the three scenes, their mask and hydro (data/mmflood/)
     python scripts/phase10_mmflood.py              # -> outputs/mmflood/results.csv, outputs/figures/mmflood/*.png
+    python scripts/phase10_mmflood.py --set large  # -> outputs/mmflood/results_large.csv (second average)
+
+Two sets of test scenes:
+- "first": the largest scene of three countries (Guyana, Togo) plus the only Asian activation (Tajikistan);
+- "large": the scene with the most EMS flood area in each country, among test scenes with at least 20 km² of
+  EMS flood (data/mmflood/test_mask_areas.json, all 386 test masks). If fewer than three countries had such a
+  scene, the largest available would be taken and its area noted; the 20 km² limit is never lowered. Three
+  countries qualify (Togo, Guyana, Spain).
+A scene without a hydro file is scored with no permanent water.
 
 Per scene:
 - MMFlood stores Sentinel-1 VV/VH as linear backscatter, so it is turned into dB (0 or less = NoData).
@@ -45,7 +54,11 @@ D = REPO / "data" / "mmflood"
 PROC = D / "proc"
 OUT = REPO / "outputs" / "mmflood"
 FIG = REPO / "outputs" / "figures" / "mmflood"
-SCENES = [("EMSR514", "EMSR514-0", "EMSR514-0-8"), ("EMSR470", "EMSR470-0", "EMSR470-0-8"), ("EMSR162", "EMSR162-2", "EMSR162-2-0")]
+SETS = {
+    "first": [("EMSR514", "EMSR514-0", "EMSR514-0-8"), ("EMSR470", "EMSR470-0", "EMSR470-0-8"), ("EMSR162", "EMSR162-2", "EMSR162-2-0")],
+    "large": [("EMSR470", "EMSR470-0", "EMSR470-0-7"), ("EMSR514", "EMSR514-0", "EMSR514-0-7"), ("EMSR388", "EMSR388-0", "EMSR388-0-1")],
+}
+MIN_FLOOD_KM2 = 20.0
 RUNS = {"E1": "e1_unet_s1", "E7": "e7_deeplab_s1"}
 
 
@@ -62,7 +75,9 @@ def to_db(lin: np.ndarray) -> np.ndarray:
 
 
 def onto(src_path, profile) -> np.ndarray:
-    """A single-band raster resampled (nearest) onto the S1 grid."""
+    """A single-band raster resampled (nearest) onto the S1 grid; zeros if the file is missing."""
+    if not Path(src_path).exists():
+        return np.zeros((profile["height"], profile["width"]), np.uint8)
     with rasterio.open(src_path) as s:
         dst = np.zeros((profile["height"], profile["width"]), np.uint8)
         reproject(s.read(1), dst, src_transform=s.transform, src_crs=s.crs, dst_transform=profile["transform"],
@@ -125,7 +140,12 @@ def figure(name, vh_db, pred, ems, hydro, valid, path: Path) -> None:
 
 
 def main() -> None:
+    import argparse
     import torch  # noqa: F401
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", default="first", choices=list(SETS))
+    args = ap.parse_args()
+    SCENES = SETS[args.set]
     act = json.loads((D / "activations.json").read_text(encoding="utf-8"))
     models = {k: load_runs([REPO / "outputs" / f"{v}_s{s}" for s in (42, 0, 1)], None) for k, v in RUNS.items()}
     rows, manifest = [], []
@@ -146,7 +166,7 @@ def main() -> None:
         h, w = db.shape[1:]
         T, C = prof["transform"], prof["crs"]
         info = act[code]
-        manifest.append({"emsr": code, "scene": stem, "country": info["country"], "title": info["title"],
+        manifest.append({"set": args.set, "has_hydro": (base / "hydro" / f"{stem}.tif").exists(), "emsr": code, "scene": stem, "country": info["country"], "title": info["title"],
                          "event_start": info["start"], "event_end": info["end"], "subset": info["subset"],
                          "files": [f"mmflood/{folder}/{k}/{stem}.tif" for k in ("s1_raw", "mask", "hydro", "DEM")],
                          "px": [w, h], "pixel_deg": [round(T.a, 7), round(-T.e, 7)],
@@ -190,7 +210,9 @@ def main() -> None:
     import pandas as pd
     OUT.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(rows)
-    df.to_csv(OUT / "results.csv", index=False)
+    df.to_csv(OUT / ("results.csv" if args.set == "first" else f"results_{args.set}.csv"), index=False)
+    old = json.loads((D / "manifest.json").read_text(encoding="utf-8"))["scenes"] if (D / "manifest.json").exists() else []
+    manifest = [m for m in old if m.get("set", "first") != args.set and m["scene"] not in {x["scene"] for x in manifest}] + manifest
     (D / "manifest.json").write_text(json.dumps({
         "source": "MMFlood (Montello et al., IEEE Access 2022), Zenodo record 6534637, mmflood.zip",
         "url": "https://zenodo.org/records/6534637", "license": "CC BY 4.0 (per the Zenodo record)",
