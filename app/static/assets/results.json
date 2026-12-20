@@ -124,6 +124,56 @@
    "valid_iou": 0.7756770047594537,
    "precision": 0.8746721488673659,
    "recall": 0.8640043621739517
+  },
+  {
+   "id": "e6_segformer_s1",
+   "label": "E6 SegFormer-B0 \u00b7 S1 (radar only)",
+   "arch": "SegFormer-B0",
+   "inputs": "s1",
+   "test_iou": 0.5090541888766457,
+   "test_iou_std": 0.007500624506607123,
+   "test_seeds": [
+    {
+     "seed": 42,
+     "iou": 0.5149119487921479
+    },
+    {
+     "seed": 0,
+     "iou": 0.5006004238912793
+    },
+    {
+     "seed": 1,
+     "iou": 0.5116501939465099
+    }
+   ],
+   "valid_iou": 0.6048057537183934,
+   "precision": 0.7872000470916429,
+   "recall": 0.5915722069519106
+  },
+  {
+   "id": "e7_deeplab_s1",
+   "label": "E7 DeepLabV3+ \u00b7 S1 (radar only)",
+   "arch": "DeepLabV3+ (ResNet-34)",
+   "inputs": "s1",
+   "test_iou": 0.5313251548308083,
+   "test_iou_std": 0.010991844681929439,
+   "test_seeds": [
+    {
+     "seed": 42,
+     "iou": 0.5188876386433049
+    },
+    {
+     "seed": 0,
+     "iou": 0.5397352122710329
+    },
+    {
+     "seed": 1,
+     "iou": 0.5353526135780873
+    }
+   ],
+   "valid_iou": 0.6239663597878163,
+   "precision": 0.7836657971159001,
+   "recall": 0.6239028686564018
   }
  ],
  "baselines": [

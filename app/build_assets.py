@@ -37,6 +37,8 @@ EXPERIMENTS = {
     "e3_unet_s1s2": {"label": "E3 U-Net · S1+S2", "arch": "U-Net (ResNet-34)", "inputs": "s1s2"},
     "e4_deeplab": {"label": "E4 DeepLabV3+ · S1+S2", "arch": "DeepLabV3+ (ResNet-34)", "inputs": "s1s2"},
     "e5_segformer": {"label": "E5 SegFormer-B0 · S1+S2", "arch": "SegFormer-B0", "inputs": "s1s2"},
+    "e6_segformer_s1": {"label": "E6 SegFormer-B0 · S1 (radar only)", "arch": "SegFormer-B0", "inputs": "s1"},
+    "e7_deeplab_s1": {"label": "E7 DeepLabV3+ · S1 (radar only)", "arch": "DeepLabV3+ (ResNet-34)", "inputs": "s1"},
 }
 SEEDS = (42, 0, 1)
 BASELINES = {

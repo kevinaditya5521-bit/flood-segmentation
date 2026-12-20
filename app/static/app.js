@@ -86,6 +86,10 @@ const TERMS_EN = {
   top20: "Top 20%: the share of the real flood inside the 20% of land the map rates most at risk. A random map gets 20%.",
   seed: "Seed: the random start of a training run. We train each CNN 3 times with different seeds and average them.",
   ensemble: "Ensemble: the average of the CNN's and the logistic regression's rankings (50/50).",
+  loro: "LORO (leave one region out): each area is scored by a model trained on the other areas, never on that area itself.",
+  hand: "HAND (height above nearest drainage): how high a place lies above the nearest river. Low HAND floods more easily.",
+  nodata: "NoData: pixels with no image or no label. They are left out of training and scoring.",
+  db: "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB).",
 };
 const TERMS = new Proxy(TERMS_EN, { get: (o, k) => (k in o ? _t(o[k]) : undefined) });
 const TERM_HEADERS = { AUC: "auc", AP: "ap", "In top 20%": "top20", "Top 20%": "top20", "Test IoU": "iou", "Valid IoU": "iou",
@@ -93,6 +97,62 @@ const TERM_HEADERS = { AUC: "auc", AP: "ap", "In top 20%": "top20", "Top 20%": "
 function termSpan(text, key) { const sp = el("span", { class: "term", tabindex: "0", title: TERMS[key] }, text); return sp; }
 function applyTerms(root = document) {
   root.querySelectorAll(".term[data-term]").forEach((e) => { e.title = TERMS[e.dataset.term] || ""; e.tabIndex = 0; });
+}
+// term explanations as a small bubble on hover, focus or tap (the title attribute alone does nothing on a phone)
+function setupTermPopover() {
+  const pop = el("div", { class: "term-pop hidden", role: "tooltip" });
+  document.body.appendChild(pop);
+  let cur = null;
+  const show = (t) => {
+    const text = t.title || t.dataset.tip;
+    if (!text) return;
+    if (t.title) { t.dataset.tip = t.title; t.removeAttribute("title"); }   // keep the browser's own tooltip from doubling it
+    cur = t; pop.textContent = text; pop.classList.remove("hidden");
+    const r = t.getBoundingClientRect(), w = Math.min(300, window.innerWidth - 16);
+    pop.style.maxWidth = `${w}px`;
+    const left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left + r.width / 2 - pop.offsetWidth / 2));
+    const above = r.top - pop.offsetHeight - 8;
+    pop.style.left = `${left + scrollX}px`;
+    pop.style.top = `${(above > 8 ? above : r.bottom + 8) + scrollY}px`;
+  };
+  const hide = () => { cur = null; pop.classList.add("hidden"); };
+  const termOf = (e) => e.target.closest && e.target.closest(".term");
+  document.addEventListener("mouseover", (e) => { const t = termOf(e); if (t && t !== cur) show(t); else if (!t && cur) hide(); });
+  document.addEventListener("focusin", (e) => { const t = termOf(e); if (t) show(t); });
+  document.addEventListener("focusout", (e) => { if (termOf(e)) hide(); });
+  document.addEventListener("click", (e) => { const t = termOf(e); if (t) { if (t === cur) hide(); else show(t); } else hide(); });
+  window.addEventListener("scroll", hide, { passive: true });
+}
+
+// ------------------------------------------------------------------ pages (#beranda, #deteksi, #studi-kasus, #prediksi, #metode)
+const PAGES = ["beranda", "deteksi", "studi-kasus", "prediksi", "metode"];
+function pageOf(hash) {
+  const id = decodeURIComponent((hash || "").replace(/^#/, ""));
+  if (!id || id === "top") return { page: "beranda", target: null };
+  if (PAGES.includes(id)) return { page: id, target: null };
+  const t = document.getElementById(id);               // an old in-page anchor (#results, #region, …): open its page
+  const p = t && t.closest(".page");
+  return p ? { page: p.dataset.page, target: t } : { page: "beranda", target: null };
+}
+function showPage(page, target = null, smooth = false) {
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.dataset.page === page));
+  document.querySelectorAll("#main-nav a").forEach((a) => {
+    if (a.dataset.page === page) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  $("topbar").classList.remove("open");
+  $("menu-btn").setAttribute("aria-expanded", "false");
+  window.dispatchEvent(new Event("resize"));          // the map viewer measures itself; it was hidden until now
+  if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: smooth ? "smooth" : "auto" }));
+  else window.scrollTo({ top: 0 });
+}
+function setupPages() {
+  const route = () => { const { page, target } = pageOf(location.hash); showPage(page, target); };
+  window.addEventListener("hashchange", route);
+  $("menu-btn").onclick = () => {
+    const open = $("topbar").classList.toggle("open");
+    $("menu-btn").setAttribute("aria-expanded", String(open));
+  };
+  route();
 }
 function table(columns, rows, opts = {}) {
   const t = el("table");
@@ -146,14 +206,31 @@ function fillTiles() {
   if (byId.e2_unet_s2) $("t-s2").textContent = fmt(byId.e2_unet_s2.test_iou, 2);
   if (byId.e1_unet_s1) { $("t-s1").textContent = fmt(byId.e1_unet_s1.test_iou, 2); $("r-e1").textContent = fmt(byId.e1_unet_s1.test_iou); }
   const base = state.results?.baselines || [];
-  if (base.length) $("r-base").textContent = fmt(Math.max(...base.map((b) => b.test_iou)));
+  if (base.length) {
+    $("r-base").textContent = fmt(Math.max(...base.map((b) => b.test_iou)));
+    $("d-otsu").textContent = fmt(Math.max(...base.map((b) => b.test_iou)), 2);
+  }
   const w1 = state.demak?.changes.find((c) => c.wave === "wave1");
   if (w1) $("t-demak").textContent = `${Math.round(w1.areas_km2["new flood water"])} km²`;
   if (state.demak) {
     const nOpt = new Set(state.demak.optical.map((o) => o.phase));
     const missing = state.demak.phases.filter((p) => !nOpt.has(p)).length;
     $("t-cloud").textContent = _t("{a} of {b}", { a: missing, b: state.demak.phases.length });
+    // home: the largest new water against the January scene (16 Mar, wave 2), from the radar water table
+    const peak = state.demak.water_table.reduce((a, r) => ((r.new_vs_before_km2 ?? 0) > (a?.new_vs_before_km2 ?? -1) ? r : a), null);
+    if (peak) $("h-flood").textContent = `${num(peak.new_vs_before_km2, 0)} km²`;
   }
+  $("cs-n").textContent = String(Object.values(state.events).filter(Boolean).length);
+}
+
+// home: how much more often the most-at-risk places flooded than chance (Demak wave 2, places dry in wave 1)
+async function fillHomeRisk() {
+  const d = await fetch("assets/demak_new_vs_repeat.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const c = d?.cards?.top20?.[d.main || "ensemble"] || d?.cards?.top20?.ensemble;
+  if (!c || !c.base_rate) return;
+  $("h-x").textContent = `${dec((c.hit_rate / c.base_rate).toFixed(1))}×`;
+  $("h-x-lab").textContent = _t("Of the places the potential map rated most at risk (top 20%) that stayed dry in Demak wave 1, {hit} flooded in wave 2, against {base} for a random guess.",
+    { hit: pct(c.hit_rate), base: pct(c.base_rate) });
 }
 
 // ------------------------------------------------------------------ chip picker
@@ -286,6 +363,7 @@ function bindCompare(viewId, sliderId) {
 
 async function predictFile(file) {
   setMsg("up-msg", _t("Predicting on {name} ({mb} MB)…", { name: file.name, mb: fmt(file.size / 1e6, 1) }));
+  $("up-msg").classList.add("busy"); $("drop").classList.add("busy"); $("sample-btn").disabled = true;
   $("up-dl").classList.add("hidden");
   const fd = new FormData();
   fd.append("file", file); fd.append("exp", "auto");
@@ -293,6 +371,8 @@ async function predictFile(file) {
     const r = await api("/api/predict/upload", { method: "POST", body: fd });
     $("up-a").src = r.images.backdrop; $("up-b").src = r.images.overlay;
     $("up-view").classList.remove("hidden");
+    $("up-empty").classList.add("hidden"); $("up-result").classList.remove("hidden");
+    $("up-km").textContent = r.crs ? km2(r.water_km2) : pct(r.water_frac, 1);
     scoreList($("up-scores"), [
       [_t("Water area"), km2(r.water_km2)], [_t("Share of valid area"), pct(r.water_frac, 1)],
       [_t("Scene"), `${r.shape[1]} × ${r.shape[0]} px`], [_t("NoData"), pct(r.nodata_frac, 1)],
@@ -303,6 +383,8 @@ async function predictFile(file) {
       (r.crs ? `, ${r.crs}.` : _t(". No CRS, so no km².")));
   } catch (e) {
     setMsg("up-msg", _tx(e.message), true);
+  } finally {
+    $("up-msg").classList.remove("busy"); $("drop").classList.remove("busy"); $("sample-btn").disabled = false;
   }
 }
 
@@ -343,8 +425,9 @@ function tipRow(value, key, color) {
 // ------------------------------------------------------------------ results chart
 function renderResults() {
   const exps = state.results.experiments, base = state.results.baselines;
-  const rows = [...exps.map((e) => ({ ...e, kind: "dl" })), ...base.map((b) => ({ ...b, kind: "base" }))];
-  const W = 900, L = 210, R = 70, rowH = 34, top = 8, H = top + rows.length * rowH + 28;
+  const rows = [...exps.map((e) => ({ ...e, kind: e.inputs === "s1" ? "dl" : "dl-opt" })), ...base.map((b) => ({ ...b, kind: "base" }))];
+  const COLOR = { dl: "var(--blue)", "dl-opt": "var(--blue-light)", base: "var(--baseline)" };
+  const W = 900, L = 250, R = 70, rowH = 34, top = 8, H = top + rows.length * rowH + 28;
   const x = (v) => L + v * (W - L - R);
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
   for (let t = 0; t <= 1.0001; t += 0.2) {
@@ -356,7 +439,7 @@ function renderResults() {
   if (!tipEl) { tipEl = el("div", { class: "tooltip hidden" }); card.appendChild(tipEl); }
   rows.forEach((r, i) => {
     const y = top + i * rowH, h = 18, cy = y + rowH / 2;
-    const color = r.kind === "dl" ? "var(--series-1)" : "var(--baseline)";
+    const color = COLOR[r.kind];
     s.appendChild(svg("text", { x: L - 10, y: cy + 4, "text-anchor": "end" }, _tx(r.label)));
     const g = svg("g");
     const w = Math.max(0, x(r.test_iou) - x(0));
@@ -658,6 +741,7 @@ async function selectEvent(name) {
   if (!d) return;
   state.ev = d;
   document.querySelectorAll("#event-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.event === name)));
+  document.querySelectorAll("#ev-cards .ev-card").forEach((b) => b.setAttribute("aria-current", String(b.dataset.event === name)));
   $("ev-title").textContent = _tx(d.title);
   $("ev-summary").textContent = _tx(d.summary || d.description);
   $("ev-unverified").classList.toggle("hidden", d.verified);
@@ -678,6 +762,22 @@ function setupEvents(list) {
     return b;
   }));
   $("event-tabs").classList.toggle("hidden", list.length < 2);
+  // picture cards: one per flood; a click opens it in the viewer below
+  $("ev-cards").replaceChildren(...list.map((e) => {
+    const d = state.events[e.event] || {};
+    const pick = (k) => (d.layers || []).find((l) => l.kind === k);
+    const lay = pick("change") || pick("water") || pick("sar");
+    const b = el("button", { class: "ev-card", "data-event": e.event, type: "button" });
+    if (lay) b.appendChild(el("img", { src: lay.file, alt: "", loading: "lazy" }));
+    const t = el("span", { class: "ev-txt" });
+    t.appendChild(el("b", {}, _tx(e.short)));
+    t.appendChild(el("span", {}, _tx(e.title)));
+    const top = (d.changes || []).reduce((a, c) => Math.max(a, c.areas_km2?.["new flood water"] ?? 0), 0);
+    if (top) t.appendChild(el("span", { class: "ev-num" }, _t("up to {km} of new flood water", { km: km2(top, 0) })));
+    b.appendChild(t);
+    b.onclick = async () => { await selectEvent(e.event); $("demak").scrollIntoView({ behavior: "smooth" }); };
+    return b;
+  }));
   setupMapControls();
   return selectEvent(list[0].event);
 }
@@ -735,7 +835,7 @@ function renderRisk() {
       const y = 5 + i * rowH, v = c.coef_per_std, w = Math.abs(v) * sc;
       g.appendChild(svg("text", { x: L - 8, y: y + 15, "text-anchor": "end" }, FEATURE_LABEL[c.feature] || c.feature));
       g.appendChild(svg("rect", { x: v >= 0 ? x0 : x0 - w, y: y + 4, width: Math.max(1, w), height: 14, rx: 3,
-        fill: v >= 0 ? "var(--new)" : "var(--series-1)" }));
+        fill: v >= 0 ? "var(--brick)" : "var(--series-1)" }));
       g.appendChild(svg("text", { x: v >= 0 ? x0 + w + 4 : x0 - w - 4, y: y + 15, "text-anchor": v >= 0 ? "start" : "end" }, (v >= 0 ? "+" : "") + fmt(v, 2)));
     });
     $("risk-coef").replaceChildren(g);
@@ -744,7 +844,9 @@ function renderRisk() {
     await selectEvent(event);
     const key = Object.keys(mapState.presets || {}).find((k) => mapState.presets[k][0].startsWith("susceptibility_"));
     if (key) showPreset(...mapState.presets[key]);
-    document.querySelector(".map-tools").scrollIntoView({ behavior: "smooth" });
+    // the map viewer is on the case-study page: open it there (history entry, so Back returns here)
+    history.pushState(null, "", "#studi-kasus");
+    showPage("studi-kasus", document.querySelector("#demak .map-tools"));
   };
   $("risk-map-btn").onclick = () => toMap("demak_2024");
   renderTransfer(best, toMap);
@@ -1061,6 +1163,9 @@ async function renderMoreData() {
 // ------------------------------------------------------------------ boot
 async function boot() {
   await loadI18n();
+  setupPages();
+  setupTermPopover();
+  fillHomeRisk();
   const getJSON = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [results, chips, events] = await Promise.all([getJSON("assets/results.json"), getJSON("assets/chips.json"), getJSON("assets/events.json")]);
   state.results = results; state.chips = chips || [];
