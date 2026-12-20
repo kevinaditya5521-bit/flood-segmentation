@@ -1,0 +1,604 @@
+{
+ "chips": [
+  {
+   "id": "Bolivia_103757",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.4014896056859339,
+   "nodata_frac": 0.6640129089355469,
+   "iou": {
+    "e1_unet_s1": 0.8083617441234524,
+    "e7_deeplab_s1": 0.821480443368582
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_129334",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.6586786311991725,
+   "nodata_frac": 0.09281158447265625,
+   "iou": {
+    "e1_unet_s1": 0.8692055536420538,
+    "e7_deeplab_s1": 0.8762377415976388
+   },
+   "example": "bolivia_a"
+  },
+  {
+   "id": "Bolivia_195474",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.005934911129393307,
+   "nodata_frac": 0.003086090087890625,
+   "iou": {
+    "e1_unet_s1": 0.0021609940572663,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_23014",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.03713976102616491,
+   "nodata_frac": 0.20090103149414062,
+   "iou": {
+    "e1_unet_s1": 0.6464682050378722,
+    "e7_deeplab_s1": 0.6596942125504174
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_233925",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 6.642885137873081e-06,
+   "nodata_frac": 0.4257469177246094,
+   "iou": {
+    "e1_unet_s1": 0.0,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_242570",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.15581144911598968,
+   "nodata_frac": 0.3304939270019531,
+   "iou": {
+    "e1_unet_s1": 0.361326166312327,
+    "e7_deeplab_s1": 0.2772891294542174
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_290290",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.09626502079332268,
+   "nodata_frac": 0.21938705444335938,
+   "iou": {
+    "e1_unet_s1": 0.5427763184481713,
+    "e7_deeplab_s1": 0.5674365336896354
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_294583",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.11502851186461463,
+   "nodata_frac": 0.502288818359375,
+   "iou": {
+    "e1_unet_s1": 0.7030258302583026,
+    "e7_deeplab_s1": 0.6890909090909091
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_312675",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.060598197559617234,
+   "nodata_frac": 0.397247314453125,
+   "iou": {
+    "e1_unet_s1": 0.1782354688583028,
+    "e7_deeplab_s1": 0.2089769746429612
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_314919",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.4431041330191427,
+   "nodata_frac": 0.2796134948730469,
+   "iou": {
+    "e1_unet_s1": 0.7356853106545878,
+    "e7_deeplab_s1": 0.6760106226025376
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_360519",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.011023609651660231,
+   "nodata_frac": 0.030719757080078125,
+   "iou": {
+    "e1_unet_s1": 0.0213892418466751,
+    "e7_deeplab_s1": 0.0236220472440944
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_379434",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.04116058349609375,
+   "nodata_frac": 0.0,
+   "iou": {
+    "e1_unet_s1": 0.2663484782743445,
+    "e7_deeplab_s1": 0.2922510423999567
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_432776",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.4598474080400793,
+   "nodata_frac": 0.4015159606933594,
+   "iou": {
+    "e1_unet_s1": 0.6938339364208175,
+    "e7_deeplab_s1": 0.6056453720643692
+   },
+   "example": null
+  },
+  {
+   "id": "Bolivia_60373",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 0.06270758068325134,
+   "nodata_frac": 0.24080276489257812,
+   "iou": {
+    "e1_unet_s1": 0.6292020620053729,
+    "e7_deeplab_s1": 0.7205377966799287
+   },
+   "example": "bolivia_b"
+  },
+  {
+   "id": "Bolivia_76104",
+   "country": "Bolivia",
+   "group": "bolivia",
+   "has_s2": true,
+   "water_frac": 2.6182808368025554e-05,
+   "nodata_frac": 0.2715263366699219,
+   "iou": {
+    "e1_unet_s1": 0.0,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Ghana_187318",
+   "country": "Ghana",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.0,
+   "nodata_frac": 0.0,
+   "iou": {
+    "e1_unet_s1": null,
+    "e7_deeplab_s1": null
+   },
+   "example": null
+  },
+  {
+   "id": "Ghana_597288",
+   "country": "Ghana",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.02170562744140625,
+   "nodata_frac": 0.0,
+   "iou": {
+    "e1_unet_s1": 0.533540173317642,
+    "e7_deeplab_s1": 0.5556291390728477
+   },
+   "example": null
+  },
+  {
+   "id": "Ghana_866994",
+   "country": "Ghana",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.901796427568483,
+   "nodata_frac": 0.5517311096191406,
+   "iou": {
+    "e1_unet_s1": 0.6156243025631342,
+    "e7_deeplab_s1": 0.6101724004771263
+   },
+   "example": "other"
+  },
+  {
+   "id": "India_1068117",
+   "country": "India",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.20878317197186042,
+   "nodata_frac": 0.12371826171875,
+   "iou": {
+    "e1_unet_s1": 0.508376771674134,
+    "e7_deeplab_s1": 0.5214543966164131
+   },
+   "example": null
+  },
+  {
+   "id": "India_500266",
+   "country": "India",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.1456506231379296,
+   "nodata_frac": 1.1444091796875e-05,
+   "iou": {
+    "e1_unet_s1": 0.2265324533497934,
+    "e7_deeplab_s1": 0.2692700745798091
+   },
+   "example": null
+  },
+  {
+   "id": "India_652725",
+   "country": "India",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.08315718787915787,
+   "nodata_frac": 0.00019073486328125,
+   "iou": {
+    "e1_unet_s1": 0.2932217141171264,
+    "e7_deeplab_s1": 0.3220187890008914
+   },
+   "example": null
+  },
+  {
+   "id": "Mekong_342411",
+   "country": "Mekong",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.1102994190149576,
+   "nodata_frac": 1.1444091796875e-05,
+   "iou": {
+    "e1_unet_s1": 0.749533075014635,
+    "e7_deeplab_s1": 0.7548852897722521
+   },
+   "example": null
+  },
+  {
+   "id": "Mekong_596495",
+   "country": "Mekong",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.7719230970350874,
+   "nodata_frac": 0.1245880126953125,
+   "iou": {
+    "e1_unet_s1": 0.9130176352896848,
+    "e7_deeplab_s1": 0.9237945616734636
+   },
+   "example": null
+  },
+  {
+   "id": "Mekong_922373",
+   "country": "Mekong",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.4568776751176861,
+   "nodata_frac": 2.288818359375e-05,
+   "iou": {
+    "e1_unet_s1": 0.7208451908757133,
+    "e7_deeplab_s1": 0.7261828064485075
+   },
+   "example": null
+  },
+  {
+   "id": "Nigeria_22088",
+   "country": "Nigeria",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.002825112510442586,
+   "nodata_frac": 0.15067291259765625,
+   "iou": {
+    "e1_unet_s1": 0.1532364597093791,
+    "e7_deeplab_s1": 0.1424802110817942
+   },
+   "example": null
+  },
+  {
+   "id": "Nigeria_31096",
+   "country": "Nigeria",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.003751948392317702,
+   "nodata_frac": 0.17035293579101562,
+   "iou": {
+    "e1_unet_s1": 0.1109913793103448,
+    "e7_deeplab_s1": 0.1634541249036237
+   },
+   "example": null
+  },
+  {
+   "id": "Nigeria_439488",
+   "country": "Nigeria",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.006404886561954625,
+   "nodata_frac": 0.12567138671875,
+   "iou": {
+    "e1_unet_s1": 0.0,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Pakistan_211386",
+   "country": "Pakistan",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.026855386542941603,
+   "nodata_frac": 0.025707244873046875,
+   "iou": {
+    "e1_unet_s1": 0.2185587005273047,
+    "e7_deeplab_s1": 0.2348596750369276
+   },
+   "example": null
+  },
+  {
+   "id": "Pakistan_336228",
+   "country": "Pakistan",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.0,
+   "nodata_frac": 0.4946632385253906,
+   "iou": {
+    "e1_unet_s1": 0.0,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Pakistan_760290",
+   "country": "Pakistan",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.0,
+   "nodata_frac": 0.10927581787109375,
+   "iou": {
+    "e1_unet_s1": 0.0,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Paraguay_153941",
+   "country": "Paraguay",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.002445220947265625,
+   "nodata_frac": 0.0,
+   "iou": {
+    "e1_unet_s1": 0.0134271099744245,
+    "e7_deeplab_s1": 0.021694214876033
+   },
+   "example": null
+  },
+  {
+   "id": "Paraguay_191503",
+   "country": "Paraguay",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.00034332275390625,
+   "nodata_frac": 0.0,
+   "iou": {
+    "e1_unet_s1": 0.0,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Paraguay_36015",
+   "country": "Paraguay",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.0,
+   "nodata_frac": 1.9073486328125e-05,
+   "iou": {
+    "e1_unet_s1": 0.0,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": "dry"
+  },
+  {
+   "id": "Somalia_256539",
+   "country": "Somalia",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.00010395057376197126,
+   "nodata_frac": 0.15596389770507812,
+   "iou": {
+    "e1_unet_s1": 4.825556145345751e-05,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Somalia_60129",
+   "country": "Somalia",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.0030452149193040535,
+   "nodata_frac": 0.1519317626953125,
+   "iou": {
+    "e1_unet_s1": 0.0147025559828093,
+    "e7_deeplab_s1": 0.0
+   },
+   "example": null
+  },
+  {
+   "id": "Somalia_94102",
+   "country": "Somalia",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.052593636062313556,
+   "nodata_frac": 0.07928466796875,
+   "iou": {
+    "e1_unet_s1": 0.6053232807859265,
+    "e7_deeplab_s1": 0.5715624099164024
+   },
+   "example": null
+  },
+  {
+   "id": "Spain_337094",
+   "country": "Spain",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.09950163323869707,
+   "nodata_frac": 0.000335693359375,
+   "iou": {
+    "e1_unet_s1": 0.4313990621134095,
+    "e7_deeplab_s1": 0.3920016601446697
+   },
+   "example": null
+  },
+  {
+   "id": "Spain_4915752",
+   "country": "Spain",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.0292376243667216,
+   "nodata_frac": 6.103515625e-05,
+   "iou": {
+    "e1_unet_s1": 0.5479891978687687,
+    "e7_deeplab_s1": 0.804559877776472
+   },
+   "example": null
+  },
+  {
+   "id": "Spain_7370579",
+   "country": "Spain",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.26726325631093895,
+   "nodata_frac": 0.000377655029296875,
+   "iou": {
+    "e1_unet_s1": 0.621222366710013,
+    "e7_deeplab_s1": 0.6156476456379207
+   },
+   "example": null
+  },
+  {
+   "id": "Sri-Lanka_14484",
+   "country": "Sri-Lanka",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.16751503135573131,
+   "nodata_frac": 0.11493301391601562,
+   "iou": {
+    "e1_unet_s1": 0.100490867864351,
+    "e7_deeplab_s1": 0.1333317157207677
+   },
+   "example": null
+  },
+  {
+   "id": "Sri-Lanka_551926",
+   "country": "Sri-Lanka",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.07476806640625,
+   "nodata_frac": 0.0,
+   "iou": {
+    "e1_unet_s1": 0.4913396842315635,
+    "e7_deeplab_s1": 0.579186538288491
+   },
+   "example": null
+  },
+  {
+   "id": "Sri-Lanka_63307",
+   "country": "Sri-Lanka",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.026721954345703125,
+   "nodata_frac": 0.0,
+   "iou": {
+    "e1_unet_s1": 0.278277109840084,
+    "e7_deeplab_s1": 0.0396701265462818
+   },
+   "example": null
+  },
+  {
+   "id": "USA_430764",
+   "country": "USA",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.05889668379511477,
+   "nodata_frac": 2.6702880859375e-05,
+   "iou": {
+    "e1_unet_s1": 0.4806144241826844,
+    "e7_deeplab_s1": 0.446919766871834
+   },
+   "example": null
+  },
+  {
+   "id": "USA_595451",
+   "country": "USA",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.07832193975646229,
+   "nodata_frac": 3.0517578125e-05,
+   "iou": {
+    "e1_unet_s1": 0.2855644593022303,
+    "e7_deeplab_s1": 0.298586663461043
+   },
+   "example": null
+  },
+  {
+   "id": "USA_655230",
+   "country": "USA",
+   "group": "leftover",
+   "has_s2": true,
+   "water_frac": 0.004368078312586551,
+   "nodata_frac": 5.7220458984375e-05,
+   "iou": {
+    "e1_unet_s1": 0.3401688781664656,
+    "e7_deeplab_s1": 0.342378752886836
+   },
+   "example": null
+  }
+ ],
+ "e1_groups": {
+  "Bolivia": {
+   "n_chips": 15,
+   "iou": 0.6908587970168673
+  },
+  "Leftover": {
+   "n_chips": 30,
+   "iou": 0.5405280072368891
+  },
+  "All": {
+   "n_chips": 45,
+   "iou": 0.5913580620398347
+  }
+ },
+ "selection_rule": ", fixed before any score was computed (`select` runs before `score` and reads labels only):\n- Bolivia A: the Bolivia chip with the largest water share (label water / valid label pixels).\n- Bolivia B: the Bolivia chip whose water share is closest to the Bolivia median.\n- Other country: the leftover chip with the largest water share (leftover chips are never from Bolivia).\n- Not flooded: among leftover chips with < 0.5% water and < 20% NoData, one drawn with random.Random(0)."
+}

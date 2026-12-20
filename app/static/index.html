@@ -84,6 +84,10 @@
 </section>
 <section id="try">
 <h2 data-i18n="try.01">Try the model</h2>
+<div aria-label="Chip source" class="event-tabs src-tabs" data-i18n-attr="aria-label=attr.051" id="src-tabs" role="tablist">
+<button aria-selected="true" data-i18n="try.27" data-src="test" role="tab" type="button">Test chips (30)</button>
+<button aria-selected="false" data-i18n="try.28" data-src="unseen" role="tab" type="button">Never seen (45)</button>
+</div>
 <div class="ex-cards" id="try-examples"></div>
 <div class="workbench result-card">
 <div class="wb-head">
@@ -92,6 +96,7 @@
 <div class="big-num" id="pred-iou">–</div>
 <span class="big-lab" data-i18n="try.22"><span class="term" data-term="iou">IoU</span> · matches the answer key</span>
 <p class="wb-small" id="pred-small"></p>
+<p class="unseen-dry hidden" id="pred-dry"></p>
 </div>
 <div class="run">
 <label class="run-lab" for="exp-select" data-i18n="try.23">Model</label>
@@ -106,12 +111,14 @@
 <figure><div class="img-box"><img alt="Hand label" data-i18n-attr="alt=attr.008" id="im-label"/></div><figcaption data-i18n="try.12">Answer key (drawn by people)</figcaption></figure>
 </div>
 <p class="msg" id="try-msg" role="status"></p>
+<p class="note hidden" id="unseen-summary"></p>
 <div class="compare hidden" id="compare"></div>
 <details class="tech"><summary data-i18n="tech.01">Technical details</summary>
 <p class="note" data-i18n="try.02">These are the 30 held-out Sen1Floods11 test chips (512 × 512 px, 10 m). None were seen in
       training. Pick one, choose a model, and the server runs its three-seed ensemble live on the GPU,
       then scores the result against the hand-drawn label.</p>
 <p class="meta" id="chip-meta"></p>
+<p class="note hidden" data-i18n="try.26" id="unseen-rule">The four never-seen examples were chosen from the answer keys only, before any score was computed: the Bolivia chip with the most water, the one closest to Bolivia's median water, the leftover chip with the most water, and a random dry leftover chip. Scores are shown as they came.</p>
 <div class="pred hidden" id="pred">
 <p class="result-say" id="pred-say"></p>
 <div class="panels">
@@ -194,13 +201,6 @@
 </div>
 </details>
 </details>
-</div>
-<div class="unseen" id="unseen">
-<h3 class="h2gap" data-i18n="try.24">Chips the model has never seen</h3>
-<p class="lead" data-i18n="try.25">Sen1Floods11 chips that were never used to train, choose or test the model: the whole Bolivia event, which the dataset holds out, and leftover chips from other countries.</p>
-<div class="unseen-cards" id="unseen-cards"></div>
-<p class="note" id="unseen-summary"></p>
-<p class="note" data-i18n="try.26">The four chips were chosen from the answer keys only, before any score was computed: the Bolivia chip with the most water, the one closest to Bolivia's median water, the leftover chip with the most water, and a random dry leftover chip. Scores are shown as they came.</p>
 </div>
 </section>
 <!-- ------------------------------------------------------- real floods -->

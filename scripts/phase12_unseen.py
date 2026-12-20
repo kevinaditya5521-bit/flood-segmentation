@@ -3,7 +3,7 @@
     python scripts/phase12_unseen.py fetch    # Bolivia (all) + up to 30 leftover chips -> data/unseen/ + manifest.json
     python scripts/phase12_unseen.py select   # the 4 web examples, from the LABELS only (rule below)
     python scripts/phase12_unseen.py score    # E1, E7, Otsu VH -> outputs/unseen/*.csv
-    python scripts/phase12_unseen.py web      # small PNGs + app/static/assets/unseen.json for the 4 examples
+    python scripts/phase12_unseen.py chips    # app/static/assets/unseen_chips.json: the 45 chips for "Try the model"
 
 Chips:
 - Bolivia: every hand-labelled Bolivia chip. Sen1Floods11 holds this whole event out of its splits.
@@ -218,5 +218,27 @@ def web() -> None:
     print(f"{len(cards)} cards, assets {mb:.2f} MB")
 
 
+def web_chips() -> None:
+    """The 45 chips as a chip list for the website (same fields as assets/chips.json, plus group and example)."""
+    import pandas as pd
+    man = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+    sel = json.loads((RES / "selection.json").read_text(encoding="utf-8"))
+    pc = pd.read_csv(RES / "per_chip.csv")
+    ex = {e["chip"]: e["key"] for e in sel["examples"]}
+    chips = []
+    for group, ids in (("bolivia", man["bolivia"]), ("leftover", man["leftover"])):
+        for cid in ids:
+            w, nd = water_share(read_label(cid))
+            iou = {m: (None if pd.isna(v) else float(v)) for m, v in
+                   pc[pc.chip == cid].set_index("model")["iou"].rename({"E1": "e1_unet_s1", "E7": "e7_deeplab_s1"}).items() if m != "Otsu VH"}
+            chips.append({"id": cid, "country": cid.split("_")[0], "group": group, "has_s2": (OUT / "S2Hand" / f"{cid}_S2Hand.tif").exists(),
+                          "water_frac": w, "nodata_frac": nd, "iou": iou, "example": ex.get(cid)})
+    g = pd.read_csv(RES / "groups.csv")
+    summary = {r.group: {"n_chips": int(r.n_chips), "iou": float(r.iou)} for r in g[g.model == "E1"].itertuples()}
+    dest = REPO / "app" / "static" / "assets" / "unseen_chips.json"
+    dest.write_text(json.dumps({"chips": chips, "e1_groups": summary, "selection_rule": sel["rule"]}, indent=1), encoding="utf-8")
+    print(dest, len(chips), "chips")
+
+
 if __name__ == "__main__":
-    {"fetch": fetch_chips, "select": select, "score": score, "web": web}[sys.argv[1] if len(sys.argv) > 1 else "fetch"]()
+    {"fetch": fetch_chips, "select": select, "score": score, "web": web, "chips": web_chips}[sys.argv[1] if len(sys.argv) > 1 else "fetch"]()

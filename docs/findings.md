@@ -1337,7 +1337,13 @@ TP/FP/FN are summed over the chips of each row; NoData is ignored.
 
 - On the dry chip (Paraguay_36015, no water in its label), E1 marks 7.1% of the pixels as water. Its IoU is 0 by definition and means nothing there; the website says so.
 - Ghana_866994, the leftover chip with the most water, has 55% NoData. The rule does not filter NoData for this card, so it was kept.
-- The website shows the four cards under "Try the model" with radar VH, true colour, answer key and E1 prediction (static PNGs, 0.26 MB) and the scores as they came.
+- **Website.** "Try the model" has a chip-source switch: "Test chips (30)", the default, or "Never seen (45)".
+  - Never seen shows the four examples as small cards with a badge ("Bolivia — whole event held out" or "Leftover chip").
+  - The result panel, models E1–E7, Run and Compare all work exactly as for the test chips: the server now also serves the chips listed in `data/unseen/manifest.json`.
+  - "See all chips" lists all 45 chips in two groups (Bolivia 15, leftover 30).
+  - The dry chip also shows the share of pixels wrongly marked as water.
+  - A one-line E1 summary sits under the panel. The selection rule is under Technical details.
+  - The earlier stacked large cards and their PNGs were removed.
 
 **Limits.**
 - 45 chips; Bolivia is a single event.

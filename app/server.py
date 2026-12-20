@@ -37,6 +37,7 @@ from src.viz.plots import s2_rgb
 
 STATIC = REPO / "app" / "static"
 DATA_ROOT = REPO / "data" / "work"
+UNSEEN_ROOT = REPO / "data" / "unseen"     # Phase 12: Bolivia + leftover chips never seen by the models
 MAX_UPLOAD_PX = 6000          # longest side of an uploaded raster
 MAX_UPLOAD_MB = 400
 DISPLAY_PX = 1400             # uploaded results are thinned to this for the browser
@@ -74,8 +75,24 @@ def test_chips() -> dict:
     return {r.chip_id: r for r in load_split(DATA_ROOT, "test")}
 
 
+@lru_cache(maxsize=1)
+def unseen_chips() -> dict:
+    """Chips listed in data/unseen/manifest.json (scripts/phase12_unseen.py); empty if they were not fetched."""
+    from src.data.io import ChipRecord, country_from_chip_id
+    man = UNSEEN_ROOT / "manifest.json"
+    if not man.exists():
+        return {}
+    ids = json.loads(man.read_text(encoding="utf-8"))
+    out = {}
+    for cid in ids.get("bolivia", []) + ids.get("leftover", []):
+        s1, lab, s2 = (UNSEEN_ROOT / k / f"{cid}_{k}.tif" for k in ("S1Hand", "LabelHand", "S2Hand"))
+        if s1.exists() and lab.exists():
+            out[cid] = ChipRecord(chip_id=cid, country=country_from_chip_id(cid), s1=s1, label=lab, s2=s2 if s2.exists() else None)
+    return out
+
+
 def get_chip(chip_id: str):
-    chip = test_chips().get(chip_id)   # lookup in a fixed list: ids never become paths directly
+    chip = test_chips().get(chip_id) or unseen_chips().get(chip_id)   # fixed lists: ids never become paths directly
     if chip is None:
         raise HTTPException(404, f"unknown test chip {chip_id!r}")
     return chip
@@ -99,12 +116,13 @@ def _scores(mask: np.ndarray, label: np.ndarray) -> dict:
     valid = (label >= 0) & (mask != MASK_NODATA)
     p, t = (mask == 1) & valid, (label == 1) & valid
     tp, fp, fn = int((p & t).sum()), int((p & ~t).sum()), int((~p & t).sum())
+    tn = int((~p & ~t & valid).sum())
 
     def r(a, b):
         return a / b if b else None
 
     return {"iou": r(tp, tp + fp + fn), "precision": r(tp, tp + fp), "recall": r(tp, tp + fn),
-            "tp": tp, "fp": fp, "fn": fn}
+            "tp": tp, "fp": fp, "fn": fn, "tn": tn, "false_water_frac": r(fp, fp + tn)}
 
 
 # --------------------------------------------------------------------------- API

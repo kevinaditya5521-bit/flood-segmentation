@@ -247,7 +247,7 @@ function renderChipList() {
   if (sort === "hard") list.sort((a, b) => (e1(a) ?? 2) - (e1(b) ?? 2));
   if (sort === "id") list.sort((a, b) => a.id.localeCompare(b.id));
   const box = $("chip-list");
-  box.replaceChildren(...list.map((c) => {
+  const button = (c) => {
     const b = el("button", { class: "chip", role: "option", "aria-selected": String(state.chip?.id === c.id), title: c.id });
     const img = el("img", { alt: _t("{id} thumbnail", { id: c.id }), loading: "lazy" });
     img.src = `/api/chips/${encodeURIComponent(c.id)}/thumb.png`;
@@ -256,7 +256,16 @@ function renderChipList() {
     b.appendChild(el("span", {}, _t("{country} · {pct} water", { country: c.country, pct: pct(c.water_frac) })));
     b.onclick = () => selectChip(c);
     return b;
-  }));
+  };
+  if (isUnseen()) {
+    const groups = [["bolivia", "Bolivia ({n})"], ["leftover", "Leftover chips ({n})"]];
+    box.replaceChildren(...groups.flatMap(([k, t]) => {
+      const part = list.filter((c) => c.group === k);
+      return part.length ? [el("p", { class: "chip-group" }, _t(t, { n: part.length })), ...part.map(button)] : [];
+    }));
+  } else {
+    box.replaceChildren(...list.map(button));
+  }
 }
 
 async function selectChip(c) {
@@ -271,6 +280,7 @@ async function selectChip(c) {
   $("compare").classList.add("hidden");
   ["im-vh", "im-rgb", "im-label", "im-overlay"].forEach((id) => $(id).removeAttribute("src"));
   $("pred-iou").textContent = "–"; $("pred-small").textContent = ""; $("pred-model").textContent = "";
+  $("pred-dry").classList.add("hidden");
   document.querySelectorAll("#try-examples .ex-card").forEach((b) => b.classList.toggle("selected", b.dataset.chip === c.id));
   fillExpSelect();
   setMsg("try-msg", _t("Loading chip…"));
@@ -318,6 +328,10 @@ async function onRun() {
     $("pred").classList.remove("hidden");
     const s = r.scores;
     $("pred-iou").textContent = s.iou == null ? "–" : pct(s.iou);
+    const dry = isUnseen() && state.chip && state.chip.water_frac < 0.005;
+    $("pred-dry").classList.toggle("hidden", !dry);
+    if (dry) $("pred-dry").replaceChildren(el("span", {}, _t("pixels wrongly marked as water: {x}", { x: pct(s.false_water_frac, 1) })),
+      el("span", { class: "note" }, _t("IoU is not meaningful: the answer key has almost no water.")));
     $("pred-model").textContent = _tx((state.results.experiments.find((e) => e.id === exp) || {}).label || exp);
     $("pred-small").replaceChildren(...[["precision", _t("Precision"), pct(s.precision)], ["recall", _t("Recall"), pct(s.recall)], [null, _t("Water area"), km2(r.water_km2, 2)]]
       .flatMap(([k, t, v], i) => [i ? document.createTextNode(" · ") : null, k ? termSpan(t, k) : document.createTextNode(t), document.createTextNode(` ${v}`)].filter(Boolean)));
@@ -1286,51 +1300,55 @@ function pickCard({ kicker, title, story, tone, data, onClick }) {
   return b;
 }
 
-// chips never seen by the model (Phase 12): static images and scores from scripts/phase12_unseen.py
-async function setupUnseen() {
-  const d = await fetch("assets/unseen.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (!d) { $("unseen").classList.add("hidden"); return; }
-  const fig = (src, cap) => {
-    const f = el("figure");
-    const b = el("div", { class: "img-box" }); b.appendChild(el("img", { src, alt: cap, loading: "lazy" }));
-    f.appendChild(b); f.appendChild(el("figcaption", {}, cap)); return f;
-  };
-  $("unseen-cards").replaceChildren(...d.cards.map((c) => {
-    const card = el("article", { class: "result-card unseen-card" });
-    const head = el("div", { class: "unseen-head" });
-    head.appendChild(el("span", { class: "badge" }, c.group === "bolivia" ? _t("Bolivia — whole event held out") : _t("Leftover Sen1Floods11 chip")));
-    if (c.dry) head.appendChild(el("span", { class: "badge dry" }, _t("Not flooded")));
-    head.appendChild(el("span", { class: "unseen-id" }, `${c.chip} · ${_t("{water} water in the answer key", { water: pct(c.water, 1) })}`));
-    card.appendChild(head);
-    const row = el("div", { class: "panels four" });
-    [["vh", "Radar VH"], ["rgb", "Optical, true colour"], ["label", "Answer key (blue = water, grey = unknown)"], ["e1", "E1 prediction (blue = water)"]]
-      .forEach(([k, cap]) => row.appendChild(fig(c.images[k], _t(cap))));
-    card.appendChild(row);
-    const s = c.e1, line = el("p", { class: "unseen-scores" });
-    line.appendChild(termSpan("IoU", "iou")); line.appendChild(document.createTextNode(` ${s.iou == null ? "–" : pct(s.iou)} · `));
-    line.appendChild(termSpan(_t("Precision"), "precision")); line.appendChild(document.createTextNode(` ${s.precision == null ? "–" : pct(s.precision)} · `));
-    line.appendChild(termSpan(_t("Recall"), "recall")); line.appendChild(document.createTextNode(` ${s.recall == null ? "–" : pct(s.recall)}`));
-    card.appendChild(line);
-    if (c.dry) {
-      card.appendChild(el("p", { class: "unseen-dry" }, _t("pixels wrongly marked as water: {x}", { x: pct(s.false_water_frac, 1) })));
-      card.appendChild(el("p", { class: "note" }, _t("IoU is not meaningful here: the answer key has almost no water.")));
-    }
-    return card;
-  }));
-  const g = d.e1_groups, e1 = (state.results?.experiments || []).find((e) => e.id === "e1_unet_s1");
-  $("unseen-summary").textContent = _t("All unseen chips with E1: IoU {all} ({n} chips); Bolivia {bol} ({nb}); leftover {left} ({nl}). On our test chips: {test}.", {
-    all: fmt(g.All.iou), n: g.All.n_chips, bol: fmt(g.Bolivia.iou), nb: g.Bolivia.n_chips, left: fmt(g.Leftover.iou), nl: g.Leftover.n_chips,
-    test: e1 ? fmt(e1.test_iou) : "0.519" });
-}
+// Never-seen chips (Phase 12): chosen from the answer keys only, before any score (scripts/phase12_unseen.py)
+const UNSEEN_EXAMPLES = [
+  { chip: "Bolivia_129334", title: "Bolivia · big flood", story: "A flood the dataset holds out entirely: radar finds most of it." },
+  { chip: "Bolivia_60373", title: "Bolivia · ponding", story: "A typical Bolivia chip: scattered patches of water." },
+  { chip: "Ghana_866994", title: "Other country", story: "A leftover chip from another flood, mostly water." },
+  { chip: "Paraguay_36015", title: "Not flooded", story: "No water in the answer key: does the model stay quiet?" },
+];
+const isUnseen = () => state.source === "unseen";
+const groupBadge = (c) => (c.group === "bolivia" ? _t("Bolivia — whole event held out") : _t("Leftover chip"));
 
 function setupTryExamples() {
   const byId = Object.fromEntries(state.chips.map((c) => [c.id, c]));
-  $("try-examples").replaceChildren(...TRY_EXAMPLES.filter((x) => byId[x.chip]).map((x) =>
-    pickCard({ title: _t(x.title), story: _t(x.story), tone: "blue", data: { "data-chip": x.chip }, onClick: async () => {
-      await selectChip(byId[x.chip]);
-      $("exp-select").value = "e1_unet_s1";
-      await onRun();
-    } })));
+  const list = isUnseen() ? UNSEEN_EXAMPLES : TRY_EXAMPLES;
+  $("try-examples").replaceChildren(...list.filter((x) => byId[x.chip]).map((x) =>
+    pickCard({ kicker: isUnseen() ? groupBadge(byId[x.chip]) : null, title: _t(x.title), story: _t(x.story), tone: "blue",
+      data: { "data-chip": x.chip }, onClick: async () => {
+        await selectChip(byId[x.chip]);
+        $("exp-select").value = "e1_unet_s1";
+        await onRun();
+      } })));
+}
+
+// "Test chips (30)" | "Never seen (45)": the same panel, models and Compare all, on another chip list
+function setSource(src) {
+  if (src === "unseen" && !state.unseen) return;
+  state.source = src;
+  state.chips = src === "unseen" ? state.unseen.chips : state.testChips;
+  document.querySelectorAll("#src-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.src === src)));
+  const sel = $("f-country"), keep = sel.firstElementChild;
+  sel.replaceChildren(keep, ...[...new Set(state.chips.map((c) => c.country))].sort().map((c) => el("option", { value: c }, c)));
+  sel.value = "";
+  ["unseen-summary", "unseen-rule"].forEach((id) => $(id).classList.toggle("hidden", src !== "unseen"));
+  setupTryExamples();
+  renderChipList();
+  const ex = (src === "unseen" ? UNSEEN_EXAMPLES : TRY_EXAMPLES).map((x) => state.chips.find((c) => c.id === x.chip)).find(Boolean);
+  if (ex) selectChip(ex);
+}
+
+async function setupSources() {
+  state.testChips = state.chips;
+  state.source = "test";
+  const d = await fetch("assets/unseen_chips.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d) { $("src-tabs").classList.add("hidden"); return; }
+  state.unseen = d;
+  const g = d.e1_groups, e1 = (state.results?.experiments || []).find((e) => e.id === "e1_unet_s1");
+  $("unseen-summary").textContent = _t("All never-seen chips, E1: IoU {all} ({n} chips) · Bolivia {bol} ({nb}) · leftover chips {left} ({nl}) · our test chips {test}.", {
+    all: fmt(g.All.iou), n: g.All.n_chips, bol: fmt(g.Bolivia.iou), nb: g.Bolivia.n_chips, left: fmt(g.Leftover.iou), nl: g.Leftover.n_chips,
+    test: e1 ? fmt(e1.test_iou) : fmt(0.519) });
+  document.querySelectorAll("#src-tabs button").forEach((b) => { b.onclick = () => setSource(b.dataset.src); });
 }
 
 // Whole-area view of an upload example: full-box E1 maps made offline (scripts/make_whole_area_views.py), same box,
@@ -1474,7 +1492,7 @@ async function boot() {
   ["f-country", "f-s2", "f-sort"].forEach((id) => $(id).addEventListener("change", renderChipList));
   renderChipList();
   setupTryExamples();
-  setupUnseen();
+  setupSources();
   if (state.chips.length) {
     const first = state.chips.find((c) => c.id === TRY_EXAMPLES[0].chip) ||
       [...state.chips].filter((c) => c.has_s2).sort((a, b) => b.water_frac - a.water_frac)[0] || state.chips[0];
