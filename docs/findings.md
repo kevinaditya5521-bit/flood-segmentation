@@ -791,3 +791,19 @@ New flood water against the "before" pass (km²):
 - Neither E6 nor E7 passes the B1 rule, and neither has a mean land IoU ≥ E1 (0.376 and 0.422 vs 0.429), so there
   is **no recommendation to switch**, even after the presentation. E7 is the closest alternative: as good as E1
   on the benchmark and in Indonesia, more stable across seeds, with higher precision and lower recall.
+
+#### Indramayu: standard labels vs without cropland (check, 20 Dec)
+
+The website has always scored Indramayu on the standard labels (it is listed as a cautionary case); this is not a bug.
+Phase 7f's 0.856 / 0.873 / 0.882 are the Demak w1 model without cropland. 90% of the flooded cells (cells ≥ 50%
+cropland) fall on cropland, so the standard label mostly measures planting water. Recomputed with the website's
+prediction (AUC / capture top 20% / AP):
+
+| Model | Labels | CNN | LR | Ensemble 50/50 |
+|---|---|---|---|---|
+| Combined 8 areas (main here) | standard | 0.459 / 0.19 / 0.08 | 0.517 / 0.23 / 0.08 | 0.488 / 0.20 / 0.08 |
+| Combined 8 areas | without cropland | 0.888 / 0.83 / 0.17 | 0.876 / 0.80 / 0.19 | 0.892 / 0.83 / 0.18 |
+| Demak w1 (comparison) | standard | 0.415 / 0.19 / 0.07 | 0.473 / 0.10 / 0.07 | 0.443 / 0.11 / 0.07 |
+| Demak w1 | without cropland | 0.856 / 0.78 / 0.16 | 0.873 / 0.82 / 0.18 | 0.882 / 0.83 / 0.20 |
+
+The web keeps the standard scores (the cautionary label stays) and its note now gives both models' no-cropland figures.
