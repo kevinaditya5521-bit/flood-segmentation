@@ -313,7 +313,18 @@
   "Precision: of everything the model marked as water, the share that really is water.": "Presisi: dari semua yang ditandai model sebagai air, bagian yang benar-benar air.",
   "Recall: of all the real water, the share the model found.": "Recall: dari semua air yang sebenarnya, bagian yang ditemukan model.",
   "flood water": "air banjir",
-  "water": "air"
+  "water": "air",
+  "Bolivia — whole event held out": "Bolivia — seluruh kejadian disisihkan",
+  "Leftover Sen1Floods11 chip": "Chip sisa Sen1Floods11",
+  "Not flooded": "Tidak banjir",
+  "Radar VH": "Radar VH",
+  "Optical, true colour": "Optik warna asli",
+  "Answer key (blue = water, grey = unknown)": "Kunci jawaban (biru = air, abu = tidak tahu)",
+  "E1 prediction (blue = water)": "Prediksi E1 (biru = air)",
+  "{water} water in the answer key": "{water} air di kunci jawaban",
+  "pixels wrongly marked as water: {x}": "piksel yang salah ditandai air: {x}",
+  "IoU is not meaningful here: the answer key has almost no water.": "IoU tidak bermakna di sini: kunci jawaban hampir tanpa air.",
+  "All unseen chips with E1: IoU {all} ({n} chips); Bolivia {bol} ({nb}); leftover {left} ({nl}). On our test chips: {test}.": "Semua chip yang belum pernah dilihat, dengan E1: IoU {all} ({n} chip); Bolivia {bol} ({nb}); chip sisa {left} ({nl}). Di chip test kita: {test}."
  },
  "html": {
   "nav.01": "Pemetaan Banjir",
@@ -636,7 +647,10 @@
   "cw.08": "<li>Radar sulit melihat air di antara bangunan dan di bawah hutan.</li><li>Sawah yang tergenang terlihat seperti air banjir.</li><li>Satu lintasan radar tiap 12 hari bisa melewatkan puncak banjir.</li><li>Sedikit banjir per daerah: selisih di bawah sekitar 0,02 tidak diklaim.</li>",
   "cw.09": "Detail teknis: data, praproses, pelatihan, evaluasi, keterbatasan",
   "foot.01": "COMP6826 Deep Learning · BINUS University",
-  "foot.02": "Data: Sen1Floods11, Copernicus Sentinel-1 &amp; 2"
+  "foot.02": "Data: Sen1Floods11, Copernicus Sentinel-1 &amp; 2",
+  "try.24": "Chip yang belum pernah dilihat model",
+  "try.25": "Chip Sen1Floods11 yang tidak pernah dipakai untuk melatih, memilih, atau menguji model: seluruh kejadian Bolivia, yang memang disisihkan dataset, dan chip sisa dari negara lain.",
+  "try.26": "Keempat chip dipilih hanya dari kunci jawaban, sebelum skor apa pun dihitung: chip Bolivia dengan air terbanyak, chip yang airnya paling dekat ke median Bolivia, chip sisa dengan air terbanyak, dan satu chip sisa kering yang dipilih acak. Skor ditampilkan apa adanya."
  },
  "attr": {
   "attr.001": "Status server model",

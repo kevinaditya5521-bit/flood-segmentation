@@ -1295,3 +1295,50 @@ TP/FP/FN are summed over the chips of each row; NoData is ignored.
   - The approved labels are automatic v3 labels that people accepted, not drawn by hand.
   - Doubtful chips were left out, which may favour easy scenes.
   - The "after" dates are 27–37 days after the flood peaks.
+
+## Phase 12: chips the models have never seen
+
+**Question.** Does the water detector hold up on Sen1Floods11 chips that were never used to train, choose or score any model? No model was retrained.
+
+**Chips** (`scripts/phase12_unseen.py`, data in `data/unseen/`, git-ignored, ~182 MB):
+- **Bolivia:** all 15 hand-labelled chips. Sen1Floods11 holds this event out of its own splits.
+- **Leftover:** hand-labelled chips in the official train/valid/test splits that are not in our `data/work/splits` (160 chips).
+  - The pool has 271 chips; 3 per country were drawn with `random.Random(0)`, giving 30 chips from 10 countries.
+- **Overlap check by chip ID** (in `manifest.json`): Bolivia ∩ ours = ∅, leftover ∩ ours = ∅, and Bolivia ∩ the official splits = ∅.
+- Models: E1 and E7 (3 seeds, threshold 0.5, the case-study path) and Otsu on VH. TP/FP/FN are summed per group; NoData is ignored.
+
+| Group | Chips | Model | IoU | Precision | Recall |
+|---|---|---|---|---|---|
+| Bolivia | 15 | E1 | **0.691** | 0.820 | 0.815 |
+| Bolivia | 15 | E7 | 0.677 | 0.838 | 0.779 |
+| Bolivia | 15 | Otsu VH | 0.384 | 0.405 | 0.877 |
+| Leftover | 30 | E1 | **0.541** | 0.674 | 0.732 |
+| Leftover | 30 | E7 | 0.591 | 0.767 | 0.721 |
+| Leftover | 30 | Otsu VH | 0.208 | 0.222 | 0.767 |
+| All | 45 | E1 | **0.591** | 0.725 | 0.762 |
+| All | 45 | E7 | 0.622 | 0.793 | 0.742 |
+| All | 45 | Otsu VH | 0.255 | 0.271 | 0.808 |
+| Our test set (reference) | 30 | E1 | 0.519 | 0.709 | 0.665 |
+
+**Reading.**
+- E1 scores IoU **0.691** on Bolivia, **0.541** on the leftover chips and **0.591** overall. That is at or above its score on our own test chips (0.519): the detector is not tuned to the chips we tested it on.
+- Bolivia is high partly because it is mostly large open floodwater, which radar sees well.
+- E7 is a little higher overall (0.622 vs 0.591). The leftover set alone favours it more clearly (0.591 vs 0.541), but these are 45 chips, and E1 stays the detection model by the rule fixed earlier.
+- Otsu on VH, at 0.255, is far below both.
+
+**Web examples.** The rule was fixed in the script before any score was computed, and `select` reads only the labels:
+
+| Example | Chip | Water in label | NoData | E1 IoU | Precision | Recall |
+|---|---|---|---|---|---|---|
+| bolivia_a | Bolivia_129334 | 65.9% | 9.3% | 0.869 | 0.926 | 0.934 |
+| bolivia_b | Bolivia_60373 | 6.3% | 24.1% | 0.629 | 0.870 | 0.694 |
+| other | Ghana_866994 | 90.2% | 55.2% | 0.616 | 0.872 | 0.677 |
+| dry | Paraguay_36015 | 0.0% | 0.0% | 0.000 | 0.000 | – |
+
+- On the dry chip (Paraguay_36015, no water in its label), E1 marks 7.1% of the pixels as water. Its IoU is 0 by definition and means nothing there; the website says so.
+- Ghana_866994, the leftover chip with the most water, has 55% NoData. The rule does not filter NoData for this card, so it was kept.
+- The website shows the four cards under "Try the model" with radar VH, true colour, answer key and E1 prediction (static PNGs, 0.26 MB) and the scores as they came.
+
+**Limits.**
+- 45 chips; Bolivia is a single event.
+- The leftover chips come from the same events as our training chips (other tiles of the same floods), so they test new tiles, not new floods. Only Bolivia is a new flood.
