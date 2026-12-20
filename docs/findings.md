@@ -986,3 +986,83 @@ Figures: `outputs/figures/mmflood/<scene>_radar_e1_ems.png`. Numbers: `outputs/m
 - **At 20 m**, E1 and E7 again collapse, to a mean of 0.098 and 0.109, while Otsu holds at 0.390.
 
 Numbers: `outputs/mmflood/results_large.csv`. Run: `python scripts/phase10_mmflood.py --set large`.
+
+## Phase 11: Indonesian water labels (draft)
+
+**Purpose.** A small Indonesian benchmark in the style of the Sen1Floods11 hand labels, for scoring only, never for training. No model was retrained.
+
+**How.** `scripts/indo_labels.py` (dates → chips → fetch → label) and `scripts/eval_indo_labels.py`. Every rule was fixed in the script's docstring before any model was run.
+- **Dates.**
+  - Each condition needs an S1 GRD IW scene (VV + VH) and an S2 L2A scene at most 2 days apart. The limit was never relaxed.
+  - "During/after" is the pair closest to the flood peak. "Before" is the latest pair at most a year earlier, on the same S1 relative orbit.
+  - Scenes already on disk were checked first:
+    - Demak "after" (S1 20 Apr 2024 22:17 UTC, S2 22 Apr 02:59 UTC, 1.2 days apart) is **reused** from `data/indonesia/demak_2024`. Its cloud shadow comes from the SCL of the same acquisition (new).
+    - The other Demak pairs on disk are 3–6 days apart.
+    - South Kalimantan's S2 on disk lacks B11/B12.
+    - Cirebon has no S2 on disk.
+  - Everything else is new, from Earth Engine.
+- **Chips.**
+  - 512 × 512 px at 10 m, on a 5120 m UTM grid; the same place on both dates.
+  - Each chip has under 20% cloud and shadow (SCL) on both dates and under 50% JRC permanent water.
+  - Three "water" chips: the most S2 water on cropland, wetland or river banks, among cells with 3–60% water. One "almost dry" chip with under 1% water. Chips are at least 10 km apart.
+  - E1 was never used to choose.
+- **Two refinements after the first chip run, before any model:**
+  - Cirebon and South Kalimantan had no cell clear on both picked dates. So the two dates are chosen jointly: the first combination, closest to the peak and then the most recent before, with at least 4 cells clear on both.
+  - If fewer than 3 cells had 3–60% water, cells with ≥ 1% water fill the remaining water chips.
+- **First label, from S2 only (no radar).**
+  - Water = MNDWI (B3, B11) > 0 and NDVI < 0.2; MNDWI > 0 follows Xu (2006), and NDVI < 0.2 drops vegetation.
+  - SCL cloud, shadow, cirrus or missing data, plus s2cloudless > 50 for the reused L1C scene, become NoData (−1).
+  - LabelHand format: 1 water, 0 not water, −1 NoData.
+- **Review material:**
+  - `outputs/indo_labels/review/`: one 4-panel PNG per chip and condition (true colour, B12-B8-B4, VH −25..−5 dB, label) and one before-vs-after PNG per area.
+  - `data/indo_labels/` (git-ignored): labels, S2 and S1 GeoTIFFs and `README_QGIS.md`.
+
+**Dates used.**
+
+| Area | Condition | S1 (UTC) | S2 | Gap | Orbit | Source | Days from peak | Chips |
+|---|---|---|---|---|---|---|---|---|
+| Demak | before | 2023-12-22 | 2023-12-24 | 2 d | 76 desc | new | -83 | 4 |
+| Demak | during/after | 2024-04-20 | 2024-04-22 | 1.2 d | 76 desc | reused | +37 | 4 |
+| Cirebon | before | 2024-10-26 | 2024-10-27 | 1 d | 25 asc | new | -83 | 2 |
+| Cirebon | during/after | 2025-02-23 | 2025-02-24 | 1 d | 25 asc | new | +37 | 2 |
+| South Kalimantan | before | 2020-06-06 | 2020-06-04 | 2 d | 105 desc | new | -228 | 3 |
+| South Kalimantan | during/after | 2021-02-13 | 2021-02-14 | 1 d | 105 desc | new | +27 | 3 |
+
+Peaks used: Demak 16 Mar 2024, Cirebon 18 Jan 2025, South Kalimantan 18 Jan 2021. The during/after scenes are 27–37 days after the peak, the first pairs clear enough. They show receding water, not the peak.
+
+**Chips:** Demak 4 (3 water, 1 dry), Cirebon 2 (water), South Kalimantan 3 (water). The cloud rule left too few cells clear on both dates for four chips (6 and 7 cells), so Cirebon and South Kalimantan have fewer; the rule was not relaxed.
+
+### PROVISIONAL — labels not yet checked by a person
+
+| Area | Condition | Model | IoU | Precision | Recall |
+|---|---|---|---|---|---|
+| Cirebon | before | E1 | 0.010 | 0.013 | 0.051 |
+| Cirebon | before | Otsu VH | 0.002 | 0.002 | 0.612 |
+| Cirebon | during/after | E1 | 0.138 | 0.335 | 0.190 |
+| Cirebon | during/after | Otsu VH | 0.063 | 0.069 | 0.398 |
+| Demak | before | E1 | 0.032 | 0.546 | 0.033 |
+| Demak | before | Otsu VH | 0.123 | 0.147 | 0.432 |
+| Demak | during/after | E1 | 0.353 | 0.468 | 0.589 |
+| Demak | during/after | Otsu VH | 0.059 | 0.060 | 0.793 |
+| South Kalimantan | before | E1 | 0.067 | 0.358 | 0.076 |
+| South Kalimantan | before | Otsu VH | 0.024 | 0.025 | 0.594 |
+| South Kalimantan | during/after | E1 | 0.350 | 0.505 | 0.532 |
+| South Kalimantan | during/after | Otsu VH | 0.241 | 0.275 | 0.661 |
+| **All chips** | | E1 | 0.194 | 0.468 | 0.249 |
+| **All chips** | | Otsu VH | 0.088 | 0.095 | 0.537 |
+
+**Reading (provisional).**
+- During/after, E1 scores IoU 0.35 in Demak and South Kalimantan and 0.14 in Cirebon. Its precision (0.34–0.51) is well above Otsu's (0.06–0.28).
+- Before the floods, E1's IoU is near zero. The labels there hold a lot of "water" (Demak chip 1: 33%) that E1 does not see.
+  - Looking at the review PNGs, much of that is probably wet or newly planted rice fields and dark soil passing MNDWI > 0, not open water.
+  - So these before-flood numbers mostly measure the label rule, not E1.
+- Otsu VH marks most of each chip as water (precision ≤ 0.15 before the floods). On 512 px chips with little water, a single dark-pixel threshold does not work.
+
+**Limits.**
+- The labels are automatic and not yet corrected. They become usable as a benchmark only after a person checks them in QGIS (`README_QGIS.md`); then rerun `python scripts/eval_indo_labels.py`, which reports which labels changed.
+- The MNDWI/NDVI thresholds can be wrong in vegetated rice fields, both ways: young paddy under water may have NDVI > 0.2 and be missed, and wet soil may pass MNDWI > 0.
+- The reused Demak scene is L1C (top of atmosphere), while the others are L2A (surface reflectance), so MNDWI is not quite comparable. Its water share in the label (0.9% on chip 1) is lower than the L2A estimate used to pick the chip (3.4%).
+- S1 and S2 are up to 2 days apart, and water can change in that time.
+- 9 chips, only 2–4 per area, and none at the flood peak.
+
+Numbers: `outputs/indo_labels/scores.csv`, `scores_by_group.csv`. Manifest with every date, image ID, gap and reuse: `data/indo_labels/manifest.json`.
