@@ -388,3 +388,28 @@ td.num { white-space: nowrap; }
 }
 .two-col > div { min-width: 0; }
 .two-col > div > div { overflow-x: auto; }
+
+/* chosen examples: three cards per feature */
+.ex-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 8px 0 22px; }
+.ex-card { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow); }
+.ex-card h3 { font-family: var(--serif); font-weight: 400; font-size: 1.45rem; margin: 0; }
+.ex-card .ex-sub { margin: 0; color: var(--blue); font-weight: 650; font-size: .92rem; }
+.ex-card .ex-story { margin: 2px 0 4px; flex: 1; }
+.ex-card .ex-small { margin: 0 0 8px; color: var(--ink-2); font-size: .82rem; }
+.ex-card button { align-self: flex-start; }
+details.all-list { margin: 22px 0 0; }
+details.all-list .chip-list { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); max-height: 520px; }
+details.all-list .map-tools { margin: 4px 0 6px; }
+#rg-dl { margin: 14px 0 4px; }
+
+/* one result-card style for detection and prediction: big number(s), then what it means */
+.result-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 36px; margin: 0 0 18px; }
+.result-num { display: flex; flex-direction: column; }
+.result-num .big-num, .result-card .big-num { font-family: var(--serif); font-size: 3rem; line-height: 1; color: var(--blue); }
+.big-num.accent { color: var(--brick); }
+.result-num .big-lab { color: var(--ink-2); font-size: .92rem; margin-top: 6px; }
+.result-say { flex: 1 1 320px; margin: 0; font-size: 1.02rem; max-width: 60ch; }
+#rg-body.result-card { margin-top: 16px; }
+@media (max-width: 980px) { .ex-cards { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .page table { display: block; overflow-x: auto; max-width: 100%; } }

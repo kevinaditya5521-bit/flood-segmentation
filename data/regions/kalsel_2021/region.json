@@ -1,0 +1,27 @@
+{
+  "title": "South Kalimantan (January 2021): Martapura and Riam Kiwa lowland flood",
+  "short": "South Kalimantan Jan 2021",
+  "group": "Kalimantan",
+  "bbox": [114.47, -3.62, 114.92, -3.17],
+  "flood_date": "2021-01-21",
+  "flood_acq_utc": "2021-01-20T22:00",
+  "flood_acq_local": "2021-01-21 06:00 WITA",
+  "before_date": "2021-01-09",
+  "before_acq_utc": "2021-01-08T22:00",
+  "timezone": "WITA (UTC+8)",
+  "orbit": "DESCENDING",
+  "relative_orbit": 105,
+  "platform": "Sentinel-1A",
+  "source": "The South Kalimantan case study's scenes (data/indonesia/kalsel_2021): Sentinel-1 GRD track 105 (descending) via Google Earth Engine; Copernicus DEM GLO-30, MERIT Hydro, ESA WorldCover 2021, JRC GSW 1.4 (terrain and JRC downloaded 2026-12-20).",
+  "flood_reports": "The province's worst flood in decades: 11 of 13 regencies and cities flooded, peaking around 10-19 Jan 2021 (Wikipedia; ReliefWeb sitrep 4, 21 Jan 2021).",
+  "verified": true,
+  "verification": "Same scenes and dates as the South Kalimantan case study (Phase 7c).",
+  "notes": "Cross-island test: a new island for the models, with no flood history of its own, so the combined model of 8 Java areas is the main model. Phase 8b scored it on the case study's radar flood map (no HAND filter): Ensemble AUC 0.878 against 0.817 for the Demak w1 model. This page uses the area pipeline (HAND filter, 50% of a cell), so its numbers can differ slightly.",
+  "trained_here": false,
+  "files": {
+    "s1_flood": "../../indonesia/kalsel_2021/kalsel_2021_during_s1.tif",
+    "s1_before": "../../indonesia/kalsel_2021/kalsel_2021_before_s1.tif",
+    "terrain": "../../indonesia/kalsel_2021/kalsel_2021_terrain30m.tif",
+    "jrc": "../../indonesia/kalsel_2021/kalsel_2021_jrc.tif"
+  }
+}

@@ -151,19 +151,7 @@
 <p class="sub" data-i18n="try.02">These are the 30 held-out Sen1Floods11 test chips (512 × 512 px, 10 m). None were seen in
       training. Pick one, choose a model, and the server runs its three-seed ensemble live on the GPU,
       then scores the result against the hand-drawn label.</p>
-<div class="try-grid">
-<div class="picker">
-<div class="filters">
-<label><span data-i18n="try.03">Country</span> <select id="f-country"><option data-i18n="try.opt1" value="">All</option></select></label>
-<label class="check"><input id="f-s2" type="checkbox"/> <span data-i18n="try.04">has optical</span></label>
-<label><span data-i18n="try.05">Sort</span> <select id="f-sort">
-<option data-i18n="try.opt2" value="water">most water</option>
-<option data-i18n="try.opt3" value="hard">hardest for radar</option>
-<option data-i18n="try.opt4" value="id">name</option>
-</select></label>
-</div>
-<div aria-label="Test chips" class="chip-list" data-i18n-attr="aria-label=attr.003" id="chip-list" role="listbox"></div>
-</div>
+<div class="ex-cards" id="try-examples"></div>
 <div class="workbench">
 <div class="wb-head">
 <div>
@@ -182,6 +170,7 @@
 <figure><div class="img-box"><img alt="Hand label" data-i18n-attr="alt=attr.008" id="im-label"/></div><figcaption data-i18n="try.12">Hand label (ground truth)</figcaption></figure>
 </div>
 <div class="pred hidden" id="pred">
+<div class="result-head"><div class="result-num"><span class="big-num" id="pred-iou">–</span><span class="big-lab" data-i18n="try.22"><span class="term" data-term="iou">IoU</span> against the hand label</span></div><p class="result-say" id="pred-say"></p></div>
 <div class="panels">
 <figure><div class="img-box"><img alt="Predicted water over radar" data-i18n-attr="alt=attr.009" id="im-overlay"/></div><figcaption data-i18n="try.13">Predicted water on radar</figcaption></figure>
 <figure><div class="img-box"><img alt="Water probability" data-i18n-attr="alt=attr.010" id="im-prob"/></div><figcaption data-i18n="try.14">Water probability <span aria-hidden="true" class="ramp"></span></figcaption></figure>
@@ -199,12 +188,28 @@
 <div class="compare hidden" id="compare"></div>
 <p class="msg" id="try-msg" role="status"></p>
 </div>
+<details class="tech all-list" id="all-chips"><summary data-i18n="try.21">See all chips</summary>
+<div class="picker">
+<div class="filters">
+<label><span data-i18n="try.03">Country</span> <select id="f-country"><option data-i18n="try.opt1" value="">All</option></select></label>
+<label class="check"><input id="f-s2" type="checkbox"/> <span data-i18n="try.04">has optical</span></label>
+<label><span data-i18n="try.05">Sort</span> <select id="f-sort">
+<option data-i18n="try.opt2" value="water">most water</option>
+<option data-i18n="try.opt3" value="hard">hardest for radar</option>
+<option data-i18n="try.opt4" value="id">name</option>
+</select></label>
 </div>
+<div aria-label="Test chips" class="chip-list" data-i18n-attr="aria-label=attr.003" id="chip-list" role="listbox"></div>
+</div>
+</details>
 </section>
 <!-- ------------------------------------------------------------- upload -->
 <section class="band" id="upload">
 <h2 data-i18n="upload.01">Map water in your own scene</h2>
 <p class="answer" data-i18n="upload.09">Have your own satellite image? Upload it, and we map the water.</p>
+<div class="ex-cards" id="up-examples"></div>
+<p class="note" data-i18n="upload.14">Indonesian images have no answer key, so the result is the water area, not an accuracy. Accuracy is measured in "Try the model" above.</p>
+<h3 class="h3gap" data-i18n="upload.15">Or upload your own image</h3>
 <div class="up-grid">
 <div>
 <label class="drop" id="drop" tabindex="0">
@@ -212,10 +217,6 @@
 <span class="drop-main" data-i18n="upload.03">Drop a .tif here or click to choose</span>
 <span class="drop-sub" data-i18n="upload.04">Processed on this laptop; nothing is uploaded to the internet.</span>
 </label>
-<div class="sample-row">
-<button class="primary big" data-i18n="upload.10" id="sample-btn">Try the Demak example</button>
-<p class="note" data-i18n="upload.05">Radar, 9 Feb 2024, the day after breach 1.</p>
-</div>
 <p class="msg up-status" id="up-msg" role="status"></p>
 <details class="tech"><summary data-i18n="tech.01">Technical details</summary>
 <p class="note" data-i18n="upload.02">GeoTIFF: <b>2 bands</b> = Sentinel-1 VV and VH in <span class="term" data-term="db">dB</span> (uses E1), <b>13 bands</b> = Sentinel-2 L1C
@@ -228,6 +229,7 @@
 <div class="result-card hidden" id="up-result">
 <div class="big-num" id="up-km">–</div>
 <p class="big-lab" data-i18n="upload.12">water in this scene</p>
+<p class="result-say" id="up-say"></p>
 <div class="compare-view hidden" id="up-view">
 <img alt="Input scene" data-i18n-attr="alt=attr.013" id="up-a"/>
 <img alt="Predicted water" class="top" data-i18n-attr="alt=attr.014" id="up-b"/>
@@ -411,7 +413,7 @@
 <li data-i18n="risk.30"><i style="background:var(--new)"></i><span id="nvr-lg-3">wave 2: new flooding (dry in wave 1)</span></li>
 <li data-i18n="risk.31"><i style="background:var(--dry)"></i>dry</li>
 <li data-i18n="risk.32"><i style="background:var(--nodata)"></i>permanent or open water, not ranked</li>
-<li data-i18n="risk.33"><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: top-20% zone</li>
+<li data-i18n="risk.33"><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: edge of the <span class="term" data-term="top20">watch zone</span> (top 20%)</li>
 <li data-i18n="risk.34"><i style="background:#a33e14;box-shadow:inset 0 0 0 2px #ffd84d"></i>yellow line: top-10% zone</li>
 </ul>
 <div class="nvr-cards" id="nvr-cards"></div>
@@ -441,15 +443,19 @@
 <section id="region">
 <h2 data-i18n="region.01">Test a new area</h2>
 <p class="answer" data-i18n="region.39">Pick an area: the radar maps its flood, the potential map rates its land, and we check how much of the flood fell where the map said.</p>
+<div class="ex-cards" id="rg-examples"></div>
+<details class="tech all-list" id="rg-all"><summary data-i18n="region.40">See all areas</summary>
 <div class="map-tools">
 <label><span data-i18n="region.03">Area</span> <select aria-label="Prepared area" data-i18n-attr="aria-label=attr.031" id="rg-select"></select></label>
 <button class="primary" data-i18n="region.04" disabled="" id="rg-run">Run</button>
 <button class="small" data-i18n="region.05" data-i18n-attr="title=attr.032" disabled="" id="rg-refresh" title="Ignore the saved result and run everything again">Run again (no cache)</button>
-<a class="button hidden" data-i18n="region.06" download="" id="rg-dl">Download results (ZIP of GeoTIFFs)</a>
 </div>
+</details>
+<a class="button hidden" data-i18n="region.06" download="" id="rg-dl">Download results (ZIP of GeoTIFFs)</a>
 <p class="msg" id="rg-msg" role="status"></p>
 <p class="msg warn hidden" id="rg-trained"></p>
-<div class="hidden" id="rg-body">
+<div class="hidden result-card" id="rg-body">
+<div class="result-head"><div class="result-num"><span class="big-num" id="rg-big-auc">–</span><span class="big-lab" data-i18n="region.41"><span class="term" data-term="auc">AUC</span>, main model</span></div><div class="result-num"><span class="big-num accent" id="rg-big-zone">–</span><span class="big-lab" data-i18n="region.42"><span class="term" data-term="top20">Flooding in the watch zone</span></span></div><p class="result-say" id="rg-say"></p></div>
 <p class="meta" id="rg-meta"></p>
 <div class="tiles">
 <div class="tile"><span class="tile-num" id="rg-new">–</span><span class="tile-lab" data-i18n="region.07">new flood water (radar), after the HAND filter</span></div>
@@ -474,7 +480,7 @@
 <li data-i18n="region.17"><i style="background:#a35fc4"></i>dropped by the HAND filter</li>
 <li data-i18n="region.18"><i style="background:var(--nodata)"></i>no radar data; on the potential maps, permanent and open water (not ranked)</li>
 <li data-i18n="region.19"><i style="background:linear-gradient(90deg,#fbf3ec,#f49565,#74290c)"></i>lower → higher flood potential (rank within this area)</li>
-<li data-i18n="region.20"><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: edge of the top-20% zone</li>
+<li data-i18n="region.20"><i style="background:#cf511c;box-shadow:inset 0 0 0 2px #fff;outline:1px solid #cfcdc7"></i>white line: edge of the <span class="term" data-term="top20">watch zone</span></li>
 </ul>
 <div class="two-col">
 <div>
