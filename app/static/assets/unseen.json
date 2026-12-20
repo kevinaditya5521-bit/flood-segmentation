@@ -1,0 +1,105 @@
+{
+ "cards": [
+  {
+   "key": "bolivia_a",
+   "chip": "Bolivia_129334",
+   "group": "bolivia",
+   "water": 0.6586786311991725,
+   "nodata": 0.09281158447265625,
+   "country": "Bolivia",
+   "images": {
+    "vh": "assets/unseen/Bolivia_129334_vh.jpg",
+    "rgb": "assets/unseen/Bolivia_129334_rgb.jpg",
+    "label": "assets/unseen/Bolivia_129334_label.png",
+    "e1": "assets/unseen/Bolivia_129334_e1.png"
+   },
+   "e1": {
+    "iou": 0.8692055536420538,
+    "precision": 0.925683025550215,
+    "recall": 0.9344113685258836,
+    "false_water_frac": 0.1447684517869682
+   }
+  },
+  {
+   "key": "bolivia_b",
+   "chip": "Bolivia_60373",
+   "group": "bolivia",
+   "water": 0.06270758068325134,
+   "nodata": 0.24080276489257812,
+   "country": "Bolivia",
+   "images": {
+    "vh": "assets/unseen/Bolivia_60373_vh.jpg",
+    "rgb": "assets/unseen/Bolivia_60373_rgb.jpg",
+    "label": "assets/unseen/Bolivia_60373_label.png",
+    "e1": "assets/unseen/Bolivia_60373_e1.png"
+   },
+   "e1": {
+    "iou": 0.6292020620053729,
+    "precision": 0.8701676875188272,
+    "recall": 0.6943910256410256,
+    "false_water_frac": 0.0069315263832228
+   }
+  },
+  {
+   "key": "other",
+   "chip": "Ghana_866994",
+   "group": "leftover",
+   "water": 0.901796427568483,
+   "nodata": 0.5517311096191406,
+   "country": "Ghana",
+   "images": {
+    "vh": "assets/unseen/Ghana_866994_vh.jpg",
+    "rgb": "assets/unseen/Ghana_866994_rgb.jpg",
+    "label": "assets/unseen/Ghana_866994_label.png",
+    "e1": "assets/unseen/Ghana_866994_e1.png"
+   },
+   "e1": {
+    "iou": 0.6156243025631342,
+    "precision": 0.8720059334192545,
+    "recall": 0.6767794962772834,
+    "false_water_frac": 0.912218370883882
+   }
+  },
+  {
+   "key": "dry",
+   "chip": "Paraguay_36015",
+   "group": "leftover",
+   "water": 0.0,
+   "nodata": 1.9073486328125e-05,
+   "dry": true,
+   "country": "Paraguay",
+   "images": {
+    "vh": "assets/unseen/Paraguay_36015_vh.jpg",
+    "rgb": "assets/unseen/Paraguay_36015_rgb.jpg",
+    "label": "assets/unseen/Paraguay_36015_label.png",
+    "e1": "assets/unseen/Paraguay_36015_e1.png"
+   },
+   "e1": {
+    "iou": 0.0,
+    "precision": 0.0,
+    "recall": null,
+    "false_water_frac": 0.0705465421017094
+   }
+  }
+ ],
+ "e1_groups": {
+  "Bolivia": {
+   "n_chips": 15,
+   "iou": 0.6908587970168673,
+   "precision": 0.8195280075532942,
+   "recall": 0.8148237715009321
+  },
+  "Leftover": {
+   "n_chips": 30,
+   "iou": 0.5405280072368891,
+   "precision": 0.6740497799077834,
+   "recall": 0.7318110502180676
+  },
+  "All": {
+   "n_chips": 45,
+   "iou": 0.5913580620398347,
+   "precision": 0.7248787082818294,
+   "recall": 0.7624963329137346
+  }
+ }
+}

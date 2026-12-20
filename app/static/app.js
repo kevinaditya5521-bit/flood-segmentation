@@ -1286,6 +1286,43 @@ function pickCard({ kicker, title, story, tone, data, onClick }) {
   return b;
 }
 
+// chips never seen by the model (Phase 12): static images and scores from scripts/phase12_unseen.py
+async function setupUnseen() {
+  const d = await fetch("assets/unseen.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d) { $("unseen").classList.add("hidden"); return; }
+  const fig = (src, cap) => {
+    const f = el("figure");
+    const b = el("div", { class: "img-box" }); b.appendChild(el("img", { src, alt: cap, loading: "lazy" }));
+    f.appendChild(b); f.appendChild(el("figcaption", {}, cap)); return f;
+  };
+  $("unseen-cards").replaceChildren(...d.cards.map((c) => {
+    const card = el("article", { class: "result-card unseen-card" });
+    const head = el("div", { class: "unseen-head" });
+    head.appendChild(el("span", { class: "badge" }, c.group === "bolivia" ? _t("Bolivia — whole event held out") : _t("Leftover Sen1Floods11 chip")));
+    if (c.dry) head.appendChild(el("span", { class: "badge dry" }, _t("Not flooded")));
+    head.appendChild(el("span", { class: "unseen-id" }, `${c.chip} · ${_t("{water} water in the answer key", { water: pct(c.water, 1) })}`));
+    card.appendChild(head);
+    const row = el("div", { class: "panels four" });
+    [["vh", "Radar VH"], ["rgb", "Optical, true colour"], ["label", "Answer key (blue = water, grey = unknown)"], ["e1", "E1 prediction (blue = water)"]]
+      .forEach(([k, cap]) => row.appendChild(fig(c.images[k], _t(cap))));
+    card.appendChild(row);
+    const s = c.e1, line = el("p", { class: "unseen-scores" });
+    line.appendChild(termSpan("IoU", "iou")); line.appendChild(document.createTextNode(` ${s.iou == null ? "–" : pct(s.iou)} · `));
+    line.appendChild(termSpan(_t("Precision"), "precision")); line.appendChild(document.createTextNode(` ${s.precision == null ? "–" : pct(s.precision)} · `));
+    line.appendChild(termSpan(_t("Recall"), "recall")); line.appendChild(document.createTextNode(` ${s.recall == null ? "–" : pct(s.recall)}`));
+    card.appendChild(line);
+    if (c.dry) {
+      card.appendChild(el("p", { class: "unseen-dry" }, _t("pixels wrongly marked as water: {x}", { x: pct(s.false_water_frac, 1) })));
+      card.appendChild(el("p", { class: "note" }, _t("IoU is not meaningful here: the answer key has almost no water.")));
+    }
+    return card;
+  }));
+  const g = d.e1_groups, e1 = (state.results?.experiments || []).find((e) => e.id === "e1_unet_s1");
+  $("unseen-summary").textContent = _t("All unseen chips with E1: IoU {all} ({n} chips); Bolivia {bol} ({nb}); leftover {left} ({nl}). On our test chips: {test}.", {
+    all: fmt(g.All.iou), n: g.All.n_chips, bol: fmt(g.Bolivia.iou), nb: g.Bolivia.n_chips, left: fmt(g.Leftover.iou), nl: g.Leftover.n_chips,
+    test: e1 ? fmt(e1.test_iou) : "0.519" });
+}
+
 function setupTryExamples() {
   const byId = Object.fromEntries(state.chips.map((c) => [c.id, c]));
   $("try-examples").replaceChildren(...TRY_EXAMPLES.filter((x) => byId[x.chip]).map((x) =>
@@ -1437,6 +1474,7 @@ async function boot() {
   ["f-country", "f-s2", "f-sort"].forEach((id) => $(id).addEventListener("change", renderChipList));
   renderChipList();
   setupTryExamples();
+  setupUnseen();
   if (state.chips.length) {
     const first = state.chips.find((c) => c.id === TRY_EXAMPLES[0].chip) ||
       [...state.chips].filter((c) => c.has_s2).sort((a, b) => b.water_frac - a.water_frac)[0] || state.chips[0];

@@ -314,7 +314,18 @@
   "Precision: of everything the model marked as water, the share that really is water.": "Precision: of everything the model marked as water, the share that really is water.",
   "Recall: of all the real water, the share the model found.": "Recall: of all the real water, the share the model found.",
   "flood water": "flood water",
-  "water": "water"
+  "water": "water",
+  "Bolivia — whole event held out": "Bolivia — whole event held out",
+  "Leftover Sen1Floods11 chip": "Leftover Sen1Floods11 chip",
+  "Not flooded": "Not flooded",
+  "Radar VH": "Radar VH",
+  "Optical, true colour": "Optical, true colour",
+  "Answer key (blue = water, grey = unknown)": "Answer key (blue = water, grey = unknown)",
+  "E1 prediction (blue = water)": "E1 prediction (blue = water)",
+  "{water} water in the answer key": "{water} water in the answer key",
+  "pixels wrongly marked as water: {x}": "pixels wrongly marked as water: {x}",
+  "IoU is not meaningful here: the answer key has almost no water.": "IoU is not meaningful here: the answer key has almost no water.",
+  "All unseen chips with E1: IoU {all} ({n} chips); Bolivia {bol} ({nb}); leftover {left} ({nl}). On our test chips: {test}.": "All unseen chips with E1: IoU {all} ({n} chips); Bolivia {bol} ({nb}); leftover {left} ({nl}). On our test chips: {test}."
  },
  "html": {
   "nav.01": "Flood Mapping",
@@ -637,7 +648,10 @@
   "cw.08": "<li>Radar sees little water between buildings and under forest.</li><li>Flooded rice fields look like flood water.</li><li>One radar pass every 12 days can miss the peak.</li><li>Few floods per area: differences under about 0.02 are not claimed.</li>",
   "cw.09": "Technical details: data, preprocessing, training, evaluation, limits",
   "foot.01": "COMP6826 Deep Learning · BINUS University",
-  "foot.02": "Data: Sen1Floods11, Copernicus Sentinel-1 &amp; 2"
+  "foot.02": "Data: Sen1Floods11, Copernicus Sentinel-1 &amp; 2",
+  "try.24": "Chips the model has never seen",
+  "try.25": "Sen1Floods11 chips that were never used to train, choose or test the model: the whole Bolivia event, which the dataset holds out, and leftover chips from other countries.",
+  "try.26": "The four chips were chosen from the answer keys only, before any score was computed: the Bolivia chip with the most water, the one closest to Bolivia's median water, the leftover chip with the most water, and a random dry leftover chip. Scores are shown as they came."
  },
  "attr": {
   "attr.001": "Model server status",
