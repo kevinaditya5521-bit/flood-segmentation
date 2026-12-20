@@ -77,3 +77,29 @@ def test_label_v2_rules(tmp_path):
     assert lab[0, :6].tolist() == [1, 0, 1, 0, 0, 0]
     assert (lab[0, n - 11:] == -1).all() and lab[0, n - 12] == 0     # cloud grown by 10 px (100 m)
     assert info["built_removed_px"] == 1 and info["usable"]
+
+
+def test_label_v3_rules_and_approval_loader(tmp_path):
+    n = 30
+    b = {k: np.zeros((1, n), np.int16) for k in L.S2_BANDS}
+    b["B3"][:] = 600; b["B11"][:] = 1800; b["B4"][:] = 400; b["B8"][:] = 3000   # land: MNDWI < 0
+    b["B11"][0, 0:6] = 200            # a 6-px water patch
+    b["B11"][0, 10:12] = 200          # a 2-px patch: removed (< 5 px)
+    b["B11"][0, 15:21] = 200          # water on built-up: removed
+    b["SCL"][:] = 4; b["SCL"][0, 29] = 9
+    x = np.concatenate([b[k] for k in L.S2_BANDS]).reshape(len(L.S2_BANDS), 1, n)
+    prof = dict(driver="GTiff", width=n, height=1, crs="EPSG:32749", transform=rasterio.Affine(10, 0, 0, 0, -10, 0))
+    s2, aux = tmp_path / "s2.tif", tmp_path / "aux.tif"
+    with rasterio.open(s2, "w", **prof, count=x.shape[0], dtype="int16") as d:
+        d.write(x)
+    wc = np.full((1, n), 40, np.int16); wc[0, 15:21] = 50
+    with rasterio.open(aux, "w", **prof, count=2, dtype="int16") as d:
+        d.write(np.concatenate([wc, np.zeros((1, n), np.int16)]).reshape(2, 1, n))
+    lab, info = L.make_label_v3(s2, aux, None)
+    assert lab[0, :6].tolist() == [1] * 6 and (lab[0, 10:12] == 0).all() and (lab[0, 15:19] == 0).all()
+    assert (lab[0, 19:] == -1).all()          # SCL cloud at px 29 grown by 10 px
+    assert info["small_patch_px_removed"] == 2
+    csv = tmp_path / "approval.csv"
+    csv.write_text("area,chip,kondisi,persen_air,persen_nodata,disetujui,catatan\n"
+                   "demak,demak_1,before,1,2, Ya ,ok\ndemak,demak_1,during,1,2,,\n", encoding="utf-8")
+    assert ev.load_approved(csv) == {("demak_1", "before")}

@@ -1,12 +1,17 @@
 """Score E1 and Otsu VH against the Indonesian water labels (data/indo_labels/, Phase 11).
 
-    python scripts/eval_indo_labels.py      # -> outputs/indo_labels/scores.csv, scores_by_group.csv
+    python scripts/eval_indo_labels.py                  # -> outputs/indo_labels/scores.csv, scores_by_group.csv
+    python scripts/eval_indo_labels.py --approved-only  # only chips approved in data/indo_labels/approval.csv
+
+The final labels are the automatic v3 labels that a person approved chip by chip
+(data/indo_labels/approval.csv, column disetujui = ya), after looking only at the 4-panel review images without
+the model's prediction.
 
 Run it again after correcting the labels in QGIS (data/indo_labels/README_QGIS.md).
 - Each label's MD5 is compared with the first run (outputs/indo_labels/label_hashes.json), so the output says
   which labels a person has changed.
-- The table says "label v2 automatic, not yet checked by a person" while no label has been changed by hand.
-- Chips flagged "not usable" (NoData > 50%, label_summary_v2.json) are scored, but also left out in
+- The table says "label v3 automatic, not yet checked by a person" while no label has been changed by hand.
+- Chips flagged "not usable" (NoData > 50%, label_summary_v3.json) are scored, but also left out in
   scores_by_group_usable.csv.
 
 E1 uses the case-study path (src.region.water_mask: 3-seed ensemble, 512 px tiles, 64 px overlap, threshold 0.5)
@@ -45,12 +50,26 @@ def metrics(tp: int, fp: int, fn: int) -> dict:
             "recall": tp / (tp + fn) if tp + fn else None}
 
 
+def load_approved(path: Path = D / "approval.csv") -> set[tuple[str, str]]:
+    """(chip, condition) pairs whose 'disetujui' is 'ya' (case and spaces ignored)."""
+    import csv
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found: run python scripts/indo_labels.py approval")
+    with open(path, newline="", encoding="utf-8") as f:
+        return {(r["chip"], r["kondisi"]) for r in csv.DictReader(f) if (r.get("disetujui") or "").strip().lower() == "ya"}
+
+
 def main() -> None:
+    import argparse
     import pandas as pd
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--approved-only", action="store_true", help="score only chips approved in approval.csv")
+    args = ap.parse_args()
+    approved = load_approved() if args.approved_only else None
     from src.predict import load_runs
     chips = json.loads((D / "chips.json").read_text(encoding="utf-8"))
-    v2 = D / "label_summary_v2.json"
-    usable = {(r["chip"], r["cond"]): r["usable"] for r in json.loads(v2.read_text(encoding="utf-8"))} if v2.exists() else {}
+    summ = next((D / f"label_summary_v{v}.json" for v in (3, 2) if (D / f"label_summary_v{v}.json").exists()), None)
+    usable = {(r["chip"], r["cond"]): r["usable"] for r in json.loads(summ.read_text(encoding="utf-8"))} if summ else {}
     e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], None)
     OUT.mkdir(parents=True, exist_ok=True)
     hfile = OUT / "label_hashes.json"
@@ -61,6 +80,8 @@ def main() -> None:
             for cond in ("before", "during"):
                 lp, sp = D / area / f"{c['id']}_{cond}_label.tif", D / area / f"{c['id']}_{cond}_s1.tif"
                 if not (lp.exists() and sp.exists()):
+                    continue
+                if approved is not None and (c["id"], cond) not in approved:
                     continue
                 key = f"{area}/{lp.name}"
                 hashes[key] = hashlib.md5(lp.read_bytes()).hexdigest()
@@ -78,21 +99,28 @@ def main() -> None:
                                  "label_corrected": key in first and first[key] != hashes[key],
                                  "usable": usable.get((c["id"], cond), True), **r,
                                  **metrics(r["tp"], r["fp"], r["fn"])})
-    if not first:
+    if not first and approved is None:
         hfile.write_text(json.dumps(hashes, indent=1), encoding="utf-8")
     df = pd.DataFrame(rows)
-    df.to_csv(OUT / "scores.csv", index=False)
+    if df.empty:
+        print("label v3 checked by the team (approved per chip): no approved chip yet")
+        return
+    suffix = "_approved" if approved is not None else ""
+    df.to_csv(OUT / f"scores{suffix}.csv", index=False)
     def group(frame):
         g = frame.groupby(["area", "cond", "model"])[["tp", "fp", "fn"]].sum().reset_index()
         n = frame.drop_duplicates(["area", "chip", "cond"]).groupby(["area", "cond"]).size().rename("n_chips").reset_index()
         g = g.merge(n, on=["area", "cond"])
         return pd.concat([g, pd.DataFrame([metrics(*x) for x in g[["tp", "fp", "fn"]].itertuples(index=False)])], axis=1)
     g = group(df)
-    g.to_csv(OUT / "scores_by_group.csv", index=False)
+    g.to_csv(OUT / f"scores_by_group{suffix}.csv", index=False)
     gu = group(df[df["usable"]])     # chips flagged "not usable" (NoData > 50%) left out
-    gu.to_csv(OUT / "scores_by_group_usable.csv", index=False)
+    gu.to_csv(OUT / f"scores_by_group_usable{suffix}.csv", index=False)
     corrected = int(df.drop_duplicates(["area", "chip", "cond"])["label_corrected"].sum())
-    print("label v2 automatic, not yet checked by a person" if corrected == 0 else f"{corrected} labels corrected by hand")
+    if approved is not None:
+        print(f"label v3 checked by the team (approved per chip): {len(df.drop_duplicates(['chip', 'cond']))} chip-dates")
+    else:
+        print("label v3 automatic, not yet checked by a person" if corrected == 0 else f"{corrected} labels corrected by hand")
     pd.set_option("display.width", 200)
     print("all chips:"); print(g.round(3).to_string(index=False))
     print("usable chips only (NoData <= 50%):"); print(gu.round(3).to_string(index=False))

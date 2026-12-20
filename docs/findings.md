@@ -1130,3 +1130,95 @@ Numbers: `outputs/indo_labels/scores.csv`, `scores_by_group.csv`. Manifest with 
 - So v2 is stricter than Sen1Floods11's hand labels, which mark flooded vegetation as water where it is visible. It likely undercounts water in these lowlands.
 - **Neither v1 nor v2 is a benchmark yet.** v1 over-marks wet fields, and v2 under-marks vegetated water and loses many chips to the grown cloud mask. A person has to correct one of them in QGIS before the scores mean anything.
 - Before-flood IoU is still near zero, now because the labels hold almost no water (0–1%): a few dozen pixels decide the score.
+
+### Phase 11 v3: last automatic version, then human approval
+
+**Data bug found while checking v3: the B11/B12 bands of every Earth Engine S2 chip were wrong in v1 and v2.**
+- The first fetch resampled B11/B12 on the day's mosaic. A mosaic has Earth Engine's default 1° projection, so the 20 m bands were smoothed over about 100 km. Every chip of one date then had nearly the same B11 (for example 203 for all four Demak "before" chips, 66 in South Kalimantan).
+- Only the reused Demak "after" scene, a local file, was right.
+- v1 and v2 were therefore computed from a broken MNDWI on 14 of the 18 chip-dates. The NDVI condition hid the error.
+- The S2 chips were fetched again with B11/B12 resampled on each granule before mosaicking (`s2_day(..., bilinear_swir=True)`), and v3 is built on those. Chips and dates are unchanged.
+- The chip choice itself (water share at selection) used the same broken MNDWI. It is kept as it was, as required.
+
+**Version history.**
+
+| Version | Water rule | NoData rule | Why it changed | What was looked at before changing |
+|---|---|---|---|---|
+| v1 | MNDWI > 0 and NDVI < 0.2 | SCL 0/1/3/8/9/10 (+ s2cloudless > 50 for the reused L1C scene) | first draft, following the literature | – |
+| v2 | MNDWI > 0.1, NDVI < 0.1, B8 < 0.15; built-up (WorldCover 50) out unless JRC permanent | SCL 3/8/9/10 or s2cloudless > 40%, grown 100 m; chip not usable if NoData > 50% | v1 marked towns and wet fields as water (for example 33% on Demak chip 1 before) | the v1 review PNGs (label over true and false colour, radar) |
+| v3 | MNDWI > 0; built-up out unless JRC permanent; patches < 5 px removed; no NDVI/NIR | SCL 3/8/9/10 grown 100 m, plus SCL 0/1; no s2cloudless; usable if NoData ≤ 50% | v2 dropped vegetated flood water and lost 8 of 18 chip-dates to scattered s2cloudless pixels | the v2 review PNGs and the cloud-layer breakdown per chip (SCL vs s2cloudless share) |
+
+- The v2 PNGs also showed E1 in a fifth panel, and v2's scores had been printed. So the v3 rule was not chosen fully blind to the model.
+- No rule was changed to raise E1's score.
+- v3 is the **last automatic version**. From here, only human correction and approval change the labels.
+
+**Per chip, every version.** v1 and v2 show what was produced (on the broken bands, except Demak after); v3 uses the corrected bands. Water is a share of valid pixels.
+
+| Chip | Condition | v1 water | v1 NoData | v2 water | v2 NoData | v2 usable | v3 water | v3 NoData | v3 usable |
+|---|---|---|---|---|---|---|---|---|---|
+| demak_1 | before | 33.2% | 0.8% | 0.0% | 99.5% | no | 0.7% | 3.0% | yes |
+| demak_1 (reused scene) | after | 0.9% | 9.7% | 1.5% | 86.6% | no | 1.1% | 0.2% | yes |
+| demak_2 | before | 2.4% | 0.7% | 0.0% | 14.9% | yes | 0.1% | 2.4% | yes |
+| demak_2 (reused scene) | after | 0.0% | 6.3% | 0.0% | 16.1% | yes | 0.2% | 11.8% | yes |
+| demak_3 | before | 17.8% | 0.0% | 1.0% | 52.1% | no | 1.1% | 0.0% | yes |
+| demak_3 (reused scene) | after | 9.9% | 2.0% | 8.1% | 39.1% | yes | 21.4% | 3.6% | yes |
+| demak_4 | before | 0.5% | 1.2% | 0.0% | 48.0% | yes | 0.0% | 3.5% | yes |
+| demak_4 (reused scene) | after | 0.3% | 1.0% | 0.0% | 2.3% | yes | 0.5% | 2.3% | yes |
+| cirebon_1 | before | 0.2% | 2.9% | 0.0% | 17.7% | yes | 0.1% | 6.0% | yes |
+| cirebon_1 | after | 7.3% | 12.5% | 0.5% | 94.3% | no | 10.2% | 19.3% | yes |
+| cirebon_2 | before | 0.1% | 3.3% | 0.0% | 18.9% | yes | 0.2% | 4.5% | yes |
+| cirebon_2 | after | 7.0% | 18.2% | 0.0% | 74.0% | no | 0.3% | 26.5% | yes |
+| kalsel_1 | before | 1.3% | 14.0% | 0.0% | 34.7% | yes | 0.3% | 24.1% | yes |
+| kalsel_1 | after | 27.6% | 8.6% | 6.5% | 26.9% | yes | 68.2% | 18.4% | yes |
+| kalsel_2 | before | 1.5% | 17.2% | 0.0% | 57.0% | no | 0.0% | 40.5% | yes |
+| kalsel_2 | after | 6.3% | 19.8% | 2.1% | 63.6% | no | 1.5% | 49.7% | yes |
+| kalsel_3 | before | 2.4% | 0.4% | 0.1% | 9.6% | yes | 0.8% | 3.5% | yes |
+| kalsel_3 | after | 4.2% | 18.2% | 0.3% | 77.8% | no | 2.2% | 55.5% | **no** |
+
+v3: 17 of 18 chip-dates are usable. Only South Kalimantan chip 3 after (NoData 55.5%) is not.
+
+#### label v3 automatic, not yet checked by a person
+
+| Area | Condition | Model | Chips | IoU | Precision | Recall | IoU, usable chips only |
+|---|---|---|---|---|---|---|---|
+| Cirebon | before | E1 | 2 | 0.135 | 0.150 | 0.568 | 0.135 (2) |
+| Cirebon | before | Otsu VH | 2 | 0.003 | 0.003 | 0.836 | 0.003 (2) |
+| Cirebon | after | E1 | 2 | 0.451 | 0.697 | 0.560 | 0.451 (2) |
+| Cirebon | after | Otsu VH | 2 | 0.111 | 0.113 | 0.854 | 0.111 (2) |
+| Demak | before | E1 | 4 | 0.347 | 0.403 | 0.713 | 0.347 (4) |
+| Demak | before | Otsu VH | 4 | 0.011 | 0.011 | 0.947 | 0.011 (4) |
+| Demak | after | E1 | 4 | 0.432 | 0.800 | 0.484 | 0.432 (4) |
+| Demak | after | Otsu VH | 4 | 0.091 | 0.096 | 0.620 | 0.091 (4) |
+| South Kalimantan | before | E1 | 3 | 0.023 | 0.055 | 0.037 | 0.023 (3) |
+| South Kalimantan | before | Otsu VH | 3 | 0.008 | 0.008 | 0.805 | 0.008 (3) |
+| South Kalimantan | after | E1 | 3 | 0.401 | 0.904 | 0.419 | 0.407 (2) |
+| South Kalimantan | after | Otsu VH | 3 | 0.327 | 0.512 | 0.476 | 0.355 (2) |
+
+**Risk of bias, and why these IoUs are not a result.**
+- The rule was changed twice after looking at the v1 and v2 labels, and the v2 images also showed the model.
+- Whatever care was taken, a rule tuned while looking at the images can drift toward what the model sees.
+- **No IoU from automatic labels (v1, v2 or v3) is reported as a result.** They only check that the pipeline works.
+- Results come only from labels a person has approved or corrected.
+
+**Human correction procedure (to be used).**
+1. Review only `outputs/indo_labels/review/`, the 4-panel PNGs: true colour, false colour B12-B8-B4, VH, and the label. There is no model prediction.
+   - `outputs/indo_labels/review_with_model/` (with E1) must not be opened before the labels are final. `README_QGIS.md` says so.
+2. Two people per chip, each alone.
+   - Each corrects in QGIS (Serval plugin, `data/indo_labels/README_QGIS.md`), or approves the chip as it is.
+   - Where the two disagree, the pixels become NoData (−1).
+3. Record one line per chip with what was changed and why: `catatan` in `data/indo_labels/approval.csv`, plus `corrections.csv` for edits.
+4. Approval:
+   - `data/indo_labels/approval.csv` lists the 17 usable v3 chip-dates (area, chip, condition, water %, NoData %), with `disetujui` and `catatan` left empty.
+   - A chip counts when the team writes `disetujui = ya`.
+5. Scoring:
+   - `python scripts/eval_indo_labels.py --approved-only` scores only approved chips, under the title "label v3 diperiksa tim (disetujui per chip)" (in English, "label v3 checked by the team, approved per chip").
+   - The plain run still marks the table "automatic, not yet checked" and reports any label whose file has changed.
+
+**Final labels.** The final labels are the automatic v3 labels that people approved chip by chip, by visual inspection without seeing the model's prediction, plus any chip they corrected by hand.
+
+**Limits.**
+- Only 9 chips (2–4 per area).
+- The "after" dates are the receding phase, 27–37 days after the peak, not the flood itself.
+- Vegetated water (flooded rice, swamp under vegetation) is hard to label from optical images: MNDWI > 0 catches some of it and misses some.
+- S1 and S2 are up to 2 days apart.
+- The reused Demak "after" scene is L1C (top of atmosphere), while all the others are L2A.

@@ -6,7 +6,16 @@
     python scripts/indo_labels.py label     # first label from S2 only, + review PNGs and QGIS files
     python scripts/indo_labels.py aux       # per chip: ESA WorldCover, JRC permanent water, s2cloudless (label v2)
     python scripts/indo_labels.py label2    # label v2 (stricter rule below) + 5-panel review PNGs with E1
+    python scripts/indo_labels.py label3    # label v3, the last automatic version (rule below)
     python scripts/eval_indo_labels.py      # E1 and Otsu against the labels (rerun after correcting them)
+
+Label v3 (last automatic version; v2 is kept as <chip>_<cond>_label_v2.tif). After v3 the automatic rule is no
+longer changed; the next step is human correction.
+- Water = MNDWI > 0. Built-up pixels (WorldCover 50) are never water, unless they are also JRC permanent water.
+  There is no NDVI or NIR condition, and patches smaller than 5 pixels (8-connected) are removed.
+- NoData = SCL cloud, shadow and cirrus (3, 8, 9, 10) grown by 100 m, plus SCL 0/1. s2cloudless is not used;
+  for the reused Demak L1C scene, the raw SCL of the same acquisition is used.
+- A chip is usable if NoData is at most 50%.
 
 Label v2 (same chips and dates as v1; v1 is kept as <chip>_<cond>_label_v1.tif):
 - Water = MNDWI > 0.1 and NDVI < 0.1 and B8 (NIR) < 0.15 reflectance.
@@ -253,10 +262,19 @@ def find_dates(only: list[str] | None = None) -> dict:
     return res
 
 
-def s2_day(ee, aoi, day: str):
+def s2_day(ee, aoi, day: str, bilinear_swir: bool = False):
+    """S2 L2A mosaic of one day. With bilinear_swir, B11/B12 are resampled on each granule BEFORE mosaicking.
+
+    Calling resample() on the mosaic itself is wrong: a mosaic has Earth Engine's default 1° projection, so
+    the 20 m bands come out smoothed over about 100 km. That bug affected the first fetch of every Earth
+    Engine chip (labels v1 and v2), and was found while checking label v3.
+    """
     d = dt.date.fromisoformat(day)
-    return (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi)
-            .filterDate(day, (d + dt.timedelta(days=1)).isoformat()).mosaic())
+    coll = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi)
+            .filterDate(day, (d + dt.timedelta(days=1)).isoformat()))
+    if bilinear_swir:
+        coll = coll.map(lambda im: im.addBands(im.select(["B11", "B12"]).resample("bilinear"), overwrite=True))
+    return coll.mosaic()
 
 
 def s1_day(ee, aoi, day: str, orbit: int):
@@ -359,14 +377,14 @@ def fetch() -> None:
                 fetch_local(ee, a, aoi, p, chips[name]["chips"], OUT / name, cond, fetch_to_geotiff)
                 continue
             s1 = s1_day(ee, aoi, p["s1_date"], p["s1_orbit"]).toFloat().unmask(-9999, False)
-            s2r = s2_day(ee, aoi, p["s2_date"])
-            s2 = ee.Image.cat([s2r.select(["B2", "B3", "B4", "B8"]), s2r.select(["B11", "B12"]).resample("bilinear"),
-                               s2r.select("SCL")]).toInt16().unmask(0, False)
+            s2r = s2_day(ee, aoi, p["s2_date"], bilinear_swir=True)
+            s2 = s2r.select(S2_BANDS).toInt16().unmask(0, False)
             for c in chips[name]["chips"]:
                 tr = [10, 0, c["x0"], 0, -10, c["y1"]]
                 d = OUT / name
-                fetch_to_geotiff(s1, d / f"{c['id']}_{cond}_s1.tif", tr, (512, 512), tile=512, nodata=-9999,
-                                 crs=f"EPSG:{a['epsg']}", descriptions=["VV", "VH"])
+                if "--s2-only" not in sys.argv:
+                    fetch_to_geotiff(s1, d / f"{c['id']}_{cond}_s1.tif", tr, (512, 512), tile=512, nodata=-9999,
+                                     crs=f"EPSG:{a['epsg']}", descriptions=["VV", "VH"])
                 fetch_to_geotiff(s2, d / f"{c['id']}_{cond}_s2.tif", tr, (512, 512), tile=512, nodata=0,
                                  crs=f"EPSG:{a['epsg']}", descriptions=S2_BANDS)
                 print("fetched", c["id"], cond)
@@ -666,6 +684,161 @@ def labels_v2() -> None:
     (OUT / "manifest.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
 
 
+MIN_PATCH = 5
+
+
+def make_label_v3(s2_path: Path, aux_path: Path, scl_path: Path | None) -> tuple[np.ndarray, dict]:
+    import rasterio
+    from scipy.ndimage import binary_dilation, label as cc_label
+    with rasterio.open(s2_path) as s:
+        x = s.read().astype(np.float32)
+    with rasterio.open(aux_path) as s:
+        wc, perm = s.read(1), s.read(2)
+    b = {k: x[i] for i, k in enumerate(S2_BANDS)}
+    scl = b["SCL"].astype(int)
+    if scl_path is not None and Path(scl_path).exists():      # reused L1C scene: raw SCL, without s2cloudless
+        with rasterio.open(scl_path) as s:
+            scl = s.read(1).astype(int)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mndwi = (b["B3"] - b["B11"]) / (b["B3"] + b["B11"])
+    water = mndwi > 0
+    built = (wc == 50) & (perm != 1)
+    removed_built = int((water & built).sum())
+    water &= ~built
+    lab_cc, n = cc_label(water, structure=np.ones((3, 3), bool))
+    sizes = np.bincount(lab_cc.ravel())
+    small = (sizes < MIN_PATCH)
+    small[0] = False
+    removed_small = int(small[lab_cc].sum())
+    water &= ~small[lab_cc]
+    yy, xx = np.mgrid[-GROW_PX:GROW_PX + 1, -GROW_PX:GROW_PX + 1]
+    cloud = binary_dilation(np.isin(scl, [3, 8, 9, 10]), structure=(yy ** 2 + xx ** 2) <= GROW_PX ** 2)
+    bad = cloud | np.isin(scl, [0, 1]) | ~np.isfinite(mndwi)
+    lab = water.astype(np.int16)
+    lab[bad] = -1
+    nod = float(bad.mean())
+    return lab, {"nodata_frac": nod, "usable": nod <= MAX_NODATA, "built_removed_px": removed_built,
+                 "small_patch_px_removed": removed_small}
+
+
+def labels_v3() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import rasterio
+    from src import region as rg
+    from src.predict import load_runs
+    e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], None)
+    dates = json.loads((OUT / "dates.json").read_text(encoding="utf-8"))
+    chips = json.loads((OUT / "chips.json").read_text(encoding="utf-8"))
+    WITH = REVIEW.parent / "review_with_model"
+    for d in (REVIEW, WITH):
+        d.mkdir(parents=True, exist_ok=True)
+        for old in d.glob("*.png"):
+            old.unlink()
+    summary = []
+    for name in AREAS:
+        side = []
+        for c in chips[name]["chips"]:
+            row = {}
+            for cond in ("before", "during"):
+                p = dates[name][cond]
+                s2p = OUT / name / f"{c['id']}_{cond}_s2.tif"
+                if p is None or not s2p.exists():
+                    continue
+                lab_path = OUT / name / f"{c['id']}_{cond}_label.tif"
+                v2_path = OUT / name / f"{c['id']}_{cond}_label_v2.tif"
+                if not v2_path.exists():
+                    lab_path.replace(v2_path)
+                with rasterio.open(v2_path) as s:
+                    prof = s.profile
+                scl_raw = OUT / name / f"{c['id']}_{cond}_scl.tif" if p.get("source") == "reused" else None
+                lab, info = make_label_v3(s2p, OUT / name / f"{c['id']}_aux.tif", scl_raw)
+                with rasterio.open(lab_path, "w", **prof) as dst:
+                    dst.write(lab, 1)
+                s1p = OUT / name / f"{c['id']}_{cond}_s1.tif"
+                with rasterio.open(s2p) as s:
+                    x = s.read().astype(np.float32)
+                with rasterio.open(s1p) as s:
+                    vh = s.read(2).astype(np.float32)
+                vh[vh <= -9999] = np.nan
+                b = {k: x[i] for i, k in enumerate(S2_BANDS)}
+                tc, fcol = _rgb(b, ["B4", "B3", "B2"]), _rgb(b, ["B12", "B8", "B4"], 4000.0)
+                blue, grey = np.array([0x2F, 0x65, 0xA3]) / 255, 0.62
+
+                def overlay(mask, nod):
+                    o = tc.copy()
+                    o[mask] = blue
+                    o[nod] = grey
+                    return o
+                valid = lab >= 0
+                w3 = 100 * float((lab == 1).sum()) / max(1, int(valid.sum()))
+                flag = "" if info["usable"] else " · NOT USABLE (NoData > 50%)"
+                title = (f"{name} · {c['id']} ({c['kind']}) · {cond} · S1 {p['s1_date']} · S2 {p['s2_date']} · gap {p['gap_days']} d · "
+                         f"label v3 water {w3:.1f}% · NoData {100 * info['nodata_frac']:.1f}%{flag}")
+                panels = [(tc, "S2 true colour"), (fcol, "S2 false colour B12-B8-B4"),
+                          (np.clip((vh + 25) / 20, 0, 1), "S1 VH (dB, −25..−5)"),
+                          (overlay(lab == 1, lab == -1), "label v3 (automatic): blue water, grey NoData")]
+                pred = rg.water_mask(e1, s1p)
+                for folder, extra in ((REVIEW, []), (WITH, [(overlay(pred == 1, pred == 255), "E1 prediction (radar)")])):
+                    pp = panels + extra
+                    fig, ax = plt.subplots(1, len(pp), figsize=(4 * len(pp), 4.7))
+                    for q, (im, t) in zip(ax, pp):
+                        q.imshow(im, cmap="gray" if im.ndim == 2 else None); q.set_title(t); q.set_axis_off()
+                    fig.suptitle(title, fontsize=10)
+                    fig.tight_layout()
+                    fig.savefig(folder / f"{c['id']}_{cond}.png", dpi=55)
+                    plt.close(fig)
+                row[cond] = overlay(lab == 1, lab == -1)
+                summary.append({"area": name, "chip": c["id"], "kind": c["kind"], "cond": cond, "water_v3_pct": round(w3, 2),
+                                "nodata_v3_pct": round(100 * info["nodata_frac"], 2), "usable": info["usable"],
+                                "built_removed_px": info["built_removed_px"], "small_patch_px_removed": info["small_patch_px_removed"]})
+                print(summary[-1])
+            side.append((c, row))
+        if side:
+            fig, ax = plt.subplots(len(side), 2, figsize=(7, 3.4 * len(side)), squeeze=False)
+            for i, (c, row) in enumerate(side):
+                for j, cond in enumerate(("before", "during")):
+                    p = dates[name][cond]
+                    if cond in row:
+                        ax[i, j].imshow(row[cond])
+                    ax[i, j].set_title(f"{c['id']} · {cond} · S2 {p['s2_date'] if p else 'not available'} · label v3", fontsize=8)
+                    ax[i, j].set_axis_off()
+            fig.tight_layout()
+            fig.savefig(REVIEW / f"{name}_before_vs_during.png", dpi=55)
+            plt.close(fig)
+    (OUT / "label_summary_v3.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    m = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+    m["label_rule_v3"] = {"water": "MNDWI > 0; ESA WorldCover 50 (built-up) excluded unless JRC permanent water; "
+                                   f"patches < {MIN_PATCH} px (8-connected) removed; no NDVI or NIR condition",
+                          "nodata": f"SCL 3/8/9/10 grown by {GROW_PX * 10} m, plus SCL 0/1; s2cloudless not used",
+                          "usable": f"NoData <= {int(MAX_NODATA * 100)}%", "v2_kept_as": "<chip>_<cond>_label_v2.tif",
+                          "final_automatic_version": True}
+    m["label_summary_v3"] = summary
+    (OUT / "manifest.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
+    (OUT / "README_QGIS.md").write_text(QGIS_README, encoding="utf-8")
+
+
+def approval_sheet() -> Path:
+    """data/indo_labels/approval.csv: one row per usable v3 chip-date, 'disetujui' and 'catatan' left empty.
+
+    An existing sheet is never overwritten, so team decisions are not lost.
+    """
+    import csv
+    path = OUT / "approval.csv"
+    if path.exists():
+        print(path, "exists; left unchanged")
+        return path
+    rows = [r for r in json.loads((OUT / "label_summary_v3.json").read_text(encoding="utf-8")) if r["usable"]]
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["area", "chip", "kondisi", "persen_air", "persen_nodata", "disetujui", "catatan"])
+        for r in rows:
+            w.writerow([r["area"], r["chip"], r["cond"], f"{r['water_v3_pct']:.2f}", f"{r['nodata_v3_pct']:.2f}", "", ""])
+    print(path, len(rows), "rows")
+    return path
+
+
 QGIS_README = """# Correcting the Indonesian water labels in QGIS
 
 Each chip has, per condition (before, during):
@@ -688,6 +861,17 @@ Each chip has, per condition (before, during):
 
 Rule of thumb (as in Sen1Floods11): mark water only where you are sure from the optical image. When in
 doubt, use NoData, never a guess.
+
+## Review images
+- Use only `outputs/indo_labels/review/`: true colour, false colour, radar VH and the label, with no model.
+- **Do not open `outputs/indo_labels/review_with_model/` before the labels are corrected.** It shows the E1
+  prediction, and seeing it would bias the correction toward the model being scored.
+
+## Procedure (two people per chip)
+1. Each person corrects the chip alone, from the 4-panel PNG and the S2 GeoTIFF.
+2. The two corrections are compared. Wherever they disagree, the pixels become NoData (−1).
+3. Write one line per chip in `corrections.csv`: chip, condition, who, what was changed and why, minutes spent.
+4. Then run `python scripts/eval_indo_labels.py`.
 """
 
 
@@ -696,4 +880,5 @@ if __name__ == "__main__":
     if cmd == "dates":
         find_dates(sys.argv[2:] or None)
     else:
-        {"chips": pick_chips, "fetch": fetch, "label": labels_and_review, "aux": aux, "label2": labels_v2}[cmd]()
+        {"chips": pick_chips, "fetch": fetch, "label": labels_and_review, "aux": aux, "label2": labels_v2,
+         "label3": labels_v3, "approval": approval_sheet}[cmd]()
