@@ -860,3 +860,75 @@ CNN 0.765 / 0.872 for South / West) are close to the Demak w1 rows here.
 - **Website:** Kalimantan has no flood history of its own and is new to the models, so by the three-level rule the
   combined 8-area model is the main model there. Demak w1 is shown beside it. The Phase 7d table stays below as the
   earlier test.
+
+## Phase 10: MMFlood test (small version)
+
+**Question.** How does the radar water model do on whole scenes with an official answer key, outside Sen1Floods11? No model was retrained.
+
+**Data.**
+- MMFlood (Montello, Arnaudo and Rossi, IEEE Access 2022), Zenodo record 6534637, CC BY 4.0.
+- The 11.3 GB zip was not downloaded. Single members were read with HTTP range requests; the zip uses Deflate64, decoded with `inflate64`. See `scripts/mmflood_fetch.py`.
+- About 85 MB was fetched: three test scenes with their EMS mask, hydro and DEM, stored in `data/mmflood/` (git-ignored) with a manifest.
+
+**Choice of scenes** (test split, different countries):
+- Guyana EMSR514 and Togo EMSR470: the two largest scenes, 1939 × 1918 and 1924 × 1924 px.
+- Tajikistan EMSR162 (664 × 784 px): the only Asian activation in the test split, taken by the rule "prefer one from Asia" although it is small.
+
+**Processing.**
+- MMFlood stores Sentinel-1 as linear backscatter, so it was turned into dB (0 = NoData).
+- The files are already about 10 m (0.00009°), not 20 m, and a scene covers about 19 km per side, not 39 km.
+- The main run therefore uses the native grid, through the same E1 path as the case studies: clip −30..5 dB, the run's normalisation stats, 512 px tiles with 64 px overlap, 3 seeds, threshold 0.5.
+- The robustness run averages 2 × 2 pixels to about 20 m in linear power, predicts, and scores back on the native grid.
+- hydro (permanent water) has the same bounds on a slightly different grid, so it was reprojected (nearest).
+
+**Scores.** TP/FP/FN are summed per scene, NoData ignored.
+- (a) Flood: prediction minus hydro against the EMS mask.
+- (b) All water: prediction against EMS ∪ hydro.
+- Neither label covers the open sea, and a quarter of the Guyana scene is the Atlantic, which the models rightly call water. So both scores are also given without the sea (DEM ≤ 0 m and in neither label). This rule was set after looking at the Guyana figure and is reported next to the plain scores, not instead of them.
+
+| Scene | Country | Model | Res | IoU flood | IoU all water | IoU flood, no sea | Precision (flood) | Recall (flood) | Flood km² (pred / EMS) |
+|---|---|---|---|---|---|---|---|---|---|
+| EMSR514 | Guyana | E1 | 10m | 0.052 | 0.092 | 0.153 | 0.058 | 0.320 | 47.2 / 8.5 |
+| EMSR514 | Guyana | E7 | 10m | 0.073 | 0.108 | 0.226 | 0.079 | 0.504 | 54.6 / 8.5 |
+| EMSR514 | Guyana | Otsu | 10m | 0.094 | 0.118 | 0.279 | 0.098 | 0.712 | 62.3 / 8.5 |
+| EMSR514 | Guyana | E1 | 20m | 0.016 | 0.129 | 0.020 | 0.030 | 0.031 | 8.9 / 8.5 |
+| EMSR514 | Guyana | E7 | 20m | 0.007 | 0.109 | 0.011 | 0.013 | 0.017 | 11.0 / 8.5 |
+| EMSR514 | Guyana | Otsu | 20m | 0.143 | 0.172 | 0.344 | 0.152 | 0.707 | 39.6 / 8.5 |
+| EMSR470 | Togo | E1 | 10m | 0.715 | 0.730 | 0.715 | 0.900 | 0.777 | 38.1 / 44.1 |
+| EMSR470 | Togo | E7 | 10m | 0.719 | 0.734 | 0.719 | 0.899 | 0.782 | 38.4 / 44.1 |
+| EMSR470 | Togo | Otsu | 10m | 0.504 | 0.517 | 0.504 | 0.563 | 0.826 | 64.7 / 44.1 |
+| EMSR470 | Togo | E1 | 20m | 0.188 | 0.190 | 0.188 | 0.923 | 0.191 | 9.2 / 44.1 |
+| EMSR470 | Togo | E7 | 20m | 0.177 | 0.185 | 0.177 | 0.876 | 0.182 | 9.2 / 44.1 |
+| EMSR470 | Togo | Otsu | 20m | 0.413 | 0.420 | 0.413 | 0.523 | 0.662 | 55.9 / 44.1 |
+| EMSR162 | Tajikistan | E1 | 10m | 0.040 | 0.164 | 0.040 | 0.048 | 0.196 | 0.8 / 0.2 |
+| EMSR162 | Tajikistan | E7 | 10m | 0.058 | 0.154 | 0.058 | 0.065 | 0.354 | 1.0 / 0.2 |
+| EMSR162 | Tajikistan | Otsu | 10m | 0.010 | 0.089 | 0.010 | 0.010 | 0.866 | 16.2 / 0.2 |
+| EMSR162 | Tajikistan | E1 | 20m | 0.009 | 0.045 | 0.009 | 0.015 | 0.024 | 0.3 / 0.2 |
+| EMSR162 | Tajikistan | E7 | 20m | 0.017 | 0.032 | 0.017 | 0.032 | 0.035 | 0.2 / 0.2 |
+| EMSR162 | Tajikistan | Otsu | 20m | 0.010 | 0.090 | 0.010 | 0.010 | 0.864 | 16.0 / 0.2 |
+| **Mean of 3** | | E1 | 10m | 0.269 | 0.329 | 0.303 | 0.335 | 0.431 | |
+| **Mean of 3** | | E1 | 20m | 0.071 | 0.122 | 0.073 | 0.322 | 0.082 | |
+| **Mean of 3** | | E7 | 10m | 0.283 | 0.332 | 0.334 | 0.347 | 0.547 | |
+| **Mean of 3** | | E7 | 20m | 0.067 | 0.109 | 0.068 | 0.307 | 0.078 | |
+| **Mean of 3** | | Otsu | 10m | 0.202 | 0.242 | 0.264 | 0.224 | 0.802 | |
+| **Mean of 3** | | Otsu | 20m | 0.189 | 0.227 | 0.256 | 0.228 | 0.744 | |
+
+**What it shows.**
+- **Togo**, a large river flood: E1 scores flood IoU **0.715** (precision 0.90, recall 0.78), above its Sen1Floods11 test IoU (0.519). E7 is level (0.719). Otsu on VH reaches 0.504: it finds more water but with many false alarms.
+- **Guyana**: EMS mapped only 8.5 km² of flooding, in fields at the edge of the scene. Most of the models' extra water is the sea and the coast.
+  - Without the sea, E1 scores 0.153 on flood and 0.250 on all water.
+  - Otsu does better here (0.279), because on this smooth coastal plain a dark-pixel threshold catches the shallow flooded fields that E1 only partly marks (recall 0.32).
+- **Tajikistan**: EMS mapped only 0.18 km² of flooding in a braided riverbed. Every model finds more water in the channel and in ponds than the label holds, so every IoU is near zero. A scene this small in flood area cannot be scored well.
+- **About 20 m input, the robustness check: E1 and E7 break down.**
+  - Recall falls from 0.78 to 0.19 in Togo, and the mean flood IoU drops from 0.27 to 0.07.
+  - Averaging 2 × 2 pixels smooths the speckle the models learned at 10 m, so they call much less water. Otsu barely changes (0.20 → 0.19).
+  - The models should only be given 10 m Sentinel-1, as the website does.
+- **Mean of 3 at 10 m:** flood IoU 0.269 (E1), 0.283 (E7) and 0.202 (Otsu). The mean is pulled down by the two scenes with very little labelled flooding. It is not comparable with the Sen1Floods11 0.519, which sums pixels over 30 chips and labels all water.
+
+**Limits.**
+- Only 3 scenes, two of them with very small EMS floods. This is a sanity check, not a benchmark.
+- EMS masks are drawn for emergency response: coarse edges, flooding only (no permanent water or sea), and only inside the mapped area.
+- MMFlood's grid is about 10 m in the files, so the "20 m" run is a coarsened copy, not the original product.
+- Up to about 4 days can separate the radar scene and the EMS delineation.
+
+Figures: `outputs/figures/mmflood/<scene>_radar_e1_ems.png`. Numbers: `outputs/mmflood/results.csv`. Code: `scripts/mmflood_fetch.py`, `scripts/phase10_mmflood.py`. The website is unchanged.
