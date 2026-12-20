@@ -376,3 +376,15 @@ ul.msg.warn li { margin: 2px 0; }
   table { font-size: .84rem; }
   .table-view > div, details.tech > div, .card { overflow-x: auto; }
 }
+
+/* long option text must not widen the page on a phone */
+.map-tools label { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+.map-tools select, .run select, #exp-select { max-width: 100%; min-width: 0; }
+td.num { white-space: nowrap; }
+@media (max-width: 640px) {
+  .map-tools label { width: 100%; }
+  .map-tools select { flex: 1; width: 100%; }
+  .compare table, #rg-scores table, .table-view table { display: block; overflow-x: auto; }
+}
+.two-col > div { min-width: 0; }
+.two-col > div > div { overflow-x: auto; }
