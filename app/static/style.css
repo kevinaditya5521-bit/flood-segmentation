@@ -413,3 +413,22 @@ details.all-list .map-tools { margin: 4px 0 6px; }
 #rg-body.result-card { margin-top: 16px; }
 @media (max-width: 980px) { .ex-cards { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .page table { display: block; overflow-x: auto; max-width: 100%; } }
+
+/* ---------------------------------------------------------------- upload examples: two buttons, crop locator, whole-area view */
+.ex-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.up-loc { margin: 14px 0 0; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; }
+.up-loc img { width: 150px; height: 150px; border-radius: 10px; border: 1px solid var(--line); display: block; }
+.up-loc figcaption { font-size: .88rem; color: var(--ink-2); }
+.wa-card { margin: 0 0 22px; }
+.wa-card .eyebrow { margin: 0 0 4px; }
+.wa-title { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin: 0 0 4px; }
+.wa-nums { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 16px 0 4px; }
+.wa-nums .big-lab { max-width: 30ch; }
+.wa-map { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 8px; }
+#wa-legend { flex-direction: column; margin: 0; }
+@media (max-width: 760px) {
+  .wa-map { grid-template-columns: minmax(0, 1fr); }
+  #wa-legend { flex-direction: row; }
+  .up-loc { grid-template-columns: 110px minmax(0, 1fr); }
+  .up-loc img { width: 110px; height: 110px; }
+}

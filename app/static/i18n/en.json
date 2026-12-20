@@ -262,7 +262,18 @@
   "{id} · {pct} water · recorded IoU E1 {e1}, E2 {e2}": "{id} · {pct} water · recorded IoU E1 {e1}, E2 {e2}",
   "Run": "Run",
   "Try this example": "Try this example",
-  "Sentinel-1 radar, 2 bands → E1": "Sentinel-1 radar, 2 bands → E1"
+  "Sentinel-1 radar, 2 bands → E1": "Sentinel-1 radar, 2 bands → E1",
+  "permanent water or sea (JRC)": "permanent water or sea (JRC)",
+  "water already there before, or sea": "water already there before, or sea",
+  "all water (radar model, E1)": "all water (radar model, E1)",
+  "all water": "all water",
+  "Try the crop (fast)": "Try the crop (fast)",
+  "See the whole area": "See the whole area",
+  "Whole box {size} ({w} × {h} px at 10 m): the E1 water map of {date}.": "Whole box {size} ({w} × {h} px at 10 m): the E1 water map of {date}.",
+  "Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.": "Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.",
+  "Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.": "Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.",
+  "Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.": "Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.",
+  "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.": "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box."
  },
  "html": {
   "nav.01": "Flood mapping",
@@ -359,7 +370,7 @@
   "upload.11": "The result appears here: water area, map and the mask to download.",
   "upload.12": "water in this scene",
   "upload.07": "input",
-  "upload.08": "predicted water",
+  "upload.08": "all water",
   "upload.06": "Download water mask (GeoTIFF)",
   "upload.13": "Want to know which areas are prone to flooding? → Test a new area",
   "cs.01": "Real floods in Indonesia",
@@ -452,7 +463,7 @@
   "region.13": "<span id=\"rg-cap-cnn\">Flood potential · CNN</span>",
   "region.14": "<span id=\"rg-cap-logreg\">Flood potential · Logistic regression</span>",
   "region.15": "<i style=\"background:var(--new)\"></i>new flood water",
-  "region.16": "<i style=\"background:var(--perm)\"></i>water already there (permanent or before the flood)",
+  "region.16": "<i style=\"background:var(--perm)\"></i>water already there before, or sea",
   "region.17": "<i style=\"background:#a35fc4\"></i>dropped by the HAND filter",
   "region.18": "<i style=\"background:var(--nodata)\"></i>no radar data; on the potential maps, permanent and open water (not ranked)",
   "region.19": "<i style=\"background:linear-gradient(90deg,#fbf3ec,#f49565,#74290c)\"></i>lower → higher flood potential (rank within this area)",
@@ -549,7 +560,16 @@
   "upload.15": "Or upload your own image",
   "region.40": "See all areas",
   "region.41": "<span class=\"term\" data-term=\"auc\">AUC</span>, main model",
-  "region.42": "<span class=\"term\" data-term=\"top20\">Flooding in the watch zone</span>"
+  "region.42": "<span class=\"term\" data-term=\"top20\">Flooding in the watch zone</span>",
+  "upload.16": "Whole area · same box as Case studies and Test a new area",
+  "upload.17": "All water",
+  "upload.18": "New flood water",
+  "upload.19": "all water on the flood date",
+  "upload.20": "new flood water: not there before the flood, not permanent",
+  "upload.21": "radar",
+  "upload.22": "Same E1 radar model, same box and the same km² as Case studies and Test a new area. No new prediction is made here: the full-box E1 maps were made once, offline (3 seeds, 512 px tiles, 64 px overlap).",
+  "upload.23": "See flood potential for this area →",
+  "met.14": "The same detection model (E1) is used in every feature. The quick crop is only a light way to try it; the whole-area view uses the same box as Case studies and Test a new area."
  },
  "attr": {
   "attr.001": "Model server status",
@@ -595,7 +615,11 @@
   "attr.041": "assets/learning_curve_en.png",
   "attr.042": "Learning curve: mean AUC on an unseen area against the number of training areas",
   "attr.043": "Menu",
-  "attr.044": "How it works, in two stages"
+  "attr.044": "How it works, in two stages",
+  "attr.045": "Map view",
+  "attr.046": "Radar image of the whole area",
+  "attr.047": "Water map of the whole area",
+  "attr.048": "Where the crop sits in the whole area"
  },
  "data": {
   "Demak 2024": "Demak 2024",

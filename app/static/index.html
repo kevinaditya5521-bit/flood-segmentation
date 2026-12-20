@@ -208,6 +208,31 @@
 <h2 data-i18n="upload.01">Map water in your own scene</h2>
 <p class="answer" data-i18n="upload.09">Have your own satellite image? Upload it, and we map the water.</p>
 <div class="ex-cards" id="up-examples"></div>
+<div class="result-card hidden wa-card" id="wa-result">
+<p class="eyebrow" data-i18n="upload.16">Whole area · same box as Case studies and Test a new area</p>
+<h3 class="wa-title" id="wa-title"></h3>
+<p class="note" id="wa-meta"></p>
+<div aria-label="Map view" class="event-tabs" data-i18n-attr="aria-label=attr.045" id="wa-tabs" role="tablist">
+<button aria-selected="true" data-i18n="upload.17" data-v="all" role="tab" type="button">All water</button>
+<button aria-selected="false" data-i18n="upload.18" data-v="new" role="tab" type="button">New flood water</button>
+</div>
+<div class="wa-nums">
+<div><div class="big-num" id="wa-all">–</div><p class="big-lab" data-i18n="upload.19">all water on the flood date</p></div>
+<div><div class="big-num accent" id="wa-new">–</div><p class="big-lab" data-i18n="upload.20">new flood water: not there before the flood, not permanent</p></div>
+</div>
+<p class="result-say" id="wa-say"></p>
+<div class="wa-map">
+<div class="compare-view" id="wa-view">
+<img alt="Radar image of the whole area" data-i18n-attr="alt=attr.046" id="wa-a"/>
+<img alt="Water map of the whole area" class="top" data-i18n-attr="alt=attr.047" id="wa-b"/>
+<input aria-label="Before/after slider" class="slider" data-i18n-attr="aria-label=attr.015" id="wa-slider" max="100" min="0" type="range" value="15"/>
+<span class="tag left" data-i18n="upload.21">radar</span><span class="tag right" id="wa-tag"></span>
+</div>
+<ul class="legend" id="wa-legend"></ul>
+</div>
+<p class="note" data-i18n="upload.22">Same E1 radar model, same box and the same km² as Case studies and Test a new area. No new prediction is made here: the full-box E1 maps were made once, offline (3 seeds, 512 px tiles, 64 px overlap).</p>
+<a class="next-link" data-i18n="upload.23" href="#prediksi" id="wa-go">See flood potential for this area →</a>
+</div>
 <p class="note" data-i18n="upload.14">Indonesian images have no answer key, so the result is the water area, not an accuracy. Accuracy is measured in "Try the model" above.</p>
 <h3 class="h3gap" data-i18n="upload.15">Or upload your own image</h3>
 <div class="up-grid">
@@ -234,8 +259,10 @@
 <img alt="Input scene" data-i18n-attr="alt=attr.013" id="up-a"/>
 <img alt="Predicted water" class="top" data-i18n-attr="alt=attr.014" id="up-b"/>
 <input aria-label="Before/after slider" class="slider" data-i18n-attr="aria-label=attr.015" id="up-slider" max="100" min="0" type="range" value="50"/>
-<span class="tag left" data-i18n="upload.07">input</span><span class="tag right" data-i18n="upload.08">predicted water</span>
+<span class="tag left" data-i18n="upload.07">input</span><span class="tag right" data-i18n="upload.08">all water</span>
 </div>
+<figure class="up-loc hidden" id="up-loc"><img alt="Where the crop sits in the whole area" data-i18n-attr="alt=attr.048" id="up-loc-img"/>
+<figcaption id="up-loc-cap"></figcaption></figure>
 <dl class="scores" id="up-scores"></dl>
 <a class="button hidden" data-i18n="upload.06" download="" id="up-dl">Download water mask (GeoTIFF)</a>
 <div><a class="next-link" data-i18n="upload.13" href="#prediksi">Want to know which areas are prone to flooding? → Test a new area</a></div>
@@ -476,7 +503,7 @@
 </div>
 <ul class="legend">
 <li data-i18n="region.15"><i style="background:var(--new)"></i>new flood water</li>
-<li data-i18n="region.16"><i style="background:var(--perm)"></i>water already there (permanent or before the flood)</li>
+<li data-i18n="region.16"><i style="background:var(--perm)"></i>water already there before, or sea</li>
 <li data-i18n="region.17"><i style="background:#a35fc4"></i>dropped by the HAND filter</li>
 <li data-i18n="region.18"><i style="background:var(--nodata)"></i>no radar data; on the potential maps, permanent and open water (not ranked)</li>
 <li data-i18n="region.19"><i style="background:linear-gradient(90deg,#fbf3ec,#f49565,#74290c)"></i>lower → higher flood potential (rank within this area)</li>
@@ -565,6 +592,7 @@
 <article class="card"><h3 data-i18n="met.10">Models and training</h3><ul data-i18n="met.11"><li>U-Net and DeepLabV3+ (ResNet-34 encoder) and SegFormer-B0, all starting from ImageNet weights.</li><li>Loss: 0.5 × binary cross-entropy + 0.5 × Dice. AdamW, learning rate 3·10⁻⁴, cosine schedule, at most 40 epochs, early stopping (patience 12).</li><li>Every experiment trained with 3 seeds (42, 0, 1); the website uses their average.</li><li>Flood potential: a small CNN and a logistic regression on terrain features (30 m), combined as a 50/50 rank <span class="term" data-term="ensemble">ensemble</span>.</li></ul></article>
 <article class="card"><h3 data-i18n="met.12">Evaluation</h3><ul data-i18n="met.13"><li>Detection: <span class="term" data-term="iou">IoU</span> of the water class, NoData ignored, summed over all chips.</li><li>Differences tested with a paired bootstrap over test chips (5,000 resamples, 95% interval). Differences under about 0.02 are not claimed.</li><li>Flood potential: <span class="term" data-term="auc">AUC</span>, share of the flood in the top 20%, and AP against each radar flood map.</li><li><span class="term" data-term="loro">LORO</span>: each area is scored by a model that never saw it. A final test (holdout) on Brebes and Ngawi/Madiun was kept out of everything until the end.</li></ul></article>
 </div>
+<p class="note" data-i18n="met.14">The same detection model (E1) is used in every feature. The quick crop is only a light way to try it; the whole-area view uses the same box as Case studies and Test a new area.</p>
 </section>
 <!-- ------------------------------------------------------------- limits -->
 <section class="band" id="limits">

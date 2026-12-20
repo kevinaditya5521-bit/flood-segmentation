@@ -261,7 +261,18 @@
   "{id} · {pct} water · recorded IoU E1 {e1}, E2 {e2}": "{id} · {pct} air · IoU tercatat E1 {e1}, E2 {e2}",
   "Run": "Jalankan",
   "Try this example": "Coba contoh ini",
-  "Sentinel-1 radar, 2 bands → E1": "Radar Sentinel-1, 2 band → E1"
+  "Sentinel-1 radar, 2 bands → E1": "Radar Sentinel-1, 2 band → E1",
+  "permanent water or sea (JRC)": "air permanen atau laut (JRC)",
+  "water already there before, or sea": "air yang sudah ada sebelumnya atau laut",
+  "all water (radar model, E1)": "semua air (model radar, E1)",
+  "all water": "semua air",
+  "Try the crop (fast)": "Coba potongan (cepat)",
+  "See the whole area": "Lihat seluruh daerah",
+  "Whole box {size} ({w} × {h} px at 10 m): the E1 water map of {date}.": "Seluruh kotak {size} ({w} × {h} px, 10 m): peta air E1 tanggal {date}.",
+  "Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.": "Banjir Demak 9 Feb (gelombang 1) adalah data latih model potensi banjir, jadi \"Lihat potensi banjir\" membuka banjir berikutnya di kotak yang sama, 16 Mar 2024.",
+  "Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.": "Biru adalah semua air yang dilihat model radar pada {date} di seluruh kotak, termasuk sungai, tambak, sawah yang sudah basah, dan laut.",
+  "Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.": "Oranye adalah air banjir baru: air pada {date} yang tidak ada pada {before} dan bukan air permanen. Biru tua adalah air yang sudah ada sebelumnya atau laut.",
+  "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.": "Kotak merah: potongan cepat, sekitar {crop} ({px} px), di dalam seluruh kotak {area} sekitar {box}. Potongan ini hanya {share} dari kotak."
  },
  "html": {
   "nav.01": "Pemetaan banjir",
@@ -358,7 +369,7 @@
   "upload.11": "Hasilnya muncul di sini: luas air, peta, dan masker untuk diunduh.",
   "upload.12": "air di citra ini",
   "upload.07": "input",
-  "upload.08": "air yang ditebak",
+  "upload.08": "semua air",
   "upload.06": "Unduh masker air (GeoTIFF)",
   "upload.13": "Mau tahu daerah mana yang rawan banjir? → Uji daerah baru",
   "cs.01": "Banjir nyata di Indonesia",
@@ -451,7 +462,7 @@
   "region.13": "<span id=\"rg-cap-cnn\">Potensi banjir · CNN</span>",
   "region.14": "<span id=\"rg-cap-logreg\">Potensi banjir · Regresi logistik</span>",
   "region.15": "<i style=\"background:var(--new)\"></i>air banjir baru",
-  "region.16": "<i style=\"background:var(--perm)\"></i>air yang sudah ada (permanen atau sebelum banjir)",
+  "region.16": "<i style=\"background:var(--perm)\"></i>air yang sudah ada sebelumnya atau laut",
   "region.17": "<i style=\"background:#a35fc4\"></i>dibuang oleh filter HAND",
   "region.18": "<i style=\"background:var(--nodata)\"></i>tanpa data radar; di peta potensi, air permanen dan perairan terbuka (tidak diberi rank)",
   "region.19": "<i style=\"background:linear-gradient(90deg,#fbf3ec,#f49565,#74290c)\"></i>potensi banjir rendah → tinggi (rank di dalam daerah ini)",
@@ -548,7 +559,16 @@
   "upload.15": "Atau unggah citramu sendiri",
   "region.40": "Lihat semua daerah",
   "region.41": "<span class=\"term\" data-term=\"auc\">AUC</span>, main model",
-  "region.42": "<span class=\"term\" data-term=\"top20\">Banjir di zona waspada</span>"
+  "region.42": "<span class=\"term\" data-term=\"top20\">Banjir di zona waspada</span>",
+  "upload.16": "Seluruh daerah · kotak yang sama dengan Studi kasus dan Uji daerah baru",
+  "upload.17": "Semua air",
+  "upload.18": "Air banjir baru",
+  "upload.19": "semua air pada tanggal banjir",
+  "upload.20": "air banjir baru: tidak ada sebelum banjir, bukan air permanen",
+  "upload.21": "radar",
+  "upload.22": "Model radar E1 yang sama, kotak yang sama, dan km² yang sama dengan Studi kasus dan Uji daerah baru. Di sini tidak ada prediksi baru: peta E1 seluruh kotak dibuat sekali secara offline (3 seed, tile 512 px, tumpang tindih 64 px).",
+  "upload.23": "Lihat potensi banjir daerah ini →",
+  "met.14": "Model deteksi yang sama (E1) dipakai di semua fitur. Potongan cepat hanya untuk mencoba dengan ringan; tampilan seluruh daerah memakai kotak yang sama dengan Studi kasus dan Uji daerah baru."
  },
  "attr": {
   "attr.001": "Status server model",
@@ -594,7 +614,11 @@
   "attr.041": "assets/learning_curve_id.png",
   "attr.042": "Kurva belajar: rata-rata AUC di daerah baru terhadap jumlah daerah latih",
   "attr.043": "Menu",
-  "attr.044": "Cara kerjanya, dalam dua tahap"
+  "attr.044": "Cara kerjanya, dalam dua tahap",
+  "attr.045": "Tampilan peta",
+  "attr.046": "Citra radar seluruh daerah",
+  "attr.047": "Peta air seluruh daerah",
+  "attr.048": "Letak potongan di seluruh daerah"
  },
  "data": {
   "Demak 2024": "Demak 2024",

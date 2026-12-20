@@ -368,6 +368,7 @@ function bindCompare(viewId, sliderId) {
 async function predictFile(file) {
   setMsg("up-msg", _t("Predicting on {name} ({mb} MB)…", { name: file.name, mb: fmt(file.size / 1e6, 1) }));
   $("up-msg").classList.add("busy"); $("drop").classList.add("busy");
+  $("up-loc").classList.add("hidden");   // shown again only for an example crop
   document.querySelectorAll("#up-examples button").forEach((b) => { b.disabled = true; });
   $("up-dl").classList.add("hidden");
   const fd = new FormData();
@@ -563,8 +564,8 @@ function renderTimeline(d) {
 }
 
 const LEGENDS_EN = {
-  water: [["var(--water)", "water (radar model)"], ["var(--perm)", "permanent water (JRC)"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
-  change: [["var(--new)", "new flood water"], ["var(--perm)", "permanent / already water"], ["var(--receded)", "water receded"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
+  water: [["var(--water)", "water (radar model)"], ["var(--perm)", "permanent water or sea (JRC)"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
+  change: [["var(--new)", "new flood water"], ["var(--perm)", "water already there before, or sea"], ["var(--receded)", "water receded"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
   sar: [["#111", "dark: smooth surface (water)"], ["#ddd", "bright: rough land, buildings"]],
   optical: [["#6b8f5a", "true colour (Sentinel-2)"], ["#fff", "white: cloud"]],
   susceptibility: [["#74290c", "most at risk (top 10% of land)"], ["#ec6c35", "middle"], ["#fbd9c4", "least at risk"],
@@ -1232,15 +1233,20 @@ const RG_EXAMPLES = [
   { name: "kalsel_2021", area: "South Kalimantan", date: "21 Jan 2021", story: "Across islands: a model that learned from 8 Java areas, used in Kalimantan." },
 ];
 
-function exCard({ title, sub, story, small, button, onClick }) {
+function exCard({ title, sub, story, small, button, onClick, buttons }) {
   const c = el("article", { class: "ex-card" });
   c.appendChild(el("h3", {}, title));
   if (sub) c.appendChild(el("p", { class: "ex-sub" }, sub));
   c.appendChild(el("p", { class: "ex-story" }, story));
   if (small) c.appendChild(el("p", { class: "ex-small" }, small));
-  const b = el("button", { class: "primary", type: "button" }, button);
-  b.onclick = onClick;
-  c.appendChild(b);
+  const list = buttons || [{ text: button, onClick }];
+  const row = el("div", { class: "ex-buttons" });
+  list.forEach((x, i) => {
+    const b = el("button", { class: i === 0 ? "primary" : "", type: "button" }, x.text);
+    b.onclick = x.onClick;
+    row.appendChild(b);
+  });
+  c.appendChild(row);
   return c;
 }
 
@@ -1259,19 +1265,85 @@ function setupTryExamples() {
   }));
 }
 
+// Whole-area view of an upload example: full-box E1 maps made offline (scripts/make_whole_area_views.py), same box,
+// colours and km² as Case studies and Test a new area. No prediction runs here.
+const WA_LEGENDS_EN = {
+  all: [["var(--water)", "all water (radar model, E1)"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
+  new: [["var(--new)", "new flood water"], ["var(--perm)", "water already there before, or sea"], ["var(--receded)", "water receded"],
+    ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
+};
+const wa = { byFile: {}, cur: null, view: "all" };
+const sideKm = (a) => `${num(a[0], 0)} × ${num(a[1], 0)} km`;
+
+function renderWhole() {
+  const v = wa.cur;
+  if (!v) return;
+  const x = UP_EXAMPLES.find((e) => e.file === v.sample) || {};
+  const isAll = wa.view === "all";
+  $("wa-result").classList.remove("hidden");
+  $("wa-title").textContent = `${_t(x.area)} · ${_t(x.date)}`;
+  $("wa-meta").textContent = _t("Whole box {size} ({w} × {h} px at 10 m): the E1 water map of {date}.",
+    { size: sideKm(v.box_km), w: v.box_px[1], h: v.box_px[0], date: _t(x.date) }) +
+    (v.region_note === "wave1_is_training" ? " " + _t("Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.") : "");
+  $("wa-all").textContent = km2(v.all_water_km2, 0);
+  $("wa-new").textContent = km2(v.new_flood_km2, 0);
+  $("wa-a").src = v.images.radar;
+  $("wa-b").src = isAll ? v.images.all : v.images.new;
+  $("wa-tag").textContent = isAll ? _t("all water") : _t("new flood water");
+  $("wa-say").textContent = isAll
+    ? _t("Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.", { date: _t(x.date) })
+    : _t("Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.",
+      { date: _t(x.date), before: dayLabel(v.before_date) });
+  document.querySelectorAll("#wa-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === wa.view)));
+  $("wa-legend").replaceChildren(...WA_LEGENDS_EN[wa.view].map(([c, t]) => {
+    const li = el("li"); const i = el("i"); i.style.background = c; i.style.border = "1px solid var(--grid)";
+    li.appendChild(i); li.appendChild(document.createTextNode(_t(t))); return li;
+  }));
+}
+
+async function openRegion(name) {
+  showPage("prediksi", $("region"));
+  if ([...$("rg-select").options].some((o) => o.value === name)) {
+    $("rg-select").value = name;
+    await runRegion(false);
+  }
+}
+
+function setupWhole() {
+  bindCompare("wa-view", "wa-slider");
+  document.querySelectorAll("#wa-tabs button").forEach((b) => { b.onclick = () => { wa.view = b.dataset.v; renderWhole(); }; });
+  $("wa-go").onclick = (e) => { e.preventDefault(); if (wa.cur) openRegion(wa.cur.region); };
+}
+
 async function setupUploadExamples() {
   let have = [];
   try { have = (await api("/api/samples")).map((x) => x.name); } catch { /* server offline */ }
+  try { (await (await fetch("assets/whole_area.json")).json()).forEach((v) => { wa.byFile[v.sample] = v; }); } catch { /* no whole-area views */ }
+  setupWhole();
   const run = async (x) => {
     try {
       const blob = await (await fetch(`/api/samples/${encodeURIComponent(x.file)}`)).blob();
       await predictFile(new File([blob], x.file, { type: "image/tiff" }));
+      const v = wa.byFile[x.file];
+      if (v) {
+        $("up-loc-img").src = v.images.locator;
+        $("up-loc-cap").textContent = _t("Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.",
+          { crop: sideKm(v.crop_km), px: `${v.crop_px[1]} × ${v.crop_px[0]}`, area: _t(x.area), box: sideKm(v.box_km), share: pct(v.crop_share_of_box, 0) });
+        $("up-loc").classList.remove("hidden");
+      }
       $("up-result").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) { setMsg("up-msg", _tx(e.message), true); }
   };
-  $("up-examples").replaceChildren(...UP_EXAMPLES.filter((x) => have.includes(x.file)).map((x) =>
-    exCard({ title: _t(x.area), sub: _t(x.date), story: _t(x.story), small: _t("Sentinel-1 radar, 2 bands → E1"),
-      button: _t("Try this example"), onClick: () => run(x) })));
+  const whole = (x) => {
+    wa.cur = wa.byFile[x.file]; wa.view = "all";
+    renderWhole();
+    $("wa-result").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  $("up-examples").replaceChildren(...UP_EXAMPLES.filter((x) => have.includes(x.file)).map((x) => {
+    const buttons = [{ text: _t("Try the crop (fast)"), onClick: () => run(x) }];
+    if (wa.byFile[x.file]) buttons.push({ text: _t("See the whole area"), onClick: () => whole(x) });
+    return exCard({ title: _t(x.area), sub: _t(x.date), story: _t(x.story), small: _t("Sentinel-1 radar, 2 bands → E1"), buttons });
+  }));
   if (!$("up-examples").children.length) setMsg("up-msg", _t("no sample built; run python -m app.build_assets"), true);
 }
 
