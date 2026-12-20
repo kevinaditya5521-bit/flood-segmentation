@@ -272,7 +272,21 @@
   "Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.": "Banjir Demak 9 Feb (gelombang 1) adalah data latih model potensi banjir, jadi \"Lihat potensi banjir\" membuka banjir berikutnya di kotak yang sama, 16 Mar 2024.",
   "Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.": "Biru adalah semua air yang dilihat model radar pada {date} di seluruh kotak, termasuk sungai, tambak, sawah yang sudah basah, dan laut.",
   "Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.": "Oranye adalah air banjir baru: air pada {date} yang tidak ada pada {before} dan bukan air permanen. Biru tua adalah air yang sudah ada sebelumnya atau laut.",
-  "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.": "Kotak merah: potongan cepat, sekitar {crop} ({px} px), di dalam seluruh kotak {area} sekitar {box}. Potongan ini hanya {share} dari kotak."
+  "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.": "Kotak merah: potongan cepat, sekitar {crop} ({px} px), di dalam seluruh kotak {area} sekitar {box}. Potongan ini hanya {share} dari kotak.",
+  "water before the flood (radar model, E1)": "air sebelum banjir (model radar, E1)",
+  "all water during the flood (radar model, E1)": "semua air saat banjir (model radar, E1)",
+  "receded water: wet before, dry during (not counted as flood)": "air surut: berair sebelum, kering saat banjir (tidak dihitung sebagai banjir)",
+  "Whole box {size} ({w} × {h} px at 10 m). Before: {before}; during: {date}.": "Seluruh kotak {size} ({w} × {h} px, 10 m). Sebelum: {before}; saat banjir: {date}.",
+  "water before the flood ({d})": "air sebelum banjir ({d})",
+  "all water during the flood ({d})": "semua air saat banjir ({d})",
+  "new flood water: dry before, wet during": "air banjir baru: kering sebelum, berair saat banjir",
+  "before": "sebelum",
+  "during": "saat banjir",
+  "receded water": "air surut",
+  "before the flood": "sebelum banjir",
+  "Water that was already there before the flood: sea, rivers, fish ponds, wet rice fields.": "Air yang sudah ada sebelum banjir: laut, sungai, tambak, sawah basah.",
+  "All water during the flood, including water that was already there.": "Semua air saat banjir, termasuk air yang memang sudah ada.",
+  "Orange = places that were dry before the flood but wet during it. This is the flood's extent. Faded blue = water that was already there.": "Oranye = tempat yang kering sebelum banjir tetapi berair saat banjir. Inilah luas banjirnya. Biru redup = air yang sudah ada sebelumnya."
  },
  "html": {
   "nav.01": "Pemetaan banjir",
@@ -561,14 +575,14 @@
   "region.41": "<span class=\"term\" data-term=\"auc\">AUC</span>, main model",
   "region.42": "<span class=\"term\" data-term=\"top20\">Banjir di zona waspada</span>",
   "upload.16": "Seluruh daerah · kotak yang sama dengan Studi kasus dan Uji daerah baru",
-  "upload.17": "Semua air",
-  "upload.18": "Air banjir baru",
-  "upload.19": "semua air pada tanggal banjir",
-  "upload.20": "air banjir baru: tidak ada sebelum banjir, bukan air permanen",
+  "upload.17": "Sebelum banjir",
+  "upload.18": "Saat banjir (semua air)",
   "upload.21": "radar",
   "upload.22": "Model radar E1 yang sama, kotak yang sama, dan km² yang sama dengan Studi kasus dan Uji daerah baru. Di sini tidak ada prediksi baru: peta E1 seluruh kotak dibuat sekali secara offline (3 seed, tile 512 px, tumpang tindih 64 px).",
   "upload.23": "Lihat potensi banjir daerah ini →",
-  "met.14": "Model deteksi yang sama (E1) dipakai di semua fitur. Potongan cepat hanya untuk mencoba dengan ringan; tampilan seluruh daerah memakai kotak yang sama dengan Studi kasus dan Uji daerah baru."
+  "met.14": "Model deteksi yang sama (E1) dipakai di semua fitur. Potongan cepat hanya untuk mencoba dengan ringan; tampilan seluruh daerah memakai kotak yang sama dengan Studi kasus dan Uji daerah baru.",
+  "upload.24": "Air banjir baru",
+  "upload.25": "Tampilkan air surut"
  },
  "attr": {
   "attr.001": "Status server model",

@@ -432,3 +432,8 @@ details.all-list .map-tools { margin: 4px 0 6px; }
   .up-loc { grid-template-columns: 110px minmax(0, 1fr); }
   .up-loc img { width: 110px; height: 110px; }
 }
+.wa-nums { display: block; }
+.wa-nums .big-lab { max-width: none; margin-bottom: 4px; }
+.wa-small { margin: 0 0 6px; color: var(--ink-2); font-size: .9rem; }
+.wa-rec { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: .92rem; cursor: pointer; }
+.wa-rec.hidden { display: none; }

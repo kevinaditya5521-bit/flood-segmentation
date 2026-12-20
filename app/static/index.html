@@ -213,22 +213,28 @@
 <h3 class="wa-title" id="wa-title"></h3>
 <p class="note" id="wa-meta"></p>
 <div aria-label="Map view" class="event-tabs" data-i18n-attr="aria-label=attr.045" id="wa-tabs" role="tablist">
-<button aria-selected="true" data-i18n="upload.17" data-v="all" role="tab" type="button">All water</button>
-<button aria-selected="false" data-i18n="upload.18" data-v="new" role="tab" type="button">New flood water</button>
+<button aria-selected="false" data-i18n="upload.17" data-v="before" role="tab" type="button">Before</button>
+<button aria-selected="true" data-i18n="upload.18" data-v="during" role="tab" type="button">During (all water)</button>
+<button aria-selected="false" data-i18n="upload.24" data-v="new" role="tab" type="button">New flood water</button>
 </div>
 <div class="wa-nums">
-<div><div class="big-num" id="wa-all">–</div><p class="big-lab" data-i18n="upload.19">all water on the flood date</p></div>
-<div><div class="big-num accent" id="wa-new">–</div><p class="big-lab" data-i18n="upload.20">new flood water: not there before the flood, not permanent</p></div>
+<div class="big-num" id="wa-big">–</div>
+<p class="big-lab" id="wa-big-lab"></p>
+<p class="wa-small" id="wa-small"></p>
 </div>
 <p class="result-say" id="wa-say"></p>
 <div class="wa-map">
 <div class="compare-view" id="wa-view">
 <img alt="Radar image of the whole area" data-i18n-attr="alt=attr.046" id="wa-a"/>
 <img alt="Water map of the whole area" class="top" data-i18n-attr="alt=attr.047" id="wa-b"/>
+<img alt="" class="top hidden" id="wa-c"/>
 <input aria-label="Before/after slider" class="slider" data-i18n-attr="aria-label=attr.015" id="wa-slider" max="100" min="0" type="range" value="15"/>
 <span class="tag left" data-i18n="upload.21">radar</span><span class="tag right" id="wa-tag"></span>
 </div>
+<div>
 <ul class="legend" id="wa-legend"></ul>
+<label class="wa-rec hidden" id="wa-rec-wrap"><input id="wa-rec" type="checkbox"/> <span data-i18n="upload.25">Show receded water</span></label>
+</div>
 </div>
 <p class="note" data-i18n="upload.22">Same E1 radar model, same box and the same km² as Case studies and Test a new area. No new prediction is made here: the full-box E1 maps were made once, offline (3 seeds, 512 px tiles, 64 px overlap).</p>
 <a class="next-link" data-i18n="upload.23" href="#prediksi" id="wa-go">See flood potential for this area →</a>

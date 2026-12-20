@@ -273,7 +273,21 @@
   "Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.": "Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.",
   "Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.": "Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.",
   "Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.": "Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.",
-  "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.": "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box."
+  "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.": "Red box: the quick crop, about {crop} ({px} px), inside the whole {area} box of about {box}. The crop is only {share} of the box.",
+  "water before the flood (radar model, E1)": "water before the flood (radar model, E1)",
+  "all water during the flood (radar model, E1)": "all water during the flood (radar model, E1)",
+  "receded water: wet before, dry during (not counted as flood)": "receded water: wet before, dry during (not counted as flood)",
+  "Whole box {size} ({w} × {h} px at 10 m). Before: {before}; during: {date}.": "Whole box {size} ({w} × {h} px at 10 m). Before: {before}; during: {date}.",
+  "water before the flood ({d})": "water before the flood ({d})",
+  "all water during the flood ({d})": "all water during the flood ({d})",
+  "new flood water: dry before, wet during": "new flood water: dry before, wet during",
+  "before": "before",
+  "during": "during",
+  "receded water": "receded water",
+  "before the flood": "before the flood",
+  "Water that was already there before the flood: sea, rivers, fish ponds, wet rice fields.": "Water that was already there before the flood: sea, rivers, fish ponds, wet rice fields.",
+  "All water during the flood, including water that was already there.": "All water during the flood, including water that was already there.",
+  "Orange = places that were dry before the flood but wet during it. This is the flood's extent. Faded blue = water that was already there.": "Orange = places that were dry before the flood but wet during it. This is the flood's extent. Faded blue = water that was already there."
  },
  "html": {
   "nav.01": "Flood mapping",
@@ -562,14 +576,14 @@
   "region.41": "<span class=\"term\" data-term=\"auc\">AUC</span>, main model",
   "region.42": "<span class=\"term\" data-term=\"top20\">Flooding in the watch zone</span>",
   "upload.16": "Whole area · same box as Case studies and Test a new area",
-  "upload.17": "All water",
-  "upload.18": "New flood water",
-  "upload.19": "all water on the flood date",
-  "upload.20": "new flood water: not there before the flood, not permanent",
+  "upload.17": "Before",
+  "upload.18": "During (all water)",
   "upload.21": "radar",
   "upload.22": "Same E1 radar model, same box and the same km² as Case studies and Test a new area. No new prediction is made here: the full-box E1 maps were made once, offline (3 seeds, 512 px tiles, 64 px overlap).",
   "upload.23": "See flood potential for this area →",
-  "met.14": "The same detection model (E1) is used in every feature. The quick crop is only a light way to try it; the whole-area view uses the same box as Case studies and Test a new area."
+  "met.14": "The same detection model (E1) is used in every feature. The quick crop is only a light way to try it; the whole-area view uses the same box as Case studies and Test a new area.",
+  "upload.24": "New flood water",
+  "upload.25": "Show receded water"
  },
  "attr": {
   "attr.001": "Model server status",

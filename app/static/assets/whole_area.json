@@ -35,18 +35,34 @@
   ],
   "crop_share_of_box": 0.0494,
   "images": {
+   "radar_before": "assets/whole_area/demak_2024_radar_before.jpg",
    "radar": "assets/demak_2024/sar_during.jpg",
-   "all": "assets/whole_area/demak_2024_all_water.png",
-   "new": "assets/demak_2024/change_wave1.png",
-   "locator": "assets/whole_area/demak_2024_locator.png"
+   "before": "assets/whole_area/demak_2024_before.png",
+   "during": "assets/whole_area/demak_2024_during.png",
+   "new": "assets/whole_area/demak_2024_new.png",
+   "receded": "assets/whole_area/demak_2024_receded.png",
+   "locator": "assets/whole_area/demak_2024_locator.png",
+   "case_change": "assets/demak_2024/change_wave1.png"
   },
+  "before_water_km2": 480.79742880039606,
   "all_water_km2": 502.9145105535964,
   "new_flood_km2": 87.89411459826349,
   "already_water_km2": 415.02039595533296,
   "receded_km2": 66.59727121136791,
+  "colors": {
+   "water": "#2F65A3",
+   "already": "#C1CCD5",
+   "new": "#C8553D",
+   "receded": "#EDA100",
+   "dry": "#F2EFE6",
+   "nodata": "#9E9E9E"
+  },
   "region": "demak_2024_16mar",
   "region_note": "wave1_is_training",
-  "mask_source": "outputs/indonesia/demak_2024/demak_2024_during_e1_s1_mask.tif"
+  "mask_source": {
+   "before": "outputs/indonesia/demak_2024/demak_2024_before_e1_s1_mask.tif",
+   "during": "outputs/indonesia/demak_2024/demak_2024_during_e1_s1_mask.tif"
+  }
  },
  {
   "sample": "cirebon_2025_01_s1_crop.tif",
@@ -84,18 +100,34 @@
   ],
   "crop_share_of_box": 0.0482,
   "images": {
+   "radar_before": "assets/cirebon_2025/sar_before_jan.jpg",
    "radar": "assets/cirebon_2025/sar_jan.jpg",
-   "all": "assets/whole_area/cirebon_2025_all_water.png",
-   "new": "assets/cirebon_2025/change_january.png",
-   "locator": "assets/whole_area/cirebon_2025_locator.png"
+   "before": "assets/whole_area/cirebon_2025_before.png",
+   "during": "assets/whole_area/cirebon_2025_during.png",
+   "new": "assets/whole_area/cirebon_2025_new.png",
+   "receded": "assets/whole_area/cirebon_2025_receded.png",
+   "locator": "assets/whole_area/cirebon_2025_locator.png",
+   "case_change": "assets/cirebon_2025/change_january.png"
   },
+  "before_water_km2": 1583.6792198272183,
   "all_water_km2": 1758.8586000588052,
   "new_flood_km2": 189.16167385242974,
   "already_water_km2": 1569.1667547104148,
   "receded_km2": 14.548005961630535,
+  "colors": {
+   "water": "#2F65A3",
+   "already": "#C1CCD5",
+   "new": "#C8553D",
+   "receded": "#EDA100",
+   "dry": "#F2EFE6",
+   "nodata": "#9E9E9E"
+  },
   "region": "cirebon",
   "region_note": null,
-  "mask_source": "outputs/regions/cirebon/cirebon_water_e1.tif"
+  "mask_source": {
+   "before": "outputs/regions/cirebon/cirebon_before_water_e1.tif",
+   "during": "outputs/regions/cirebon/cirebon_water_e1.tif"
+  }
  },
  {
   "sample": "kalsel_2021_21jan_s1_crop.tif",
@@ -133,17 +165,33 @@
   ],
   "crop_share_of_box": 0.0482,
   "images": {
+   "radar_before": "assets/kalsel_2021/sar_before.jpg",
    "radar": "assets/kalsel_2021/sar_during.jpg",
-   "all": "assets/whole_area/kalsel_2021_all_water.png",
-   "new": "assets/kalsel_2021/change_flood.png",
-   "locator": "assets/whole_area/kalsel_2021_locator.png"
+   "before": "assets/whole_area/kalsel_2021_before.png",
+   "during": "assets/whole_area/kalsel_2021_during.png",
+   "new": "assets/whole_area/kalsel_2021_new.png",
+   "receded": "assets/whole_area/kalsel_2021_receded.png",
+   "locator": "assets/whole_area/kalsel_2021_locator.png",
+   "case_change": "assets/kalsel_2021/change_flood.png"
   },
+  "before_water_km2": 640.0310666634023,
   "all_water_km2": 892.824231052892,
   "new_flood_km2": 264.7229589453687,
   "already_water_km2": 627.9519042075425,
   "receded_km2": 12.146540408253781,
+  "colors": {
+   "water": "#2F65A3",
+   "already": "#C1CCD5",
+   "new": "#C8553D",
+   "receded": "#EDA100",
+   "dry": "#F2EFE6",
+   "nodata": "#9E9E9E"
+  },
   "region": "kalsel_2021",
   "region_note": null,
-  "mask_source": "outputs/kalsel_2021/kalsel_2021_during_e1_s1_mask.tif"
+  "mask_source": {
+   "before": "outputs/kalsel_2021/kalsel_2021_before_e1_s1_mask.tif",
+   "during": "outputs/kalsel_2021/kalsel_2021_during_e1_s1_mask.tif"
+  }
  }
 ]

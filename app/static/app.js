@@ -1267,35 +1267,57 @@ function setupTryExamples() {
 
 // Whole-area view of an upload example: full-box E1 maps made offline (scripts/make_whole_area_views.py), same box,
 // colours and km² as Case studies and Test a new area. No prediction runs here.
-const WA_LEGENDS_EN = {
-  all: [["var(--water)", "all water (radar model, E1)"], ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
-  new: [["var(--new)", "new flood water"], ["var(--perm)", "water already there before, or sea"], ["var(--receded)", "water receded"],
-    ["var(--dry)", "dry"], ["var(--nodata)", "no data"]],
-};
-const wa = { byFile: {}, cur: null, view: "all" };
+// One water colour in every tab: all water #2F65A3; on the new-flood tab the water already there is that blue at
+// 25% opacity (pre-blended in the PNG), new flood water brick. Receded water is hidden unless ticked.
+const WA_TABS = ["before", "during", "new"];
+const wa = { byFile: {}, cur: null, view: "during", receded: false };
 const sideKm = (a) => `${num(a[0], 0)} × ${num(a[1], 0)} km`;
+
+function waLegend(v) {
+  const c = v.colors || {};
+  const items = wa.view === "new"
+    ? [[c.new, "new flood water"], [c.already, "water already there before, or sea"]]
+    : [[c.water, wa.view === "before" ? "water before the flood (radar model, E1)" : "all water during the flood (radar model, E1)"]];
+  if (wa.view === "new" && wa.receded) items.push([c.receded, "receded water: wet before, dry during (not counted as flood)"]);
+  items.push([c.dry, "dry"]);
+  return items;
+}
 
 function renderWhole() {
   const v = wa.cur;
   if (!v) return;
   const x = UP_EXAMPLES.find((e) => e.file === v.sample) || {};
-  const isAll = wa.view === "all";
+  const date = _t(x.date), before = dayLabel(v.before_date);
+  const isNew = wa.view === "new";
   $("wa-result").classList.remove("hidden");
-  $("wa-title").textContent = `${_t(x.area)} · ${_t(x.date)}`;
-  $("wa-meta").textContent = _t("Whole box {size} ({w} × {h} px at 10 m): the E1 water map of {date}.",
-    { size: sideKm(v.box_km), w: v.box_px[1], h: v.box_px[0], date: _t(x.date) }) +
+  $("wa-title").textContent = `${_t(x.area)} · ${date}`;
+  $("wa-meta").textContent = _t("Whole box {size} ({w} × {h} px at 10 m). Before: {before}; during: {date}.",
+    { size: sideKm(v.box_km), w: v.box_px[1], h: v.box_px[0], before, date }) +
     (v.region_note === "wave1_is_training" ? " " + _t("Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.") : "");
-  $("wa-all").textContent = km2(v.all_water_km2, 0);
-  $("wa-new").textContent = km2(v.new_flood_km2, 0);
-  $("wa-a").src = v.images.radar;
-  $("wa-b").src = isAll ? v.images.all : v.images.new;
-  $("wa-tag").textContent = isAll ? _t("all water") : _t("new flood water");
-  $("wa-say").textContent = isAll
-    ? _t("Blue is all the water the radar model sees on {date} in the whole box, including rivers, fish ponds, rice fields that were already wet, and the sea.", { date: _t(x.date) })
-    : _t("Orange is new flood water: water on {date} that was not there on {before} and is not permanent water. Dark blue is water already there before, or sea.",
-      { date: _t(x.date), before: dayLabel(v.before_date) });
+  const big = { before: [v.before_water_km2, _t("water before the flood ({d})", { d: before })],
+    during: [v.all_water_km2, _t("all water during the flood ({d})", { d: date })],
+    new: [v.new_flood_km2, _t("new flood water: dry before, wet during")] }[wa.view];
+  $("wa-big").textContent = km2(big[0], 0);
+  $("wa-big").classList.toggle("accent", isNew);
+  $("wa-big-lab").textContent = big[1];
+  const small = [[_t("before"), v.before_water_km2], [_t("during"), v.all_water_km2], [_t("new flood water"), v.new_flood_km2]]
+    .filter((_, i) => WA_TABS[i] !== wa.view).map(([t, k]) => `${t}: ${km2(k, 0)}`);
+  if (isNew && wa.receded) small.push(`${_t("receded water")}: ${km2(v.receded_km2, 1)}`);
+  $("wa-small").textContent = small.join(" · ");
+  $("wa-a").src = wa.view === "before" ? (v.images.radar_before || v.images.radar) : v.images.radar;
+  $("wa-b").src = v.images[wa.view];
+  $("wa-c").src = v.images.receded;
+  $("wa-c").classList.toggle("hidden", !(isNew && wa.receded));
+  $("wa-rec-wrap").classList.toggle("hidden", !isNew);
+  $("wa-rec").checked = wa.receded;
+  $("wa-tag").textContent = { before: _t("before the flood"), during: _t("all water"), new: _t("new flood water") }[wa.view];
+  $("wa-say").textContent = {
+    before: _t("Water that was already there before the flood: sea, rivers, fish ponds, wet rice fields."),
+    during: _t("All water during the flood, including water that was already there."),
+    new: _t("Orange = places that were dry before the flood but wet during it. This is the flood's extent. Faded blue = water that was already there."),
+  }[wa.view];
   document.querySelectorAll("#wa-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === wa.view)));
-  $("wa-legend").replaceChildren(...WA_LEGENDS_EN[wa.view].map(([c, t]) => {
+  $("wa-legend").replaceChildren(...waLegend(v).map(([c, t]) => {
     const li = el("li"); const i = el("i"); i.style.background = c; i.style.border = "1px solid var(--grid)";
     li.appendChild(i); li.appendChild(document.createTextNode(_t(t))); return li;
   }));
@@ -1312,6 +1334,7 @@ async function openRegion(name) {
 function setupWhole() {
   bindCompare("wa-view", "wa-slider");
   document.querySelectorAll("#wa-tabs button").forEach((b) => { b.onclick = () => { wa.view = b.dataset.v; renderWhole(); }; });
+  $("wa-rec").onchange = () => { wa.receded = $("wa-rec").checked; renderWhole(); };
   $("wa-go").onclick = (e) => { e.preventDefault(); if (wa.cur) openRegion(wa.cur.region); };
 }
 
@@ -1335,7 +1358,7 @@ async function setupUploadExamples() {
     } catch (e) { setMsg("up-msg", _tx(e.message), true); }
   };
   const whole = (x) => {
-    wa.cur = wa.byFile[x.file]; wa.view = "all";
+    wa.cur = wa.byFile[x.file]; wa.view = "during"; wa.receded = false;
     renderWhole();
     $("wa-result").scrollIntoView({ behavior: "smooth", block: "start" });
   };
