@@ -850,6 +850,7 @@ function renderRisk() {
   };
   $("risk-map-btn").onclick = () => toMap("demak_2024");
   renderTransfer(best, toMap);
+  renderKalCombined();
 }
 
 function renderTransfer(demakBest, toMap) {
@@ -886,6 +887,47 @@ function renderTransfer(demakBest, toMap) {
     { label: "AP", num: true, render: (r) => `${fmt(r.m.ap.mean, 2)}` },
     { label: "", render: (r) => { if (r.kind !== "logreg") return null; const b = el("button", { class: "small" }, _t("Map ↑")); b.onclick = () => toMap(r.ev.event); return b; } },
   ], rows, { rowClass: (r) => (r.ev.hard_case ? "muted" : "") }));
+}
+
+// Kalimantan (Phase 8b): the combined 8-area model is the main model there (new island, no flood history);
+// the Demak w1 model is scored beside it. Numbers: assets/kalimantan_combined.json (scripts/phase8b_kalimantan.py).
+async function renderKalCombined() {
+  const d = await fetch("assets/kalimantan_combined.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d || !Object.keys(d.events || {}).length) return;
+  $("kal-combined").classList.remove("hidden");
+  const name = (ev) => _tx(state.events[ev]?.short || ev);
+  const MODELS = [["combined", "ensemble", true], ["combined", "cnn"], ["combined", "logreg"], ["combined", "mlp"],
+    ["demak_w1", "ensemble"], ["demak_w1", "cnn"], ["demak_w1", "logreg"]];
+  const label = (src, kind, main) => {
+    const k = kind === "mlp" ? _t("MLP (no spatial context)") : kind === "cnn" ? _t("CNN (3 seeds)") : potentialLabel(kind);
+    const who = src === "combined" ? _tx("Combined model, 8 areas") : _tx("Demak w1 model (comparison)");
+    return main ? `${k} · ${mainTag()}: ${who}` : `${k} · ${who}`;
+  };
+  const rows = [];
+  for (const [ev, e] of Object.entries(d.events)) {
+    for (const [src, kind, main] of MODELS) {
+      const s = e[src]?.[kind];
+      if (s) rows.push({ ev, src, kind, main, s, hard: !!state.events[ev]?.hard_case });
+    }
+  }
+  const evs = Object.keys(d.events);
+  for (const [src, kind, main] of MODELS) {          // mean of the events
+    const ss = evs.map((ev) => d.events[ev][src]?.[kind]).filter(Boolean);
+    if (ss.length !== evs.length) continue;
+    const avg = (lab, m) => ss.reduce((a, s) => a + s[lab][m], 0) / ss.length;
+    rows.push({ mean: true, src, kind, main, s: { standard: { auc: avg("standard", "auc"), top20: avg("standard", "top20"), ap: avg("standard", "ap") },
+      lowland: { auc: avg("lowland", "auc") } } });
+  }
+  $("kal-table").replaceChildren(table([
+    { label: "Event", render: (r) => (r.mean ? el("b", {}, _t("Mean of {n} events", { n: evs.length })) : (() => { const sp = el("span", {}, name(r.ev)); if (r.hard) sp.appendChild(el("small", {}, _t(" · hard case"))); return sp; })()) },
+    { label: "Model", render: (r) => (r.main ? el("b", {}, label(r.src, r.kind, true)) : label(r.src, r.kind)) },
+    { label: "AUC", num: true, render: (r) => fmt(r.s.standard.auc) },
+    { label: "Top 20%", num: true, render: (r) => pct(r.s.standard.top20) },
+    { label: "AP", num: true, render: (r) => fmt(r.s.standard.ap, 2) },
+    { label: "AUC, lowland (HAND ≤ 15 m)", num: true, render: (r) => fmt(r.s.lowland.auc) },
+  ], rows, { rowClass: (r) => (r.mean ? "best" : r.src === "demak_w1" ? "muted" : "") }));
+  $("kal-note").textContent = _t("AUC 0.5 = guessing. Labels: the radar (E1) flood maps of the case studies, as in Phase 7c/7d. One flood per event, so differences under about 0.02 AUC can't be claimed.") +
+    (d.skipped?.kalteng_2021 ? " " + _t("Central Kalimantan 2021 is not shown: its terrain layer could not be downloaded within the time limit.") : "");
 }
 
 // ------------------------------------------------------------------ new places vs remembering the first flood

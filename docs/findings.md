@@ -807,3 +807,56 @@ prediction (AUC / capture top 20% / AP):
 | Demak w1 | without cropland | 0.856 / 0.78 / 0.16 | 0.873 / 0.82 / 0.18 | 0.882 / 0.83 / 0.20 |
 
 The web keeps the standard scores (the cautionary label stays) and its note now gives both models' no-cropland figures.
+
+## Phase 8b: model gabungan di Kalimantan (the combined model on another island)
+
+The combined 8-area Java model (`train_all_regions`: CNN 3 seeds, logistic regression, MLP 3 seeds, terrain only) was
+applied to the Kalimantan case studies **without retraining or new settings**, standardized with its stored statistics
+of the 8 training areas. Kalimantan was used for nothing but scoring. Labels are the existing E1 flood maps with the
+Phase 7c/7d rule (`src.susceptibility.event_case`); the flooded areas match Phase 7d (259 km² and 51 km²).
+The Demak w1 model is the website's main model file (terrain only), scored with the same code.
+Script: `scripts/phase8b_kalimantan.py` → `outputs/susceptibility_experiments/kalimantan_combined.json`.
+
+- **Central Kalimantan (kalteng_2021) was skipped:** its terrain stack was not on this machine, and the download hit the
+  10-minute limit. The other two terrain stacks (about 3 min each) and the missing South Kalimantan JRC file were
+  downloaded.
+
+AUC / top 20% / AP. "Lowland" = valid cells with HAND ≤ 15 m:
+
+| Event | Model | Standard labels | Lowland |
+|---|---|---|---|
+| South Kalimantan 2021 | **Combined · Ensemble** | **0.878** / 65% / 0.46 | 0.873 / 63% / 0.46 |
+| | Combined · CNN | 0.874 / 63% / 0.45 | 0.868 / 61% / 0.45 |
+| | Combined · LR | 0.862 / 63% / 0.43 | 0.856 / 61% / 0.43 |
+| | Combined · MLP | 0.865 / 59% / 0.43 | 0.859 / 57% / 0.43 |
+| | Demak w1 · Ensemble | 0.817 / 50% / 0.36 | 0.808 / 48% / 0.36 |
+| | Demak w1 · CNN | 0.716 / 34% / 0.23 | 0.703 / 33% / 0.23 |
+| | Demak w1 · LR | 0.844 / 55% / 0.38 | 0.837 / 53% / 0.38 |
+| West Kalimantan 2021 (hard) | **Combined · Ensemble** | **0.893** / 80% / 0.29 | 0.892 / 80% / 0.29 |
+| | Combined · CNN | 0.852 / 75% / 0.13 | 0.851 / 75% / 0.13 |
+| | Combined · LR | 0.854 / 75% / 0.18 | 0.853 / 75% / 0.18 |
+| | Combined · MLP | 0.875 / 76% / 0.29 | 0.874 / 76% / 0.29 |
+| | Demak w1 · Ensemble | 0.910 / 84% / 0.25 | 0.909 / 84% / 0.25 |
+| | Demak w1 · CNN | 0.860 / 74% / 0.14 | 0.861 / 74% / 0.15 |
+| | Demak w1 · LR | 0.901 / 81% / 0.23 | 0.900 / 81% / 0.23 |
+| **Mean of 2 events** | **Combined · Ensemble** | **0.886** / 72% / 0.37 | 0.883 / 71% / 0.37 |
+| | Combined · CNN | 0.863 / 69% / 0.29 | 0.860 / 68% / 0.29 |
+| | Combined · LR | 0.858 / 69% / 0.30 | 0.854 / 68% / 0.30 |
+| | Combined · MLP | 0.870 / 68% / 0.36 | 0.867 / 67% / 0.36 |
+| | Demak w1 · Ensemble | 0.863 / 67% / 0.31 | 0.859 / 66% / 0.31 |
+| | Demak w1 · CNN | 0.788 / 54% / 0.19 | 0.782 / 53% / 0.19 |
+| | Demak w1 · LR | 0.872 / 68% / 0.31 | 0.868 / 67% / 0.31 |
+
+Demak w1 has no MLP. Phase 7d's figures (models retrained on Demak wave 1 with all features: LR 0.834 / 0.898,
+CNN 0.765 / 0.872 for South / West) are close to the Demak w1 rows here.
+
+- **CNN − LR gap:** with the Demak w1 model, −0.128 (South) and −0.040 (West). With the combined model, +0.012 and −0.001.
+  The gap has closed: trained on eight areas, the CNN no longer falls behind the regression on another island.
+- **South Kalimantan:** the combined model is clearly better (Ensemble +0.061, CNN +0.158). **West Kalimantan:**
+  Demak w1 is slightly better (Ensemble −0.017, LR −0.047). That is within the noise for one hard event, where radar
+  sees only 51 km² of patches along the river.
+- Two events, one of them a hard case. Differences under about 0.02 AUC can't be claimed, and this is not a
+  significance test.
+- **Website:** Kalimantan has no flood history of its own and is new to the models, so by the three-level rule the
+  combined 8-area model is the main model there. Demak w1 is shown beside it. The Phase 7d table stays below as the
+  earlier test.

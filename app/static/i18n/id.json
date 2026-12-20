@@ -217,7 +217,14 @@
   "LORO (leave one region out): each area is scored by a model trained on the other areas, never on that area itself.": "LORO (leave one region out): setiap daerah dinilai oleh model yang dilatih di daerah lain, tidak pernah di daerah itu sendiri.",
   "HAND (height above nearest drainage): how high a place lies above the nearest river. Low HAND floods more easily.": "HAND (height above nearest drainage): seberapa tinggi suatu tempat di atas sungai terdekat. HAND rendah lebih mudah banjir.",
   "NoData: pixels with no image or no label. They are left out of training and scoring.": "NoData: piksel tanpa citra atau tanpa label. Piksel ini tidak dipakai saat pelatihan dan penilaian.",
-  "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB).": "dB (desibel): kecerahan radar dalam skala log. Air tenang memantulkan sedikit, jadi tampak gelap (dB sangat negatif)."
+  "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB).": "dB (desibel): kecerahan radar dalam skala log. Air tenang memantulkan sedikit, jadi tampak gelap (dB sangat negatif).",
+  "MLP (no spatial context)": "MLP (tanpa konteks spasial)",
+  "CNN (3 seeds)": "CNN (3 seed)",
+  "Mean of {n} events": "Rata-rata {n} kejadian",
+  "AUC, lowland (HAND ≤ 15 m)": "AUC, dataran rendah (HAND ≤ 15 m)",
+  "Event": "Kejadian",
+  "AUC 0.5 = guessing. Labels: the radar (E1) flood maps of the case studies, as in Phase 7c/7d. One flood per event, so differences under about 0.02 AUC can't be claimed.": "AUC 0,5 = menebak acak. Label: peta banjir radar (E1) dari studi kasus, sama seperti Phase 7c/7d. Satu banjir per kejadian, jadi selisih di bawah sekitar 0,02 AUC belum bisa diklaim.",
+  "Central Kalimantan 2021 is not shown: its terrain layer could not be downloaded within the time limit.": "Kalimantan Tengah 2021 tidak ditampilkan: lapisan medannya tidak bisa diunduh dalam batas waktu."
  },
  "html": {
   "nav.01": "Pemetaan banjir",
@@ -497,7 +504,9 @@
   "limits.16": "Hujan harian CHIRPS (Funk dkk., 2015).",
   "limits.17": "Sen1Floods11 (Bonafilia dkk., 2020).",
   "limits.18": "Model: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer-B0. Referensi API: <a href=\"/api/docs\">/api/docs</a>.",
-  "limits.19": "Huruf: DM Serif Display dan DM Sans (SIL Open Font License versi 1,1), disimpan bersama situs di <code>fonts/</code>."
+  "limits.19": "Huruf: DM Serif Display dan DM Sans (SIL Open Font License versi 1,1), disimpan bersama situs di <code>fonts/</code>.",
+  "risk.41": "Kalimantan adalah pulau baru bagi model, tanpa riwayat banjir sendiri, jadi aturannya memilih <b>model gabungan 8 daerah Jawa</b> (tanpa latih ulang, distandardisasi dengan statistik 8 daerah itu sendiri). Model Demak w1 dinilai di sampingnya sebagai pembanding.",
+  "risk.42": "Uji sebelumnya (Phase 7d): model yang dilatih hanya di Demak"
  },
  "attr": {
   "attr.001": "Status server model",

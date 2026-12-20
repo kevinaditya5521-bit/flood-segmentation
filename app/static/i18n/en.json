@@ -218,7 +218,14 @@
   "LORO (leave one region out): each area is scored by a model trained on the other areas, never on that area itself.": "LORO (leave one region out): each area is scored by a model trained on the other areas, never on that area itself.",
   "HAND (height above nearest drainage): how high a place lies above the nearest river. Low HAND floods more easily.": "HAND (height above nearest drainage): how high a place lies above the nearest river. Low HAND floods more easily.",
   "NoData: pixels with no image or no label. They are left out of training and scoring.": "NoData: pixels with no image or no label. They are left out of training and scoring.",
-  "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB).": "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB)."
+  "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB).": "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB).",
+  "MLP (no spatial context)": "MLP (no spatial context)",
+  "CNN (3 seeds)": "CNN (3 seeds)",
+  "Mean of {n} events": "Mean of {n} events",
+  "AUC, lowland (HAND ≤ 15 m)": "AUC, lowland (HAND ≤ 15 m)",
+  "Event": "Event",
+  "AUC 0.5 = guessing. Labels: the radar (E1) flood maps of the case studies, as in Phase 7c/7d. One flood per event, so differences under about 0.02 AUC can't be claimed.": "AUC 0.5 = guessing. Labels: the radar (E1) flood maps of the case studies, as in Phase 7c/7d. One flood per event, so differences under about 0.02 AUC can't be claimed.",
+  "Central Kalimantan 2021 is not shown: its terrain layer could not be downloaded within the time limit.": "Central Kalimantan 2021 is not shown: its terrain layer could not be downloaded within the time limit."
  },
  "html": {
   "nav.01": "Flood mapping",
@@ -498,7 +505,9 @@
   "limits.16": "CHIRPS daily rainfall (Funk et al., 2015).",
   "limits.17": "Sen1Floods11 (Bonafilia et al., 2020).",
   "limits.18": "Models: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer-B0. API reference:\n        <a href=\"/api/docs\">/api/docs</a>.",
-  "limits.19": "Fonts: DM Serif Display and DM Sans (SIL Open Font License 1.1), stored with the site in <code>fonts/</code>."
+  "limits.19": "Fonts: DM Serif Display and DM Sans (SIL Open Font License 1.1), stored with the site in <code>fonts/</code>.",
+  "risk.41": "Kalimantan is a new island for the models, with no flood history of its own, so the rule picks the <b>combined model of 8 Java areas</b> (no retraining, standardised with the 8 areas' own statistics). The Demak w1 model is scored beside it for comparison.",
+  "risk.42": "Earlier test (Phase 7d): models trained on Demak only"
  },
  "attr": {
   "attr.001": "Model server status",
