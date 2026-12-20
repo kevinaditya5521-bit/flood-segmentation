@@ -4,7 +4,24 @@
     python scripts/indo_labels.py chips     # 4 chips per area, same place on both dates (rule below)
     python scripts/indo_labels.py fetch     # S1 (VV, VH dB) and S2 chips, 512 × 512 px at 10 m, UTM
     python scripts/indo_labels.py label     # first label from S2 only, + review PNGs and QGIS files
+    python scripts/indo_labels.py aux       # per chip: ESA WorldCover, JRC permanent water, s2cloudless (label v2)
+    python scripts/indo_labels.py label2    # label v2 (stricter rule below) + 5-panel review PNGs with E1
     python scripts/eval_indo_labels.py      # E1 and Otsu against the labels (rerun after correcting them)
+
+Label v2 (same chips and dates as v1; v1 is kept as <chip>_<cond>_label_v1.tif):
+- Water = MNDWI > 0.1 and NDVI < 0.1 and B8 (NIR) < 0.15 reflectance.
+  - MNDWI > 0.1 instead of 0: wet soil, dark asphalt and mixed paddy pixels sit just above 0. A small positive
+    margin is a common choice for clear water.
+  - NDVI < 0.1 instead of 0.2: open water is near or below 0. 0.1 still allows turbid or slightly
+    algae-covered water, and drops sparse vegetation and young rice.
+  - B8 < 0.15: water absorbs near-infrared and is usually below 0.05–0.10. Built surfaces, bright soil and
+    vegetation are well above 0.15.
+- Built-up pixels (ESA WorldCover 2021 class 50) are never water, unless they are also JRC permanent water
+  (rivers and canals inside towns).
+- NoData:
+  - SCL cloud, shadow and cirrus (3, 8, 9, 10), or s2cloudless probability > 40%, grown by 100 m (10 px,
+    circular), plus SCL 0/1 (no data, saturated).
+  - A chip with more than 50% NoData is flagged "not usable" (tidak layak).
 
 Everything goes to data/indo_labels/ (git-ignored) and outputs/indo_labels/ (review PNGs).
 
@@ -494,6 +511,161 @@ def labels_and_review() -> None:
         print(r)
 
 
+MNDWI2, NDVI2, NIR2 = 0.1, 0.1, 1500        # label v2; NIR in S2 digital numbers (reflectance × 10000)
+CLOUD_P2, GROW_PX, MAX_NODATA = 40, 10, 0.5
+
+
+def aux() -> None:
+    """WorldCover, JRC permanent water and s2cloudless on each chip's grid, for both conditions."""
+    ee = ee_init()
+    from src.gee.export_indonesia import fetch_to_geotiff, jrc_permanent_water
+    dates = json.loads((OUT / "dates.json").read_text(encoding="utf-8"))
+    chips = json.loads((OUT / "chips.json").read_text(encoding="utf-8"))
+    wc = ee.ImageCollection("ESA/WorldCover/v200").first().select("Map").toInt16().rename("worldcover")
+    perm = jrc_permanent_water().toInt16().rename("jrc_permanent")
+    for name, a in AREAS.items():
+        aoi = ee.Geometry.Rectangle(a["bbox"], "EPSG:4326", False)
+        for c in chips[name]["chips"]:
+            tr = [10, 0, c["x0"], 0, -10, c["y1"]]
+            crs = f"EPSG:{a['epsg']}"
+            fetch_to_geotiff(ee.Image.cat([wc, perm]), OUT / name / f"{c['id']}_aux.tif", tr, (512, 512), tile=512,
+                             crs=crs, descriptions=["worldcover", "jrc_permanent"])
+            for cond in ("before", "during"):
+                p = dates[name][cond]
+                if p is None:
+                    continue
+                d0 = dt.date.fromisoformat(p["s2_date"])
+                prob = (ee.ImageCollection("COPERNICUS/S2_CLOUD_PROBABILITY").filterBounds(aoi)
+                        .filterDate(str(d0), str(d0 + dt.timedelta(days=1))).mosaic().select("probability")
+                        .toInt16().unmask(0, False))
+                fetch_to_geotiff(prob, OUT / name / f"{c['id']}_{cond}_cloudprob.tif", tr, (512, 512), tile=512,
+                                 crs=crs, descriptions=["probability"])
+            print("aux", c["id"])
+
+
+def make_label_v2(s2_path: Path, aux_path: Path, prob_path: Path) -> tuple[np.ndarray, dict]:
+    import rasterio
+    from scipy.ndimage import binary_dilation
+    with rasterio.open(s2_path) as s:
+        x = s.read().astype(np.float32)
+    with rasterio.open(aux_path) as s:
+        wc, perm = s.read(1), s.read(2)
+    with rasterio.open(prob_path) as s:
+        prob = s.read(1)
+    b = {k: x[i] for i, k in enumerate(S2_BANDS)}
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mndwi = (b["B3"] - b["B11"]) / (b["B3"] + b["B11"])
+        ndvi = (b["B8"] - b["B4"]) / (b["B8"] + b["B4"])
+    water = (mndwi > MNDWI2) & (ndvi < NDVI2) & (b["B8"] < NIR2)
+    built = (wc == 50) & (perm != 1)
+    removed_built = int((water & built).sum())
+    water &= ~built
+    scl = b["SCL"].astype(int)
+    cloud = np.isin(scl, [3, 8, 9, 10]) | (prob > CLOUD_P2)
+    yy, xx = np.mgrid[-GROW_PX:GROW_PX + 1, -GROW_PX:GROW_PX + 1]
+    cloud = binary_dilation(cloud, structure=(yy ** 2 + xx ** 2) <= GROW_PX ** 2)
+    bad = cloud | np.isin(scl, [0, 1]) | ~np.isfinite(mndwi) | ~np.isfinite(ndvi)
+    lab = water.astype(np.int16)
+    lab[bad] = -1
+    nod = float(bad.mean())
+    return lab, {"nodata_frac": nod, "usable": nod <= MAX_NODATA, "built_removed_px": removed_built}
+
+
+def labels_v2() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import rasterio
+    from src import region as rg
+    from src.predict import load_runs
+    e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], None)
+    dates = json.loads((OUT / "dates.json").read_text(encoding="utf-8"))
+    chips = json.loads((OUT / "chips.json").read_text(encoding="utf-8"))
+    for old in REVIEW.glob("*.png"):
+        old.unlink()
+    summary = []
+    for name in AREAS:
+        side = []
+        for c in chips[name]["chips"]:
+            row = {}
+            for cond in ("before", "during"):
+                p = dates[name][cond]
+                s2p = OUT / name / f"{c['id']}_{cond}_s2.tif"
+                if p is None or not s2p.exists():
+                    continue
+                lab_path = OUT / name / f"{c['id']}_{cond}_label.tif"
+                v1_path = OUT / name / f"{c['id']}_{cond}_label_v1.tif"
+                if not v1_path.exists():
+                    lab_path.replace(v1_path)
+                with rasterio.open(v1_path) as s:
+                    v1 = s.read(1)
+                    prof = s.profile
+                lab, info = make_label_v2(s2p, OUT / name / f"{c['id']}_aux.tif", OUT / name / f"{c['id']}_{cond}_cloudprob.tif")
+                with rasterio.open(lab_path, "w", **prof) as dst:
+                    dst.write(lab, 1)
+                s1p = OUT / name / f"{c['id']}_{cond}_s1.tif"
+                pred = rg.water_mask(e1, s1p)
+                with rasterio.open(s2p) as s:
+                    x = s.read().astype(np.float32)
+                with rasterio.open(s1p) as s:
+                    vh = s.read(2).astype(np.float32)
+                vh[vh <= -9999] = np.nan
+                b = {k: x[i] for i, k in enumerate(S2_BANDS)}
+                tc, fcol = _rgb(b, ["B4", "B3", "B2"]), _rgb(b, ["B12", "B8", "B4"], 4000.0)
+                blue, grey = np.array([0x2F, 0x65, 0xA3]) / 255, 0.62
+
+                def overlay(mask, nod):
+                    o = tc.copy()
+                    o[mask] = blue
+                    o[nod] = grey
+                    return o
+                pct = lambda m, v: 100 * float((m & v).sum()) / max(1, int(v.sum()))
+                v_ok, v1_ok = lab >= 0, v1 >= 0
+                w2, w1 = pct(lab == 1, v_ok), pct(v1 == 1, v1_ok)
+                flag = "" if info["usable"] else " · NOT USABLE (NoData > 50%)"
+                title = (f"{name} · {c['id']} ({c['kind']}) · {cond} · S1 {p['s1_date']} · S2 {p['s2_date']} · gap {p['gap_days']} d · "
+                         f"label v2 water {w2:.1f}% (v1 {w1:.1f}%) · NoData {100 * info['nodata_frac']:.1f}%{flag}")
+                fig, ax = plt.subplots(1, 5, figsize=(20, 4.7))
+                ax[0].imshow(tc); ax[0].set_title("S2 true colour")
+                ax[1].imshow(fcol); ax[1].set_title("S2 false colour B12-B8-B4")
+                ax[2].imshow(np.clip((vh + 25) / 20, 0, 1), cmap="gray"); ax[2].set_title("S1 VH (dB, −25..−5)")
+                ax[3].imshow(overlay(lab == 1, lab == -1)); ax[3].set_title("label v2 (automatic): blue water, grey NoData")
+                ax[4].imshow(overlay(pred == 1, pred == 255)); ax[4].set_title("E1 prediction (radar), for comparison")
+                for q in ax:
+                    q.set_axis_off()
+                fig.suptitle(title, fontsize=10)
+                fig.tight_layout()
+                fig.savefig(REVIEW / f"{c['id']}_{cond}.png", dpi=55)
+                plt.close(fig)
+                row[cond] = overlay(lab == 1, lab == -1)
+                summary.append({"area": name, "chip": c["id"], "kind": c["kind"], "cond": cond, "water_v1_pct": round(w1, 2),
+                                "water_v2_pct": round(w2, 2), "nodata_v1_pct": round(100 * float((~v1_ok).mean()), 2),
+                                "nodata_v2_pct": round(100 * info["nodata_frac"], 2), "usable": info["usable"],
+                                "built_removed_px": info["built_removed_px"]})
+                print(summary[-1])
+            side.append((c, row))
+        if side:
+            fig, ax = plt.subplots(len(side), 2, figsize=(7, 3.4 * len(side)), squeeze=False)
+            for i, (c, row) in enumerate(side):
+                for j, cond in enumerate(("before", "during")):
+                    p = dates[name][cond]
+                    if cond in row:
+                        ax[i, j].imshow(row[cond])
+                    ax[i, j].set_title(f"{c['id']} · {cond} · S2 {p['s2_date'] if p else 'not available'} · label v2", fontsize=8)
+                    ax[i, j].set_axis_off()
+            fig.tight_layout()
+            fig.savefig(REVIEW / f"{name}_before_vs_during.png", dpi=55)
+            plt.close(fig)
+    (OUT / "label_summary_v2.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    m = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+    m["label_rule_v2"] = {"water": f"MNDWI > {MNDWI2} and NDVI < {NDVI2} and B8 < {NIR2 / 10000} reflectance; "
+                                   "ESA WorldCover 50 (built-up) excluded unless JRC permanent water",
+                          "nodata": f"SCL 3/8/9/10 or s2cloudless > {CLOUD_P2}%, grown by {GROW_PX * 10} m; SCL 0/1",
+                          "not_usable": f"NoData > {int(MAX_NODATA * 100)}%", "v1_kept_as": "<chip>_<cond>_label_v1.tif"}
+    m["label_summary_v2"] = summary
+    (OUT / "manifest.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
+
+
 QGIS_README = """# Correcting the Indonesian water labels in QGIS
 
 Each chip has, per condition (before, during):
@@ -524,4 +696,4 @@ if __name__ == "__main__":
     if cmd == "dates":
         find_dates(sys.argv[2:] or None)
     else:
-        {"chips": pick_chips, "fetch": fetch, "label": labels_and_review}[cmd]()
+        {"chips": pick_chips, "fetch": fetch, "label": labels_and_review, "aux": aux, "label2": labels_v2}[cmd]()

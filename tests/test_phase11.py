@@ -43,3 +43,37 @@ def test_scores_ignore_nodata():
     r = ev.score(pred, label, label >= 0)
     assert (r["tp"], r["fp"], r["fn"]) == (1, 1, 1)
     assert np.isclose(ev.metrics(1, 1, 1)["iou"], 1 / 3)
+
+
+def test_label_v2_rules(tmp_path):
+    # pixels: clear water, water on built-up, water on built-up that is JRC permanent, wet soil (MNDWI 0.05),
+    # bright NIR (B8 0.2), clear land far from cloud
+    n = 40
+    b = {k: np.zeros((1, n), np.int16) for k in L.S2_BANDS}
+    def px(i, b2, b3, b4, b8, b11, b12):
+        for k, v in zip(["B2", "B3", "B4", "B8", "B11", "B12"], [b2, b3, b4, b8, b11, b12]):
+            b[k][0, i] = v
+    px(0, 500, 800, 600, 300, 200, 100)
+    px(1, 500, 800, 600, 300, 200, 100)
+    px(2, 500, 800, 600, 300, 200, 100)
+    px(3, 500, 700, 600, 600, 630, 500)
+    px(4, 500, 2600, 2100, 2000, 1200, 800)
+    for i in range(5, n):
+        px(i, 400, 600, 400, 3000, 1800, 1200)
+    b["SCL"][:] = 4
+    x = np.concatenate([b[k] for k in L.S2_BANDS]).reshape(len(L.S2_BANDS), 1, n)
+    prof = dict(driver="GTiff", width=n, height=1, crs="EPSG:32749", transform=rasterio.Affine(10, 0, 0, 0, -10, 0))
+    s2, aux, prob = tmp_path / "s2.tif", tmp_path / "aux.tif", tmp_path / "p.tif"
+    with rasterio.open(s2, "w", **prof, count=x.shape[0], dtype="int16") as d:
+        d.write(x)
+    wc = np.full((1, n), 40, np.int16); wc[0, 1:3] = 50
+    perm = np.zeros((1, n), np.int16); perm[0, 2] = 1
+    with rasterio.open(aux, "w", **prof, count=2, dtype="int16") as d:
+        d.write(np.concatenate([wc, perm]).reshape(2, 1, n))
+    p = np.zeros((1, 1, n), np.int16); p[0, 0, n - 1] = 90      # one cloudy pixel at the far end
+    with rasterio.open(prob, "w", **prof, count=1, dtype="int16") as d:
+        d.write(p)
+    lab, info = L.make_label_v2(s2, aux, prob)
+    assert lab[0, :6].tolist() == [1, 0, 1, 0, 0, 0]
+    assert (lab[0, n - 11:] == -1).all() and lab[0, n - 12] == 0     # cloud grown by 10 px (100 m)
+    assert info["built_removed_px"] == 1 and info["usable"]

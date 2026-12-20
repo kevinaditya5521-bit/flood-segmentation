@@ -5,7 +5,9 @@
 Run it again after correcting the labels in QGIS (data/indo_labels/README_QGIS.md).
 - Each label's MD5 is compared with the first run (outputs/indo_labels/label_hashes.json), so the output says
   which labels a person has changed.
-- The table stays "PROVISIONAL" while any label is still the untouched automatic one.
+- The table says "label v2 automatic, not yet checked by a person" while no label has been changed by hand.
+- Chips flagged "not usable" (NoData > 50%, label_summary_v2.json) are scored, but also left out in
+  scores_by_group_usable.csv.
 
 E1 uses the case-study path (src.region.water_mask: 3-seed ensemble, 512 px tiles, 64 px overlap, threshold 0.5)
 on the chip's own S1 scene (the date paired with the S2 label). Otsu uses the chip's own VH threshold. Pixels
@@ -47,6 +49,8 @@ def main() -> None:
     import pandas as pd
     from src.predict import load_runs
     chips = json.loads((D / "chips.json").read_text(encoding="utf-8"))
+    v2 = D / "label_summary_v2.json"
+    usable = {(r["chip"], r["cond"]): r["usable"] for r in json.loads(v2.read_text(encoding="utf-8"))} if v2.exists() else {}
     e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], None)
     OUT.mkdir(parents=True, exist_ok=True)
     hfile = OUT / "label_hashes.json"
@@ -71,19 +75,27 @@ def main() -> None:
                     r = score(pred, label, valid)
                     rows.append({"area": area, "chip": c["id"], "kind": c["kind"], "cond": cond, "model": model,
                                  "label_water_pct": 100 * float(((label == 1) & valid).sum()) / max(1, int(valid.sum())),
-                                 "label_corrected": key in first and first[key] != hashes[key], **r,
+                                 "label_corrected": key in first and first[key] != hashes[key],
+                                 "usable": usable.get((c["id"], cond), True), **r,
                                  **metrics(r["tp"], r["fp"], r["fn"])})
     if not first:
         hfile.write_text(json.dumps(hashes, indent=1), encoding="utf-8")
     df = pd.DataFrame(rows)
     df.to_csv(OUT / "scores.csv", index=False)
-    g = df.groupby(["area", "cond", "model"])[["tp", "fp", "fn"]].sum().reset_index()
-    g = pd.concat([g, pd.DataFrame([metrics(*x) for x in g[["tp", "fp", "fn"]].itertuples(index=False)])], axis=1)
+    def group(frame):
+        g = frame.groupby(["area", "cond", "model"])[["tp", "fp", "fn"]].sum().reset_index()
+        n = frame.drop_duplicates(["area", "chip", "cond"]).groupby(["area", "cond"]).size().rename("n_chips").reset_index()
+        g = g.merge(n, on=["area", "cond"])
+        return pd.concat([g, pd.DataFrame([metrics(*x) for x in g[["tp", "fp", "fn"]].itertuples(index=False)])], axis=1)
+    g = group(df)
     g.to_csv(OUT / "scores_by_group.csv", index=False)
+    gu = group(df[df["usable"]])     # chips flagged "not usable" (NoData > 50%) left out
+    gu.to_csv(OUT / "scores_by_group_usable.csv", index=False)
     corrected = int(df.drop_duplicates(["area", "chip", "cond"])["label_corrected"].sum())
-    print("PROVISIONAL — labels not yet checked by a person" if corrected == 0 else f"{corrected} labels corrected by hand")
+    print("label v2 automatic, not yet checked by a person" if corrected == 0 else f"{corrected} labels corrected by hand")
     pd.set_option("display.width", 200)
-    print(g.round(3).to_string(index=False))
+    print("all chips:"); print(g.round(3).to_string(index=False))
+    print("usable chips only (NoData <= 50%):"); print(gu.round(3).to_string(index=False))
 
 
 if __name__ == "__main__":

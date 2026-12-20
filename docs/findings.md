@@ -1066,3 +1066,67 @@ Peaks used: Demak 16 Mar 2024, Cirebon 18 Jan 2025, South Kalimantan 18 Jan 2021
 - 9 chips, only 2–4 per area, and none at the flood peak.
 
 Numbers: `outputs/indo_labels/scores.csv`, `scores_by_group.csv`. Manifest with every date, image ID, gap and reuse: `data/indo_labels/manifest.json`.
+
+### Phase 11 v2: stricter automatic labels (same chips and dates)
+
+**What changed** (v1 is kept as `<chip>_<cond>_label_v1.tif`; the rule is in `scripts/indo_labels.py`):
+- **Water = MNDWI > 0.1 and NDVI < 0.1 and B8 < 0.15 reflectance**, instead of MNDWI > 0 and NDVI < 0.2.
+  - MNDWI 0.1: wet soil, dark asphalt and mixed paddy pixels sit just above 0.
+  - NDVI 0.1: open water is near or below 0; this drops sparse vegetation and young rice.
+  - NIR 0.15: water absorbs near-infrared, about 0.05–0.10, while built surfaces, soil and vegetation are higher.
+- **Built-up removed:** ESA WorldCover 2021 class 50 is never water, unless it is also JRC permanent water.
+- **Stricter clouds:** SCL 3/8/9/10 or s2cloudless > 40%, grown by 100 m (10 px), plus SCL 0/1, all NoData.
+  - A chip with more than 50% NoData is flagged **not usable** (tidak layak).
+
+**Water share per chip, v1 vs v2.** Water is a share of the valid pixels.
+
+| Chip | Kind | Condition | Water v1 | Water v2 | NoData v1 | NoData v2 | Built-up px removed | Usable |
+|---|---|---|---|---|---|---|---|---|
+| demak_1 | water | before | 33.2% | 0.0% | 0.8% | 99.5% | 1138 | **no** |
+| demak_1 | water | during/after | 0.9% | 1.5% | 9.7% | 86.6% | 73 | **no** |
+| demak_2 | water | before | 2.4% | 0.0% | 0.7% | 14.9% | 10 | yes |
+| demak_2 | water | during/after | 0.0% | 0.0% | 6.3% | 16.1% | 33 | yes |
+| demak_3 | water | before | 17.8% | 1.0% | 0.0% | 52.1% | 409 | **no** |
+| demak_3 | water | during/after | 9.9% | 8.1% | 2.0% | 39.1% | 171 | yes |
+| demak_4 | dry | before | 0.5% | 0.0% | 1.2% | 48.0% | 0 | yes |
+| demak_4 | dry | during/after | 0.3% | 0.0% | 1.0% | 2.3% | 0 | yes |
+| cirebon_1 | water | before | 0.2% | 0.0% | 2.9% | 17.7% | 0 | yes |
+| cirebon_1 | water | during/after | 7.3% | 0.5% | 12.5% | 94.3% | 14 | **no** |
+| cirebon_2 | water | before | 0.1% | 0.0% | 3.3% | 18.9% | 0 | yes |
+| cirebon_2 | water | during/after | 7.0% | 0.0% | 18.2% | 74.0% | 110 | **no** |
+| kalsel_1 | water | before | 1.3% | 0.0% | 14.0% | 34.7% | 28 | yes |
+| kalsel_1 | water | during/after | 27.6% | 6.5% | 8.6% | 26.9% | 639 | yes |
+| kalsel_2 | water | before | 1.5% | 0.0% | 17.2% | 57.0% | 48 | **no** |
+| kalsel_2 | water | during/after | 6.3% | 2.1% | 19.8% | 63.6% | 27 | **no** |
+| kalsel_3 | water | before | 2.4% | 0.1% | 0.4% | 9.6% | 274 | yes |
+| kalsel_3 | water | during/after | 4.2% | 0.3% | 18.2% | 77.8% | 3 | **no** |
+
+**8 of 18 chip-dates are not usable.** The grown cloud mask is the main cause, not SCL.
+- s2cloudless > 40% fires on scattered bright pixels (roofs, roads, bright soil): 38% of Demak chip 1 before.
+- Growing every such pixel by 100 m joins them into one mask. Demak chip 1 before goes from 3% NoData (SCL grown alone) to 99% (SCL ∪ s2cloudless grown).
+- Not applied, as a suggestion for review: grow only SCL, or use s2cloudless > 60%, or remove isolated s2cloudless pixels before growing.
+
+#### label v2 automatic, not yet checked by a person
+
+| Area | Condition | Model | Chips | IoU | Precision | Recall | IoU, usable chips only |
+|---|---|---|---|---|---|---|---|
+| Cirebon | before | E1 | 2 | 0.000 | 0.000 | – | 0.000 (2) |
+| Cirebon | before | Otsu VH | 2 | 0.000 | 0.000 | – | 0.000 (2) |
+| Cirebon | during/after | E1 | 2 | 0.257 | 0.262 | 0.933 | no usable chip |
+| Cirebon | during/after | Otsu VH | 2 | 0.002 | 0.002 | 0.973 | no usable chip |
+| Demak | before | E1 | 4 | 0.228 | 0.230 | 0.977 | 0.009 (2) |
+| Demak | before | Otsu VH | 4 | 0.006 | 0.006 | 0.984 | 0.000 (2) |
+| Demak | during/after | E1 | 4 | 0.321 | 0.356 | 0.762 | 0.316 (3) |
+| Demak | during/after | Otsu VH | 4 | 0.046 | 0.046 | 0.877 | 0.047 (3) |
+| South Kalimantan | before | E1 | 3 | 0.022 | 0.028 | 0.098 | 0.010 (2) |
+| South Kalimantan | before | Otsu VH | 3 | 0.001 | 0.001 | 0.924 | 0.001 (2) |
+| South Kalimantan | during/after | E1 | 3 | 0.149 | 0.160 | 0.692 | 0.141 (1) |
+| South Kalimantan | during/after | Otsu VH | 3 | 0.099 | 0.102 | 0.778 | 0.129 (1) |
+
+**Reading.**
+- v2 removes most of v1's doubtful water: Demak chip 1 before goes from 33% to 0%, Kalsel chip 1 during from 28% to 6%.
+- With so little water left in the labels, E1's **recall** against v2 is high (0.69–0.98 wherever the label has water), but its **precision** is low (0.16–0.36). E1 marks much more water than the strict label holds.
+- The review PNGs (panel 5) show that much of that is vegetated flood water in swamps and rice fields: dark on radar, but with NDVI ≥ 0.1 or NIR ≥ 0.15.
+- So v2 is stricter than Sen1Floods11's hand labels, which mark flooded vegetation as water where it is visible. It likely undercounts water in these lowlands.
+- **Neither v1 nor v2 is a benchmark yet.** v1 over-marks wet fields, and v2 under-marks vegetated water and loses many chips to the grown cloud mask. A person has to correct one of them in QGIS before the scores mean anything.
+- Before-flood IoU is still near zero, now because the labels hold almost no water (0–1%): a few dozen pixels decide the score.
