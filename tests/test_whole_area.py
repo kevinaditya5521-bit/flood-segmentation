@@ -49,10 +49,12 @@ def test_box_is_the_test_a_new_area_box():
         assert [round(x, 3) for x in reg["bbox"]] == [round(x, 3) for x in v["bbox"]]
 
 
-def test_page_has_two_buttons_and_both_views():
+def test_page_has_area_pills_quick_crops_and_three_tabs():
     js = (REPO / "app" / "static" / "app.js").read_text(encoding="utf-8")
     html = (REPO / "app" / "static" / "index.html").read_text(encoding="utf-8")
-    assert '_t("Try the crop (fast)")' in js and '_t("See the whole area")' in js
+    # whole area: one pill per example; quick crop: small buttons under the drop box
+    assert 'id="wa-pills"' in html and 'id="up-examples"' in html
+    assert '"data-file": x.file' in js and "run(x)" in js
     for tab in ("before", "during", "new"):
         assert f'data-v="{tab}"' in html
     assert 'id="wa-rec"' in html and 'id="wa-go"' in html

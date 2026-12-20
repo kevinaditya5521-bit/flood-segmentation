@@ -41,3 +41,7 @@ Thumbs.db
 
 # Generated upload sample for the website (rebuilt by python -m app.build_assets)
 /app/samples/
+
+# design mockups (reference only)
+docs/mockup/
+docs/*.zip

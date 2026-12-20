@@ -90,6 +90,8 @@ const TERMS_EN = {
   hand: "HAND (height above nearest drainage): how high a place lies above the nearest river. Low HAND floods more easily.",
   nodata: "NoData: pixels with no image or no label. They are left out of training and scoring.",
   db: "dB (decibel): the radar brightness on a log scale. Calm water reflects little, so it is dark (very negative dB).",
+  precision: "Precision: of everything the model marked as water, the share that really is water.",
+  recall: "Recall: of all the real water, the share the model found.",
 };
 const TERMS = new Proxy(TERMS_EN, { get: (o, k) => (k in o ? _t(o[k]) : undefined) });
 const TERM_HEADERS = { AUC: "auc", AP: "ap", "In top 20%": "top20", "Top 20%": "top20", "Flooding in the watch zone": "top20", "Test IoU": "iou", "Valid IoU": "iou",
@@ -124,12 +126,15 @@ function setupTermPopover() {
   window.addEventListener("scroll", hide, { passive: true });
 }
 
-// ------------------------------------------------------------------ pages (#beranda, #deteksi, #studi-kasus, #prediksi, #metode)
-const PAGES = ["beranda", "deteksi", "studi-kasus", "prediksi", "metode"];
+// ------------------------------------------------------------------ pages (#beranda, #deteksi, #prediksi, #cara-kerja)
+const PAGES = ["beranda", "deteksi", "prediksi", "cara-kerja"];
+const OLD_PAGES = { "studi-kasus": ["deteksi", "nyata"], metode: ["cara-kerja", null] };   // the five-page site's hashes
+function openDetails(t) { for (let d = t?.parentElement?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true; }
 function pageOf(hash) {
   const id = decodeURIComponent((hash || "").replace(/^#/, ""));
   if (!id || id === "top") return { page: "beranda", target: null };
   if (PAGES.includes(id)) return { page: id, target: null };
+  if (OLD_PAGES[id]) return { page: OLD_PAGES[id][0], target: OLD_PAGES[id][1] ? document.getElementById(OLD_PAGES[id][1]) : null };
   const t = document.getElementById(id);               // an old in-page anchor (#results, #region, …): open its page
   const p = t && t.closest(".page");
   return p ? { page: p.dataset.page, target: t } : { page: "beranda", target: null };
@@ -141,6 +146,7 @@ function showPage(page, target = null, smooth = false) {
   });
   $("topbar").classList.remove("open");
   $("menu-btn").setAttribute("aria-expanded", "false");
+  if (target) openDetails(target);
   window.dispatchEvent(new Event("resize"));          // the map viewer measures itself; it was hidden until now
   if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: smooth ? "smooth" : "auto" }));
   else window.scrollTo({ top: 0 });
@@ -148,6 +154,8 @@ function showPage(page, target = null, smooth = false) {
 function setupPages() {
   const route = () => { const { page, target } = pageOf(location.hash); showPage(page, target); };
   window.addEventListener("hashchange", route);
+  // charts and the map viewer measure themselves: tell them when a closed <details> opens
+  document.addEventListener("toggle", (e) => { if (e.target.open) window.dispatchEvent(new Event("resize")); }, true);
   $("menu-btn").onclick = () => {
     const open = $("topbar").classList.toggle("open");
     $("menu-btn").setAttribute("aria-expanded", String(open));
@@ -217,20 +225,17 @@ function fillTiles() {
     const missing = state.demak.phases.filter((p) => !nOpt.has(p)).length;
     $("t-cloud").textContent = _t("{a} of {b}", { a: missing, b: state.demak.phases.length });
     // home: the largest new water against the January scene (16 Mar, wave 2), from the radar water table
-    const peak = state.demak.water_table.reduce((a, r) => ((r.new_vs_before_km2 ?? 0) > (a?.new_vs_before_km2 ?? -1) ? r : a), null);
-    if (peak) $("h-flood").textContent = `${num(peak.new_vs_before_km2, 0)} km²`;
+    if (w1) $("h-flood").textContent = `${num(w1.areas_km2["new flood water"], 0)} km²`;
   }
   $("cs-n").textContent = String(Object.values(state.events).filter(Boolean).length);
 }
 
 // home: how much more often the most-at-risk places flooded than chance (Demak wave 2, places dry in wave 1)
 async function fillHomeRisk() {
-  const d = await fetch("assets/demak_new_vs_repeat.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const c = d?.cards?.top20?.[d.main || "ensemble"] || d?.cards?.top20?.ensemble;
-  if (!c || !c.base_rate) return;
-  $("h-x").textContent = `${dec((c.hit_rate / c.base_rate).toFixed(1))}×`;
-  $("h-x-lab").textContent = _t("Of the places the potential map rated most at risk (top 20%) that stayed dry in Demak wave 1, {hit} flooded in wave 2, against {base} for a random guess.",
-    { hit: pct(c.hit_rate), base: pct(c.base_rate) });
+  // Demak wave 2, held-out areas: the 20% of land rated most at risk held about 44% of the flooding (docs/findings.md, Phase 7a)
+  const hit = 0.44, base = 0.2;
+  $("h-x").textContent = `${dec((hit / base).toFixed(1))}×`;
+  $("h-x-lab").textContent = _t("more flooding caught in the watch zone than by a random guess ({hit} vs {base}, Demak)", { hit: pct(hit), base: pct(base) });
 }
 
 // ------------------------------------------------------------------ chip picker
@@ -264,7 +269,9 @@ async function selectChip(c) {
     e1: fmt(iouE1, 2), e2: fmt(iouE2, 2) });
   $("pred").classList.add("hidden");
   $("compare").classList.add("hidden");
-  ["im-vh", "im-rgb", "im-label"].forEach((id) => $(id).removeAttribute("src"));
+  ["im-vh", "im-rgb", "im-label", "im-overlay"].forEach((id) => $(id).removeAttribute("src"));
+  $("pred-iou").textContent = "–"; $("pred-small").textContent = ""; $("pred-model").textContent = "";
+  document.querySelectorAll("#try-examples .ex-card").forEach((b) => b.classList.toggle("selected", b.dataset.chip === c.id));
   fillExpSelect();
   setMsg("try-msg", _t("Loading chip…"));
   try {
@@ -310,7 +317,10 @@ async function onRun() {
     $("im-overlay").src = r.images.overlay; $("im-prob").src = r.images.prob; $("im-err").src = r.images.errors;
     $("pred").classList.remove("hidden");
     const s = r.scores;
-    $("pred-iou").textContent = fmt(s.iou, 2);
+    $("pred-iou").textContent = s.iou == null ? "–" : pct(s.iou);
+    $("pred-model").textContent = _tx((state.results.experiments.find((e) => e.id === exp) || {}).label || exp);
+    $("pred-small").replaceChildren(...[["precision", _t("Precision"), pct(s.precision)], ["recall", _t("Recall"), pct(s.recall)], [null, _t("Water area"), km2(r.water_km2, 2)]]
+      .flatMap(([k, t, v], i) => [i ? document.createTextNode(" · ") : null, k ? termSpan(t, k) : document.createTextNode(t), document.createTextNode(` ${v}`)].filter(Boolean)));
     $("pred-say").textContent = s.iou == null ? _t("This chip has no labelled water, so there is no IoU.")
       : _t("The predicted water and the hand-drawn water overlap {p} of their combined area: {q}.", { p: pct(s.iou),
         q: s.iou >= 0.7 ? _t("a close match") : s.iou >= 0.4 ? _t("a partial match") : _t("a weak match; the error map shows where it went wrong") });
@@ -847,8 +857,8 @@ function renderRisk() {
     const key = Object.keys(mapState.presets || {}).find((k) => mapState.presets[k][0].startsWith("susceptibility_"));
     if (key) showPreset(...mapState.presets[key]);
     // the map viewer is on the case-study page: open it there (history entry, so Back returns here)
-    history.pushState(null, "", "#studi-kasus");
-    showPage("studi-kasus", document.querySelector("#demak .map-tools"));
+    history.pushState(null, "", "#demak");
+    showPage("deteksi", document.querySelector("#demak .map-tools"));
   };
   $("risk-map-btn").onclick = () => toMap("demak_2024");
   renderTransfer(best, toMap);
@@ -1087,11 +1097,25 @@ function renderRegion(r) {
   $("rg-capture-lab").textContent = _t("flooding in the watch zone ({model}; a random pick: 20%)", { model: potentialLabel(main, w) });
   $("rg-big-auc").textContent = r.scores ? fmt(r.scores[main].auc) : "–";
   $("rg-big-zone").textContent = r.scores ? pct(r.scores[main].capture20) : "–";
+  const ex = RG_EXAMPLES.find((x) => x.name === r.region);
+  $("rg-area").textContent = ex ? `${_t(ex.area)} · ${_t(ex.date)}` : _tx(m.short || m.title || r.region);
+  $("rg-badge").textContent = _tx(r.susceptibility_model?.label) || mainTag();
+  $("rg-main-img").src = r.images[`risk_${main}`];
+  const small = ex?.cmp ? { auc: ex.cmp.auc, label: _t(ex.cmp.label) }
+    : r.compare?.scores?.[main] ? { auc: r.compare.scores[main].auc, label: _t("Demak-only model") } : null;
+  $("rg-cmp").textContent = small ? fmt(small.auc) : "–";
+  $("rg-cmp-lab").textContent = small ? small.label : "";
+  $("rg-cmp").parentElement.classList.toggle("hidden", !small);
+  document.querySelectorAll("#rg-examples .ex-card").forEach((b) => b.classList.toggle("selected", b.dataset.region === r.region));
   const cmp = r.compare?.scores?.[main];
-  $("rg-say").textContent = r.scores ? _t("{cap} of the real flood fell in the watch zone of {model}, {x}× what a random pick would hold.", {
+  $("rg-say").replaceChildren();
+  if (r.scores) $("rg-say").innerHTML = _t("of the flood fell in the <b>watch zone</b>, the 20% of the area rated most at risk by the model. A random pick: 20%.");
+  else $("rg-say").textContent = _t("No flooded cells in the radar map, so there is nothing to score.");
+  $("rg-say").dataset.long = r.scores ? _t("{cap} of the real flood fell in the watch zone of {model}, {x}× what a random pick would hold.", {
     cap: pct(r.scores[main].capture20), model: _tx(r.susceptibility_model?.label) || mainTag(), x: dec((r.scores[main].capture20 / 0.2).toFixed(1)) }) +
     (cmp ? " " + _t("{label}: AUC {auc}, {cap} in its watch zone.", { label: _tx(r.compare.label), auc: fmt(cmp.auc), cap: pct(cmp.capture20) }) : "")
-    : _t("No flooded cells in the radar map, so there is nothing to score.");
+    : "";
+  if ($("rg-say").dataset.long) $("rg-meta").textContent += ` · ${$("rg-say").dataset.long}`;
   const warn = $("rg-warn");
   warn.replaceChildren(...(r.warnings || []).map((w) => el("li", {}, _tx(w))));
   warn.classList.toggle("hidden", !(r.warnings || []).length);
@@ -1218,19 +1242,22 @@ async function renderMoreData() {
 // ------------------------------------------------------------------ chosen examples (three per feature; the full lists stay in "See all")
 // Chips: E1 per_chip_test.csv, mean of 3 seeds (outputs/web_redesign_log.md says why each was chosen).
 const TRY_EXAMPLES = [
-  { chip: "Nigeria_812045", title: "Big flood", story: "A large river flood with open water: radar finds almost all of it." },
-  { chip: "Paraguay_271769", title: "Small ponding", story: "Under 1% water, in small patches: the radar model's weak spot." },
-  { chip: "Paraguay_913449", title: "Radar beats optical", story: "Here the optical model misses the water that radar finds." },
+  { chip: "Nigeria_812045", title: "Big flood", story: "A river overflowed widely. Radar finds almost all of it." },
+  { chip: "Paraguay_271769", title: "Small ponding", story: "Small patches of water are still hard for radar to see." },
+  { chip: "Paraguay_913449", title: "Radar wins", story: "Optical is blocked, radar still finds the water." },
 ];
 const UP_EXAMPLES = [
-  { file: "demak_2024_09feb_s1_crop.tif", area: "Demak, Central Java", date: "9 Feb 2024", story: "Wulan river embankment flood, Central Java." },
-  { file: "cirebon_2025_01_s1_crop.tif", area: "Cirebon, West Java", date: "18 Jan 2025", story: "The coastal plain of West Java." },
-  { file: "kalsel_2021_21jan_s1_crop.tif", area: "South Kalimantan", date: "21 Jan 2021", story: "South Kalimantan's biggest flood in decades." },
+  { file: "demak_2024_09feb_s1_crop.tif", area: "Demak, Central Java", short: "Demak", pill: "Demak · Feb 2024", event: "demak_2024", date: "9 Feb 2024", story: "Wulan river embankment flood, Central Java." },
+  { file: "cirebon_2025_01_s1_crop.tif", area: "Cirebon, West Java", short: "Cirebon", pill: "Cirebon · Jan 2025", event: "cirebon_2025", date: "18 Jan 2025", story: "The coastal plain of West Java." },
+  { file: "kalsel_2021_21jan_s1_crop.tif", area: "South Kalimantan", short: "South Kalimantan", pill: "South Kalimantan · Jan 2021", event: "kalsel_2021", date: "21 Jan 2021", story: "South Kalimantan's biggest flood in decades." },
 ];
+// cmp: the comparison under the big number. Demak's is the combined model without Demak (LORO), Ensemble AUC on
+// the held-out 16 Mar wave (docs/findings.md, Phase 9 E1); the others use the run's own Demak w1 comparison.
 const RG_EXAMPLES = [
-  { name: "demak_2024_16mar", area: "Demak, Central Java", date: "16 Mar 2024", story: "An area's own flood history is the best teacher." },
-  { name: "ngawi_madiun_2025_03", area: "Ngawi / Madiun, East Java", date: "Mar 2025", story: "Final test in hilly land the model has never seen." },
-  { name: "kalsel_2021", area: "South Kalimantan", date: "21 Jan 2021", story: "Across islands: a model that learned from 8 Java areas, used in Kalimantan." },
+  { name: "demak_2024_16mar", kicker: "Has a history", area: "Demak", date: "Mar 2024", story: "Learned from the February flood, predicted for the March flood.",
+    cmp: { auc: 0.858, label: "combined model without Demak (LORO)" } },
+  { name: "ngawi_madiun_2025_03", kicker: "New area", area: "Ngawi", date: "Mar 2025", story: "Hilly land the model has never seen." },
+  { name: "kalsel_2021", kicker: "Another island", area: "South Kalimantan", date: "Jan 2021", story: "Learned in Java, used in Kalimantan." },
 ];
 
 function exCard({ title, sub, story, small, button, onClick, buttons }) {
@@ -1250,19 +1277,23 @@ function exCard({ title, sub, story, small, button, onClick, buttons }) {
   return c;
 }
 
+function pickCard({ kicker, title, story, tone, data, onClick }) {
+  const b = el("button", { class: `ex-card pick ${tone || ""}`, type: "button", ...data });
+  if (kicker) b.appendChild(el("span", { class: "ex-kicker" }, kicker));
+  b.appendChild(el("h3", {}, title));
+  b.appendChild(el("p", { class: "ex-story" }, story));
+  b.onclick = onClick;
+  return b;
+}
+
 function setupTryExamples() {
   const byId = Object.fromEntries(state.chips.map((c) => [c.id, c]));
-  $("try-examples").replaceChildren(...TRY_EXAMPLES.filter((x) => byId[x.chip]).map((x) => {
-    const c = byId[x.chip];
-    return exCard({ title: _t(x.title), story: _t(x.story),
-      small: _t("{id} · {pct} water · recorded IoU E1 {e1}, E2 {e2}", { id: c.id, pct: pct(c.water_frac, 1), e1: fmt(c.iou.e1_unet_s1, 2), e2: fmt(c.iou.e2_unet_s2, 2) }),
-      button: _t("Run"), onClick: async () => {
-        await selectChip(c);
-        $("exp-select").value = "e1_unet_s1";
-        await onRun();
-        $("pred").scrollIntoView({ behavior: "smooth", block: "start" });
-      } });
-  }));
+  $("try-examples").replaceChildren(...TRY_EXAMPLES.filter((x) => byId[x.chip]).map((x) =>
+    pickCard({ title: _t(x.title), story: _t(x.story), tone: "blue", data: { "data-chip": x.chip }, onClick: async () => {
+      await selectChip(byId[x.chip]);
+      $("exp-select").value = "e1_unet_s1";
+      await onRun();
+    } })));
 }
 
 // Whole-area view of an upload example: full-box E1 maps made offline (scripts/make_whole_area_views.py), same box,
@@ -1270,16 +1301,14 @@ function setupTryExamples() {
 // One water colour in every tab: all water #2F65A3; on the new-flood tab the water already there is that blue at
 // 25% opacity (pre-blended in the PNG), new flood water brick. Receded water is hidden unless ticked.
 const WA_TABS = ["before", "during", "new"];
-const wa = { byFile: {}, cur: null, view: "during", receded: false };
+const wa = { byFile: {}, cur: null, view: "new", receded: false };
+const evDayLong = (iso) => `${dayLabel(iso)} ${iso.slice(0, 4)}`;
 const sideKm = (a) => `${num(a[0], 0)} × ${num(a[1], 0)} km`;
 
 function waLegend(v) {
   const c = v.colors || {};
-  const items = wa.view === "new"
-    ? [[c.new, "new flood water"], [c.already, "water already there before, or sea"]]
-    : [[c.water, wa.view === "before" ? "water before the flood (radar model, E1)" : "all water during the flood (radar model, E1)"]];
+  const items = wa.view === "new" ? [[c.new, "flood water"]] : [[c.water, "water"]];
   if (wa.view === "new" && wa.receded) items.push([c.receded, "receded water: wet before, dry during (not counted as flood)"]);
-  items.push([c.dry, "dry"]);
   return items;
 }
 
@@ -1287,19 +1316,17 @@ function renderWhole() {
   const v = wa.cur;
   if (!v) return;
   const x = UP_EXAMPLES.find((e) => e.file === v.sample) || {};
-  const date = _t(x.date), before = dayLabel(v.before_date);
+  const date = _t(x.date), before = evDayLong(v.before_date);
   const isNew = wa.view === "new";
-  $("wa-result").classList.remove("hidden");
-  $("wa-title").textContent = `${_t(x.area)} · ${date}`;
+  $("wa-area").textContent = _t(x.area);
+  $("wa-title").textContent = { before: `${_t(x.short)} · ${before}`, during: `${_t(x.short)} · ${date}`, new: `${_t(x.short)} · ${before} → ${date}` }[wa.view];
   $("wa-meta").textContent = _t("Whole box {size} ({w} × {h} px at 10 m). Before: {before}; during: {date}.",
     { size: sideKm(v.box_km), w: v.box_px[1], h: v.box_px[0], before, date }) +
     (v.region_note === "wave1_is_training" ? " " + _t("Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.") : "");
-  const big = { before: [v.before_water_km2, _t("water before the flood ({d})", { d: before })],
-    during: [v.all_water_km2, _t("all water during the flood ({d})", { d: date })],
-    new: [v.new_flood_km2, _t("new flood water: dry before, wet during")] }[wa.view];
-  $("wa-big").textContent = km2(big[0], 0);
+  const big = { before: v.before_water_km2, during: v.all_water_km2, new: v.new_flood_km2 }[wa.view];
+  $("wa-big").textContent = km2(big, 0);
   $("wa-big").classList.toggle("accent", isNew);
-  $("wa-big-lab").textContent = big[1];
+  $("wa-big-lab").textContent = "";
   const small = [[_t("before"), v.before_water_km2], [_t("during"), v.all_water_km2], [_t("new flood water"), v.new_flood_km2]]
     .filter((_, i) => WA_TABS[i] !== wa.view).map(([t, k]) => `${t}: ${km2(k, 0)}`);
   if (isNew && wa.receded) small.push(`${_t("receded water")}: ${km2(v.receded_km2, 1)}`);
@@ -1314,9 +1341,10 @@ function renderWhole() {
   $("wa-say").textContent = {
     before: _t("Water that was already there before the flood: sea, rivers, fish ponds, wet rice fields."),
     during: _t("All water during the flood, including water that was already there."),
-    new: _t("Orange = places that were dry before the flood but wet during it. This is the flood's extent. Faded blue = water that was already there."),
+    new: _t("Places that were dry and then flooded. This is the flood's extent."),
   }[wa.view];
   document.querySelectorAll("#wa-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === wa.view)));
+  document.querySelectorAll("#wa-pills button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.file === v.sample)));
   $("wa-legend").replaceChildren(...waLegend(v).map(([c, t]) => {
     const li = el("li"); const i = el("i"); i.style.background = c; i.style.border = "1px solid var(--grid)";
     li.appendChild(i); li.appendChild(document.createTextNode(_t(t))); return li;
@@ -1358,30 +1386,31 @@ async function setupUploadExamples() {
     } catch (e) { setMsg("up-msg", _tx(e.message), true); }
   };
   const whole = (x) => {
-    wa.cur = wa.byFile[x.file]; wa.view = "during"; wa.receded = false;
+    wa.cur = wa.byFile[x.file]; wa.receded = false;
     renderWhole();
-    $("wa-result").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (x.event && state.events[x.event]) selectEvent(x.event);   // the case-study details below follow the pill
   };
-  $("up-examples").replaceChildren(...UP_EXAMPLES.filter((x) => have.includes(x.file)).map((x) => {
-    const buttons = [{ text: _t("Try the crop (fast)"), onClick: () => run(x) }];
-    if (wa.byFile[x.file]) buttons.push({ text: _t("See the whole area"), onClick: () => whole(x) });
-    return exCard({ title: _t(x.area), sub: _t(x.date), story: _t(x.story), small: _t("Sentinel-1 radar, 2 bands → E1"), buttons });
+  const shown = UP_EXAMPLES.filter((x) => have.includes(x.file) || wa.byFile[x.file]);
+  $("wa-pills").replaceChildren(...shown.filter((x) => wa.byFile[x.file]).map((x) => {
+    const b = el("button", { class: "pill", role: "tab", type: "button", "data-file": x.file }, _t(x.pill));
+    b.onclick = () => whole(x);
+    return b;
   }));
+  $("up-examples").replaceChildren(...UP_EXAMPLES.filter((x) => have.includes(x.file)).map((x) => {
+    const b = el("button", { class: "small", type: "button", title: _t("Sentinel-1 radar, 2 bands → E1") }, `${_t(x.short)} · ${_t(x.date)}`);
+    b.onclick = () => run(x);
+    return b;
+  }));
+  const first = shown.find((x) => wa.byFile[x.file]);
+  if (first) { wa.view = "new"; whole(first); } else $("wa-result").classList.add("hidden");
   if (!$("up-examples").children.length) setMsg("up-msg", _t("no sample built; run python -m app.build_assets"), true);
 }
 
 function setupRegionExamples(list) {
   const by = Object.fromEntries(list.map((r) => [r.name, r]));
-  $("rg-examples").replaceChildren(...RG_EXAMPLES.filter((x) => by[x.name]).map((x) => {
-    const r = by[x.name];
-    const model = r.main_label || r.history_model?.label;
-    return exCard({ title: _t(x.area), sub: _t(x.date), story: _t(x.story),
-      small: model ? `${mainTag()}: ${_tx(model)}` : mainTag(), button: _t("Run"), onClick: async () => {
-        $("rg-select").value = x.name;
-        await runRegion(false);
-        $("rg-body").scrollIntoView({ behavior: "smooth", block: "start" });
-      } });
-  }));
+  $("rg-examples").replaceChildren(...RG_EXAMPLES.filter((x) => by[x.name]).map((x) =>
+    pickCard({ kicker: _t(x.kicker), title: `${_t(x.area)} · ${_t(x.date)}`, story: _t(x.story), tone: "brick", data: { "data-region": x.name },
+      onClick: async () => { $("rg-select").value = x.name; await runRegion(false); } })));
 }
 
 // ------------------------------------------------------------------ boot
@@ -1411,7 +1440,7 @@ async function boot() {
   if (state.chips.length) {
     const first = state.chips.find((c) => c.id === TRY_EXAMPLES[0].chip) ||
       [...state.chips].filter((c) => c.has_s2).sort((a, b) => b.water_frac - a.water_frac)[0] || state.chips[0];
-    selectChip(first);
+    selectChip(first).then(() => { if (state.status && first.id === TRY_EXAMPLES[0].chip) { $("exp-select").value = "e1_unet_s1"; onRun(); } });
   }
   $("run-btn").onclick = onRun;
   $("all-btn").onclick = onCompareAll;
