@@ -748,3 +748,46 @@ flood map against E1's. The E1 rerun reproduces the website's flood maps exactly
 - E7 maps nearly the same flood as E1 (IoU 0.53–0.75, km² within −15% to +10%). E6 often maps much less (Cirebon
   −54%, Grobogan −76%), which fits its lower recall on Sen1Floods11 (0.59).
 - Without an optical reference this cannot say which model is right, only how much they differ.
+
+#### Four case studies with an optical check (Demak, South, Central and West Kalimantan)
+
+The Kalimantan scenes were not on the laptop (only Demak was), so they were downloaded again from Earth Engine,
+file by file with a 10-minute limit each. The full 13-band S2 scenes do not fit in 10 minutes, so only the four
+bands E2 and NDWI read (B2, B3, B4, B8) were fetched, in the same scene and grid (`*_s2.tif` holds them in
+Sen1Floods11 band order, the other bands 0). E1 reproduces Phase 7d exactly with these files (Central Kalimantan:
+106 km² new water, land IoU 0.50 and 0.27), so the shortcut does not change the comparison. Three downloads still
+failed and were skipped: West Kalimantan's S2 cloud mask and "late" radar pass, and South Kalimantan's "after"
+radar pass, its S2 cloud mask and its JRC layer. **West and South Kalimantan therefore have no optical check
+here**, only km². Demak E1 was rerun from its saved masks in `outputs/phase9_e1/demak_2024/` (E1's own folder
+untouched).
+
+Land-only IoU (outside permanent water, clear pixels only) against the S2 model (E2), mean over the optical
+pairs of Phase 7; NDWI > 0 in brackets:
+
+| Event | Optical / radar pairs | E1 | E6 | E7 |
+|---|---|---|---|---|
+| Demak 2024 | 4 (12 Feb/9 Feb … 22 Apr/21 Apr) | 0.469 (0.372) | 0.384 (0.348) | **0.475** (0.374) |
+| Central Kalimantan 2021 | 2 (6/10 Nov, 21/22 Nov) | **0.388** (0.386) | 0.368 (0.363) | 0.368 (0.363) |
+| South Kalimantan 2021 | no optical check (cloud mask failed) | – | – | – |
+| West Kalimantan 2021 | no optical check (cloud mask failed) | – | – | – |
+| **Mean of the 2 events with a check** | | **0.429** | 0.376 | 0.422 |
+
+New flood water against the "before" pass (km²):
+
+| Event | E1 | E6 | E7 |
+|---|---|---|---|
+| Demak wave 1 (9 Feb) / wave 2 (28 Mar) | 88 / 286 | 74 / 186 | 87 / 292 |
+| South Kalimantan (21 Jan / 2 Feb) | 265 / 120 | 289 / 116 | 260 / 121 |
+| Central Kalimantan (22 Nov / 4 Dec) | 106 / 53 | 117 / 60 | 111 / 57 |
+| West Kalimantan (during) | 53 | 53 | 55 |
+
+- E7 agrees with optical about as well as E1 (Demak +0.006, Central Kalimantan −0.020); E6 is lower in both.
+- All differences are within the spread between optical pairs of one event (0.27–0.51), with two events only.
+- These are agreement scores with optical maps, not accuracy against ground truth.
+
+### B3: decision
+
+- The detection model on the website and the model behind the potential-map labels **stay E1**.
+- Neither E6 nor E7 passes the B1 rule, and neither has a mean land IoU ≥ E1 (0.376 and 0.422 vs 0.429), so there
+  is **no recommendation to switch**, even after the presentation. E7 is the closest alternative: as good as E1
+  on the benchmark and in Indonesia, more stable across seeds, with higher precision and lower recall.
