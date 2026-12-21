@@ -1348,3 +1348,65 @@ TP/FP/FN are summed over the chips of each row; NoData is ignored.
 **Limits.**
 - 45 chips; Bolivia is a single event.
 - The leftover chips come from the same events as our training chips (other tiles of the same floods), so they test new tiles, not new floods. Only Bolivia is a new flood.
+
+## Phase 13: test your own area ("Uji daerah sendiri", website)
+
+A new part of the Flood-prone areas page takes the user's own files: a 14-feature stack (30 m) and E1 change maps
+(10 m), in the format of the Demak case-study files (`app/README.md`, "Test your own area: input format"). Code:
+`src/own_area.py`, `/api/own/*` in `app/server.py`, examples from `scripts/make_own_area_examples.py`. No model was
+retrained except the history model that the "Has a flood history" path trains on purpose; the 8-area model is used as
+it is.
+
+**Paths.**
+- *New area (no history)*: the combined 8-area model (`train_all_regions`), as is.
+- *Has a flood history*: a history model is trained on the laptop from the earlier flood map, with the recipe of the
+  Demak wave 1 model (`train_saved_model`: logistic regression + CNN U-Net ResNet-18, seeds 0, 1, 2, 30 epochs ×
+  40 steps, Ensemble 50/50). The combined 8-area model is scored beside it. When the first CNN seed shows that three
+  would take over 3 minutes, only one seed is trained, and the page says so.
+
+**Labels.** A 30 m cell is flooded when at least half of its 3 × 3 pixels are class 2 (new flood water); cells that
+are mostly class 1 or 3 (water already there) or NoData are left out (`label_rule` in model.json). From
+`demak_2024_wave1_change.tif` this gives **96,075** flooded cells, exactly the training count. The dry count is
+2,153,141 against 2,150,664 in training (+2,477, 0.1%): the change map cannot show JRC permanent water that was dry on
+both dates, so those cells count as dry instead of being left out.
+
+**Ready-made examples.** The test maps were written from the "Test a new area" pipeline (E1, JRC, HAND filter) as
+change classes, and the feature stacks are the region stacks on the radar's 30 m grid, so the scores can be
+compared with the ones already reported.
+
+| Example | Path | Model | Flooded cells (test) | Ensemble AUC | In watch zone | AP | Reported |
+|---|---|---|---|---|---|---|---|
+| Brebes, Feb 2024 | new area | combined 8 areas | 53,987 | 0.854 | 67.9% | 0.153 | 0.854 / 67.9% / 0.153 |
+| Ngawi/Madiun, Mar 2025 | new area | combined 8 areas | 51,324 | 0.913 | 91.6% | 0.116 | 0.913 / 91.6% / 0.116 |
+| Ngawi/Madiun, Mar 2019 (test only) | new area | combined 8 areas | 24,939 | 0.884 | 82.4% | 0.084 | 0.884 / 82.4% / 0.084 |
+| Mean Brebes / Ngawi (as in the final test) | | | | **0.876** | | | 0.876 |
+| Demak, wave 1 → 16 Mar 2024 | history | trained here, 3 CNN seeds | 481,147 | 0.875–0.885 | 52% | 0.56 | 0.880 |
+| same, combined model beside it | | combined 8 areas | 481,147 | 0.857 | 47.9% | 0.514 | (trained with Demak) |
+
+- The new-area examples match to the last digit (same model, same features, same labels).
+- The Demak history model is retrained each run. Five runs on this laptop: 3 seeds gave 0.881, 0.885 and 0.875;
+  runs where the 3-minute rule cut to 1 seed gave 0.876 and 0.874. All are within 0.01 of the reported 0.880;
+  the spread comes from GPU training not being bit-for-bit repeatable.
+- A CNN seed took 42–61 s on the RTX 4050 when the laptop was otherwise idle, and up to 20 minutes when the test
+  suite ran on the CPU at the same time. So the 3-minute rule sometimes keeps 3 seeds and sometimes 1. The saved
+  example result says which.
+- The combined model was trained with Demak, so its Demak score is not a test on an unseen area. The page says so.
+
+**Checks.**
+- The page rejects, with a message naming the problem:
+  - a missing band, or bands in the wrong order;
+  - a CRS other than EPSG:4326;
+  - a resolution far from 30 m / 10 m;
+  - values outside the change classes;
+  - a flood map whose edges are more than one 30 m cell from the feature file's;
+  - files over 200 MB / 300 MB.
+- Messages are shown in Indonesian or English.
+- Uploads and the trained history model are deleted when a job ends. Nothing leaves the computer.
+
+**Decisions.**
+- Bands without names are read in the expected order, with a note. Named bands must match exactly.
+- Permanent water for the watch zone comes from JRC occurrence ≥ 90%, the region pipeline's rule when there is no JRC
+  file. The scores use all valid cells, as `score_map` does everywhere.
+- The examples' change maps mark JRC permanent water as class 1 even where it was dry, so their labels equal the
+  website's. The user's own maps are taken as they are.
+- Example results are cached in `outputs/own_area/examples/` with a "Run again (no cache)" button.

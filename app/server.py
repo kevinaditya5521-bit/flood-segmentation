@@ -464,6 +464,224 @@ def region_download(name: str):
                     headers={"Content-Disposition": f'attachment; filename="{name}_results.zip"'})
 
 
+# --------------------------------------------------------------------------- test your own area (src/own_area.py)
+
+OWN_CACHE_VERSION = 1
+# Ready-made examples (scripts/make_own_area_examples.py -> data/own_area_examples/). Expected scores: Demak
+# history Ensemble AUC 0.880 on 16 Mar (docs/findings.md Phase 7e); Brebes 0.854, Ngawi/Madiun 2025 0.913 with the
+# combined model (final test).
+OWN_EXAMPLES = {
+    "demak_history": {"mode": "history", "features": "demak_features_30m.tif", "train": "demak_wave1_change_10m.tif",
+                      "test": "demak_16mar_change_10m.tif"},
+    "brebes_new": {"mode": "new", "features": "brebes_features_30m.tif", "test": "brebes_flood_change_10m.tif"},
+    "ngawi_new": {"mode": "new", "features": "ngawi_features_30m.tif", "test": "ngawi_flood_change_10m.tif"},
+}
+OWN_DOWNLOADS = ("demak_features_30m.tif", "demak_wave1_change_10m.tif", "demak_16mar_change_10m.tif")
+OWN_STAGE_PCT = {   # (start, end) of each stage on the progress bar
+    "new": {"validate": (0, 30), "predict": (30, 70), "score": (70, 100)},
+    "history": {"validate": (0, 3), "logreg": (3, 10), "cnn seed 0": (10, 40), "cnn seed 1": (40, 65),
+                "cnn seed 2": (65, 90), "predict": (90, 94), "score": (94, 100)},
+}
+_jobs: OrderedDict[str, dict] = OrderedDict()
+
+
+def _combined_bundle():
+    from src import region as rg
+
+    d = rg.default_model()
+    if d is None:
+        raise HTTPException(503, "the combined 8-area model (outputs/susceptibility_experiments/train_all_regions) "
+                                 "is not on this machine")
+    return susceptibility_bundle(str(d["dir"]))
+
+
+def _own_images(res: dict) -> dict:
+    from app.render import change_map, risk_map
+    from src import region as rg
+
+    a = res["arrays"]
+    imgs = {f"risk_{k}": data_url(risk_map(thin(a["ranks"][k], DISPLAY_PX), thin(a["zones"][k], DISPLAY_PX)))
+            for k in rg.SUS_MODELS}
+    for k, c in a["change"].items():
+        imgs[f"change_{k}"] = data_url(change_map(thin(c, DISPLAY_PX)))
+    return imgs
+
+
+def _own_job(job: dict, mode: str, paths: dict, workdir: Path, cache: Path | None):
+    import shutil
+
+    from src import own_area as oa
+
+    def progress(stage, done, total):
+        lo, hi = OWN_STAGE_PCT[mode].get(stage, (job["pct"], job["pct"]))
+        job.update(stage=stage, pct=lo + (hi - lo) * (done / max(total, 1)))
+
+    try:
+        job.update(state="waiting", stage="waiting")
+        with _model_lock:   # one GPU job at a time
+            job.update(state="running", started=time.time())
+            res = oa.run(mode, paths["features"], paths.get("train"), paths.get("test"), _combined_bundle(),
+                         workdir / "model", device(), progress, log=lambda *_: None)
+        s = res["summary"] | {"images": _own_images(res), "device": str(device()), "cached": False}
+        if cache is not None:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(s), encoding="utf-8")
+        job.update(state="done", pct=100, result=s)
+    except oa.InputError as e:
+        job.update(state="error", error=str(e), error_code=e.code, error_params=e.params)
+    except HTTPException as e:
+        job.update(state="error", error=str(e.detail))
+    except Exception as e:  # noqa: BLE001  (shown to the user; the server keeps running)
+        job.update(state="error", error=f"{type(e).__name__}: {e}")
+    finally:
+        job["finished"] = time.time()
+        shutil.rmtree(workdir, ignore_errors=True)   # uploads and the history model: nothing is kept
+
+
+async def _save_upload(f: UploadFile, path: Path, max_mb: float, what: str) -> None:
+    if not (f.filename or "").lower().endswith((".tif", ".tiff")):
+        raise HTTPException(400, f"{what}: upload a GeoTIFF (.tif)")
+    size = 0
+    with open(path, "wb") as out:
+        while chunk := await f.read(1 << 20):
+            size += len(chunk)
+            if size > max_mb * 1e6:
+                raise HTTPException(413, f"{what}: the file is over {max_mb:.0f} MB (the limit)")
+            out.write(chunk)
+
+
+def _own_cache_key(example: str) -> str:
+    import hashlib
+
+    from src import own_area as oa
+    from src import region as rg
+    from src.susceptibility import ENSEMBLE_CNN_WEIGHT
+
+    ex = OWN_EXAMPLES[example]
+    parts = [str(OWN_CACHE_VERSION), json.dumps(ex, sort_keys=True), str(ENSEMBLE_CNN_WEIGHT), str(oa.HISTORY_SEEDS)]
+    d = rg.default_model()
+    if d and (Path(d["dir"]) / "model.json").exists():
+        parts.append((Path(d["dir"]) / "model.json").read_text(encoding="utf-8"))
+    for k in ("features", "train", "test"):
+        p = oa.EXAMPLES / ex[k] if ex.get(k) else None
+        if p is not None and p.exists():
+            parts.append(f"{p.name}:{p.stat().st_size}:{p.stat().st_mtime_ns}")
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+
+
+@app.get("/api/own/examples")
+def own_examples():
+    from src import own_area as oa
+
+    out = []
+    for name, ex in OWN_EXAMPLES.items():
+        ok = all((oa.EXAMPLES / ex[k]).exists() for k in ("features", "train", "test") if ex.get(k))
+        cache = oa.JOBS / "examples" / f"{name}.json"
+        cached = False
+        if ok and cache.exists():
+            try:
+                cached = json.loads(cache.read_text(encoding="utf-8")).get("cache_key") == _own_cache_key(name)
+            except (OSError, json.JSONDecodeError):
+                cached = False
+        out.append({"name": name, "mode": ex["mode"], "available": ok, "cached": cached})
+    return {"examples": out, "downloads": [{"name": n, "mb": (oa.EXAMPLES / n).stat().st_size / 1e6}
+                                           for n in OWN_DOWNLOADS if (oa.EXAMPLES / n).exists()],
+            "limits_mb": {"features": oa.FEATURES_MAX_MB, "change": oa.CHANGE_MAX_MB}}
+
+
+@app.get("/api/own/file/{name}")
+def own_file(name: str):
+    from src import own_area as oa
+
+    if name not in OWN_DOWNLOADS or not (oa.EXAMPLES / name).exists():   # only the listed example files
+        raise HTTPException(404, "no such example file")
+    return FileResponse(oa.EXAMPLES / name, media_type="image/tiff", filename=name)
+
+
+@app.post("/api/own/run")
+async def own_run(mode: str = Form("new"), example: str = Form(""), refresh: bool = Form(False),
+                  features: UploadFile | None = File(None), train: UploadFile | None = File(None),
+                  test: UploadFile | None = File(None)):
+    """Start a job (examples or uploaded files); poll /api/own/job/<id>. Everything stays on this computer."""
+    from src import own_area as oa
+
+    cache = None
+    if example:
+        if example not in OWN_EXAMPLES:
+            raise HTTPException(404, f"unknown example {example!r}")
+        ex = OWN_EXAMPLES[example]
+        mode = ex["mode"]
+        paths = {k: oa.EXAMPLES / ex[k] for k in ("features", "train", "test") if ex.get(k)}
+        missing = [p.name for p in paths.values() if not p.exists()]
+        if missing:
+            raise HTTPException(503, f"example files missing ({', '.join(missing)}); run "
+                                     "python scripts/make_own_area_examples.py")
+        cache = oa.JOBS / "examples" / f"{example}.json"
+        key = _own_cache_key(example)
+        if cache.exists() and not refresh:
+            try:
+                out = json.loads(cache.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                out = {}
+            if out.get("cache_key") == key:
+                job = {"id": uuid.uuid4().hex, "mode": mode, "state": "done", "pct": 100, "stage": "done",
+                       "result": out | {"cached": True}}
+                _jobs[job["id"]] = job
+                return {"job": job["id"], "mode": mode}
+    if mode not in ("new", "history"):
+        raise HTTPException(400, "mode must be 'new' or 'history'")
+    job_id = uuid.uuid4().hex
+    workdir = oa.JOBS / "jobs" / job_id
+    workdir.mkdir(parents=True, exist_ok=True)
+    if not example:
+        if features is None:
+            raise HTTPException(400, "upload the 14-feature file")
+        if mode == "history" and train is None:
+            raise HTTPException(400, "'Has a flood history' needs the earlier flood map")
+        paths = {"features": workdir / "features.tif"}
+        try:
+            await _save_upload(features, paths["features"], oa.FEATURES_MAX_MB, "14-feature file")
+            if train is not None and mode == "history":
+                paths["train"] = workdir / "train.tif"
+                await _save_upload(train, paths["train"], oa.CHANGE_MAX_MB, "earlier flood map")
+            if test is not None:
+                paths["test"] = workdir / "test.tif"
+                await _save_upload(test, paths["test"], oa.CHANGE_MAX_MB, "test flood map")
+        except HTTPException:
+            import shutil
+            shutil.rmtree(workdir, ignore_errors=True)
+            raise
+    job = {"id": job_id, "mode": mode, "state": "queued", "pct": 0, "stage": "queued", "created": time.time()}
+    _jobs[job_id] = job
+    while len(_jobs) > 20:
+        _jobs.popitem(last=False)
+    if cache is not None:
+        job["cache_key"] = _own_cache_key(example)
+
+    def work():
+        _own_job(job, mode, paths, workdir, None)
+        if cache is not None and job["state"] == "done":
+            job["result"]["cache_key"] = job["cache_key"]
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(job["result"]), encoding="utf-8")
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"job": job_id, "mode": mode}
+
+
+@app.get("/api/own/job/{job_id}")
+def own_job(job_id: str):
+    job = _jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "unknown job (the server may have restarted); run it again")
+    out = {k: job.get(k) for k in ("id", "mode", "state", "stage", "pct", "error", "error_code", "error_params")}
+    if job.get("started"):
+        out["elapsed_s"] = (job.get("finished") or time.time()) - job["started"]
+    if job["state"] == "done":
+        out["result"] = job["result"]
+    return out
+
+
 @app.middleware("http")
 async def _revalidate_static(request, call_next):
     """Make browsers re-check the page, script and data on each load, so a rebuild always shows."""

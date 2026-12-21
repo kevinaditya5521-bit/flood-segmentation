@@ -618,6 +618,53 @@
 </div>
 <p class="note" data-i18n="pred.19">This map is a research result, not an official flood warning.</p>
 </section>
+<section id="own">
+<h2 data-i18n="own.01">Test your own area</h2>
+<p class="lead" data-i18n="own.02">Bring the landscape files of any area and get its flood-potential map. Everything runs on this computer; nothing is uploaded to the internet.</p>
+<div aria-label="Kind of area" class="event-tabs" data-i18n-attr="aria-label=attr.052" id="own-tabs" role="tablist">
+<button aria-selected="true" data-i18n="own.03" data-mode="new" role="tab" type="button">New area (no history)</button>
+<button aria-selected="false" data-i18n="own.04" data-mode="history" role="tab" type="button">Has a flood history</button>
+</div>
+<p class="sub own-mode" data-i18n="own.05" data-mode="new">Uses the <b>combined model of 8 areas</b> as it is. Add a flood map if you want to score the result.</p>
+<p class="sub own-mode hidden" data-i18n="own.06" data-mode="history">A <b>history model</b> is trained here on the area's earlier flood, with the same recipe as the Demak wave 1 model (logistic regression + CNN U-Net ResNet-18, 3 seeds, 30 epochs, Ensemble 50/50). This takes a few minutes. The combined model of 8 areas is scored beside it.</p>
+<h3 class="h3gap" data-i18n="own.07">Ready-made examples</h3>
+<div class="ex-cards" id="own-examples"></div>
+<div class="result-card own-form">
+<h3 data-i18n="own.08">Or upload your own files</h3>
+<label class="own-file"><span data-i18n="own.09">14-feature file (GeoTIFF, 30 m)</span><input accept=".tif,.tiff" id="own-features" type="file"/></label>
+<label class="own-file hidden" id="own-row-train"><span data-i18n="own.10">Earlier flood map (the model learns from it)</span><input accept=".tif,.tiff" id="own-train" type="file"/></label>
+<label class="own-file"><span data-i18n="own.11" id="own-lab-test">Flood map to test against (optional)</span><input accept=".tif,.tiff" id="own-test" type="file"/></label>
+<button class="primary" data-i18n="own.12" id="own-run" type="button">Run</button>
+<div class="hidden own-progress" id="own-progress"><div class="own-bar"><i id="own-bar"></i></div><p class="note" id="own-stage"></p></div>
+<p class="msg" id="own-msg" role="status"></p>
+<div class="own-format">
+<p data-i18n="own.13"><b>File format</b> (the same as the Demak files; download them below to see it):</p>
+<ul>
+<li data-i18n="own.14"><b>14-feature file</b>: GeoTIFF, EPSG:4326, about 30 m, 14 bands in this order: elev, slope, hand, upa, occurrence, wc_10, wc_20, wc_30, wc_40, wc_50, wc_60, wc_80, wc_90, wc_95. The site derives log_upa and distance to the river itself, with the training code. At most 200 MB.</li>
+<li data-i18n="own.15"><b>Flood map</b>: GeoTIFF, EPSG:4326, about 10 m, 1 band of E1 change classes: 0 dry, 1 water that was already there, 2 new flood water, 3 water that receded, 255 NoData. It must cover the same area as the 14-feature file (edges within 1 cell). At most 300 MB.</li>
+<li data-i18n="own.16">A 30 m cell counts as flooded when at least half of its 3 × 3 pixels are new flood water (the training rule). Cells that are mostly water that was already there are left out.</li>
+</ul>
+<p class="own-dl"><span data-i18n="own.17">Download example files (Demak):</span> <span id="own-dl"></span></p>
+</div>
+</div>
+<div class="hidden result-card" id="own-body">
+<div class="case-head"><h3 class="rg-area" id="own-title"></h3><span class="badge" id="own-badge"></span></div>
+<div class="big-num accent" id="own-big">–</div>
+<p class="result-say" id="own-say"></p>
+<div class="panels">
+<figure><div class="img-box"><img alt="Flood potential with the watch zone" data-i18n-attr="alt=attr.050" id="own-im-risk"/></div>
+<figcaption><span id="own-cap-risk"></span> <span aria-hidden="true" class="ramp risk"></span></figcaption></figure>
+<figure class="hidden" id="own-fig-test"><div class="img-box"><img alt="Flood water map" data-i18n-attr="alt=attr.053" id="own-im-test"/></div>
+<figcaption data-i18n="own.18">Flood map to test against (orange = new flood water)</figcaption></figure>
+<figure class="hidden" id="own-fig-train"><div class="img-box"><img alt="Earlier flood map" data-i18n-attr="alt=attr.054" id="own-im-train"/></div>
+<figcaption data-i18n="own.19">Earlier flood: what the history model learned from</figcaption></figure>
+</div>
+<div id="own-scores"></div>
+<ul class="msg warn hidden" id="own-notes"></ul>
+<p class="note" id="own-model-note"></p>
+<p class="note" id="own-times"></p>
+</div>
+</section>
 </div>
 
 <!-- ================================================================== PAGE 4: HOW IT WORKS -->
