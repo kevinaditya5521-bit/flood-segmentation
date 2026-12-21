@@ -8,7 +8,7 @@ Link folder Google Drive: **DRIVE_LINK**
 ## 1. Ambil kode
 
 ```powershell
-git clone https://github.com/RussianHackerman72/flood-segmentation.git
+git clone https://github.com/kevinaditya5521-bit/flood-segmentation.git
 cd flood-segmentation
 git checkout redesign-web
 ```
@@ -51,7 +51,7 @@ jadi jangan ekstrak ke subfolder baru.
 |---|---|---|---|
 | `paket1_model_deteksi_air.zip` | ±1,4 GB | 21 checkpoint E1–E7 (`outputs/e*/best.pt`), `outputs/results.csv` | wajib: "Coba model" |
 | `paket2_model_rawan_banjir_dan_cache.zip` | ±2,2 GB | model kerentanan, model riwayat per daerah, cache "Uji daerah baru" (`outputs/regions`), `data/regions/*/region.json` | wajib: "Uji daerah baru" |
-| `paket3_opsional_citra_region.zip` | ±5,9 GB | citra GeoTIFF semua region (`data/regions/*/*.tif`) | hanya kalau mau menghitung ulang region (tombol hitung ulang / mengubah pipeline region) |
+| `paket3_opsional_citra_region.zip` | ±5,9 GB | citra GeoTIFF semua region (`data/regions/*/*.tif`) | tidak diunggah; minta ke Kevin hanya kalau mau menghitung ulang region (tombol hitung ulang / mengubah pipeline region) |
 
 ```powershell
 Expand-Archive paket1_model_deteksi_air.zip -DestinationPath .
