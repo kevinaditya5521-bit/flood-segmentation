@@ -196,6 +196,13 @@ def validate_terrain(path) -> tuple[np.ndarray, list[str], dict]:
         nd = src.nodata
     if nd is not None and np.isfinite(nd):
         arr[arr == nd] = np.nan
+    profile["open_sea_filled_cells"] = check_terrain_values(arr, names, Path(path).name)
+    return arr, names, profile
+
+
+def check_terrain_values(arr: np.ndarray, names: list[str], label: str) -> int:
+    """Value checks of a 14-band landscape stack (in place: open sea beyond WorldCover gets wc_80 = 1).
+    Returns the number of open-sea cells filled; raises ValueError naming the band that is wrong."""
     # Open sea beyond ESA WorldCover's coverage: the DEM is defined (0 m) but every land-cover band is
     # NoData. Those cells are open water, so they get wc_80 = 1 (and are never ranked); WorldCover
     # NoData on land above sea level is still an error below.
@@ -205,7 +212,6 @@ def validate_terrain(path) -> tuple[np.ndarray, list[str], dict]:
     if sea.any():
         for i in wc_idx:
             arr[i][sea] = 1.0 if names[i] == "wc_80" else 0.0
-    profile["open_sea_filled_cells"] = int(sea.sum())
     for i, n in enumerate(names):
         b = arr[i]
         fin = np.isfinite(b)
@@ -213,18 +219,18 @@ def validate_terrain(path) -> tuple[np.ndarray, list[str], dict]:
             # slope, occurrence and land cover are defined wherever the DEM is
             fin_elev = np.isfinite(arr[names.index("elev")])
             if (~fin & fin_elev).any():
-                raise ValueError(f"{Path(path).name}: band {n} has NoData where the DEM is defined")
+                raise ValueError(f"{label}: band {n} has NoData where the DEM is defined")
         if not fin.any():
             if n in NONFINITE_OK:
                 continue
-            raise ValueError(f"{Path(path).name}: band {n} has no valid values")
+            raise ValueError(f"{label}: band {n} has no valid values")
         lo, hi = TERRAIN_RANGES.get(n, WC_RANGE)
         bmin, bmax = float(b[fin].min()), float(b[fin].max())
         tol = 1e-3 * max(1.0, hi - lo)
         if bmin < lo - tol or bmax > hi + tol:
-            raise ValueError(f"{Path(path).name}: band {n} ranges {bmin:g}..{bmax:g}, outside the plausible {lo:g}..{hi:g}"
+            raise ValueError(f"{label}: band {n} ranges {bmin:g}..{bmax:g}, outside the plausible {lo:g}..{hi:g}"
                              + (" (land-cover bands are class shares 0-1)" if n.startswith("wc_") else ""))
-    return arr, names, profile
+    return int(sea.sum())
 
 
 # --------------------------------------------------------------------------- grids

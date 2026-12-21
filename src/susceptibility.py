@@ -211,10 +211,12 @@ def _augment(x: torch.Tensor, y: torch.Tensor):
 
 
 def train_model(kind: str, x: np.ndarray, y: np.ndarray, device: torch.device, seed: int = 0,
-                epochs: int = 30, steps: int = 40, batch: int = 16, lr: float | None = None, patch: int = PATCH) -> nn.Module:
+                epochs: int = 30, steps: int = 40, batch: int = 16, lr: float | None = None, patch: int = PATCH,
+                on_epoch=None) -> nn.Module:
     """Train on random patches of `x` [F, H, W]; `y` [H, W] in {-1, 0, 1} (-1 = not trained on).
 
     Default learning rate: 1e-3 for the CNN, 3e-2 for the (convex, 16-weight) logistic regression.
+    `on_epoch(done, epochs)`, if given, is called after each epoch (progress only; training is unchanged).
     """
     lr = lr if lr is not None else (3e-2 if kind == "logreg" else 1e-3)
     torch.manual_seed(seed)
@@ -238,7 +240,7 @@ def train_model(kind: str, x: np.ndarray, y: np.ndarray, device: torch.device, s
         raise ValueError("no labelled cells to train on")
     corners = np.stack([rr[keep], cc[keep]], axis=1)
     model.train()
-    for _ in range(epochs * steps):
+    for step in range(epochs * steps):
         xs, ys = [], []
         for r, c in corners[rng.integers(0, len(corners), batch)]:
             xb, yb = _augment(xt[:, r:r + patch, c:c + patch], yt[r:r + patch, c:c + patch])
@@ -254,6 +256,8 @@ def train_model(kind: str, x: np.ndarray, y: np.ndarray, device: torch.device, s
         loss.backward()
         opt.step()
         sched.step()
+        if on_epoch is not None and (step + 1) % steps == 0:
+            on_epoch((step + 1) // steps, epochs)
     model.eval()
     return model
 
@@ -452,12 +456,17 @@ def variant_names(names: list[str], variant: str) -> list[str]:
 
 
 def train_saved_model(case: dict, out_dir, variant: str = "terrain_only", seeds=(0, 1, 2), epochs: int = 30,
-                      steps: int = 40, wave: str = "wave1", device: torch.device | None = None, log=print) -> dict:
+                      steps: int = 40, wave: str = "wave1", device: torch.device | None = None, log=print,
+                      progress=None, cnn_budget_s: float | None = None) -> dict:
     """Train the CNN (one per seed) and the logistic-regression baseline on all of one wave, and save them.
 
     Same recipe as the maps in run() (all valid cells, features standardized over the
     event's valid cells), so the saved models predict any area with predict_susceptibility().
     Writes cnn_seed<k>.pt, logreg.json and model.json (features, mean/std, clip ranges).
+
+    `progress(stage, done, total)` reports training progress ("logreg", "cnn seed <k>"). With `cnn_budget_s`,
+    the CNN stops after the first seed when all seeds would take longer than that (estimated from the
+    first seed's time); model.json then lists one seed and "seeds_cut": true.
     """
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
     out_dir = Path(out_dir)
@@ -472,8 +481,11 @@ def train_saved_model(case: dict, out_dir, variant: str = "terrain_only", seeds=
     x[:, ~valid] = 0.0
     y = np.where(valid, case["labels"][wave], -1).astype(np.int8)
 
+    def cb(stage):
+        return (lambda done, total: progress(stage, done, total)) if progress else None
+
     t0 = time.perf_counter()
-    logreg = train_model("logreg", x, y, device, seeds[0], epochs, steps)
+    logreg = train_model("logreg", x, y, device, seeds[0], epochs, steps, on_epoch=cb("logreg"))
     lr_s = time.perf_counter() - t0
     (out_dir / "logreg.json").write_text(json.dumps({
         "weights": logreg.lin.weight.detach().cpu().numpy().ravel().tolist(),
@@ -481,22 +493,27 @@ def train_saved_model(case: dict, out_dir, variant: str = "terrain_only", seeds=
         "mean": mean.tolist(), "std": std.tolist(), "seed": int(seeds[0])}, indent=1), encoding="utf-8")
     log(f"logreg trained in {lr_s:.0f} s")
 
-    cnn_files, cnn_s = [], []
+    cnn_files, cnn_s, cut = [], [], False
     for seed in seeds:
         t0 = time.perf_counter()
-        model = train_model("cnn", x, y, device, seed, epochs, steps)
+        model = train_model("cnn", x, y, device, seed, epochs, steps, on_epoch=cb(f"cnn seed {seed}"))
         cnn_s.append(time.perf_counter() - t0)
         f = f"cnn_seed{seed}.pt"
         torch.save(model.state_dict(), out_dir / f)
         cnn_files.append(f)
         log(f"cnn seed {seed} trained in {cnn_s[-1]:.0f} s")
+        if cnn_budget_s is not None and len(cnn_s) == 1 and cnn_s[0] * len(seeds) > cnn_budget_s and len(seeds) > 1:
+            cut = True
+            log(f"{len(seeds)} CNN seeds would take about {cnn_s[0] * len(seeds):.0f} s (> {cnn_budget_s:.0f} s): 1 seed only")
+            break
+    seeds = tuple(seeds[:len(cnn_files)])
 
     meta = {
         "version": MODEL_VERSION, "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "train_event": case.get("event"), "train_wave": wave, "variant": variant, "features": names,
         "mean": mean.tolist(), "std": std.tolist(), "clip_ranges": ranges,
         "cnn": {"arch": "smp Unet resnet18, encoder_depth 4, decoder (128, 64, 32, 16)", "files": cnn_files,
-                "seeds": [int(s) for s in seeds]},
+                "seeds": [int(s) for s in seeds], **({"seeds_cut": True} if cut else {})},
         "logreg": "logreg.json", "epochs": epochs, "steps_per_epoch": steps,
         "label_rule": {"flood_share": FLOOD_SHARE, "factor": FACTOR, "baseline": "before"},
         "label_counts": {"flooded": int((y == 1).sum()), "dry": int((y == 0).sum())},

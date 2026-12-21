@@ -1468,6 +1468,226 @@ function setupRegionExamples(list) {
       onClick: async () => { $("rg-select").value = x.name; await runRegion(false); } })));
 }
 
+// ------------------------------------------------------------------ test your own area (/api/own, src/own_area.py)
+// Examples: data/own_area_examples (scripts/make_own_area_examples.py). "reported" = the score already in
+// docs/findings.md (Demak 16 Mar: Phase 7e; Brebes and Ngawi/Madiun 2025: the final test with the combined model).
+const OWN_EXAMPLES = [
+  { name: "demak_history", mode: "history", kicker: "Has a history", area: "Demak", date: "Feb → Mar 2024",
+    story: "Learns from the February flood here on this laptop (a few minutes), then predicts the 16 March flood.", reported: 0.880 },
+  { name: "brebes_new", mode: "new", kicker: "New area", area: "Brebes", date: "Feb 2024",
+    story: "A final-test area: the combined model never saw it.", reported: 0.854 },
+  { name: "ngawi_new", mode: "new", kicker: "New area", area: "Ngawi/Madiun", date: "Mar 2025",
+    story: "Hilly land, unlike the eight training areas.", reported: 0.913 },
+];
+// one English template per src/own_area.py InputError / note code; {what} is translated too
+const OWN_ERRORS = {
+  size: "{what}: the file is {mb} MB; the limit is {max} MB",
+  unreadable: "{what}: not a readable GeoTIFF",
+  no_crs: "{what}: the file has no CRS; it must be EPSG:4326",
+  crs: "{what}: CRS is {crs}; it must be EPSG:4326",
+  res: "{what}: resolution is about {m} m; it must be about {want}",
+  small: "{what}: {w}×{h} cells is too small (at least 32 × 32)",
+  band_count: "{what}: {n} bands, expected 14 ({names})",
+  band_count_missing: "{what}: {n} bands, expected 14; missing: {missing}",
+  band_missing: "{what}: band names don't match; missing: {missing} (found instead: {extra})",
+  band_order: "{what}: bands in the wrong order: band {i} is {got}, expected {want}",
+  values: "{what}: a value is out of range ({detail})",
+  change_bands: "{what}: {n} bands, expected 1 (0 dry, 1 water already there, 2 new flood water, 3 receded)",
+  change_values: "{what}: values {bad} are not change classes (0, 1, 2, 3, 255 = NoData)",
+  change_empty: "{what}: no dry (0) or new flood water (2) pixels",
+  bounds: "{what}: covers a different area from the 14-feature file (edges differ by up to {cells} cells; at most 1 cell is allowed). Feature file: {a}; this file: {b} (W, S, E, N)",
+  grids: "the two flood water maps are on different grids; export both from the same area",
+  no_flood_train: "earlier flood map: no 30 m cell is flooded (at least half new flood water), so there is nothing to learn from",
+  need_train: "'Has a flood history' needs the earlier flood map (the answer key the model learns from)",
+  unnamed: "The bands have no names, so they were read in the expected order ({names}).",
+  resampled: "The 14-feature file was resampled (bilinear) onto the flood map's 30 m grid.",
+  clip: "{share}% of the cells have {feat} outside the training range ({lo}–{hi}); it was clipped, so treat the map with extra caution.",
+  no_flood_test: "The test flood map has no flooded 30 m cells, so the maps can't be scored.",
+};
+// the file names inside the messages (translated when shown, after the language file has loaded)
+const ownWhat = (w) => ({ "14-feature file": _t("14-feature file"), "earlier flood map": _t("earlier flood map"),
+  "test flood map": _t("test flood map"), "flood water map": _t("flood water map") }[w] || w);
+const OWN_STAGES = {
+  queued: "Waiting…", waiting: "Waiting for the GPU (another job is running)…", validate: "Checking the files…",
+  logreg: "Training the logistic regression…", predict: "Making the flood-potential map…", score: "Scoring against the flood map…",
+};
+const own = { mode: "new", example: null, limits: { features: 200, change: 300 }, timer: null };
+
+function ownText(code, params, fallback) {
+  const tpl = OWN_ERRORS[code];
+  if (!tpl) return _tx(fallback);
+  const p = { ...(params || {}) };
+  if (p.what) p.what = ownWhat(p.what);
+  if (p.want === "30 m" || p.want === "10 m") p.want = dec(p.want);
+  return _t(tpl, p);
+}
+
+function setOwnMode(mode) {
+  own.mode = mode;
+  document.querySelectorAll("#own-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
+  document.querySelectorAll("#own .own-mode").forEach((p) => p.classList.toggle("hidden", p.dataset.mode !== mode));
+  $("own-row-train").classList.toggle("hidden", mode !== "history");
+  $("own-lab-test").textContent = mode === "history" ? _t("Later flood map to test against (optional)") : _t("Flood map to test against (optional)");
+  document.querySelectorAll("#own-examples .ex-card").forEach((c) => c.classList.toggle("dim", c.dataset.mode !== mode));
+}
+
+async function setupOwn() {
+  document.querySelectorAll("#own-tabs button").forEach((b) => { b.onclick = () => setOwnMode(b.dataset.mode); });
+  setOwnMode("new");
+  $("own-run").onclick = () => startOwnUpload();
+  let info;
+  try { info = await api("/api/own/examples"); } catch (e) {
+    setMsg("own-msg", _t("model server offline: start python -m app.server to test your own area"), true);
+    $("own-run").disabled = true;
+    return;
+  }
+  own.limits = info.limits_mb || own.limits;
+  const by = Object.fromEntries(info.examples.map((x) => [x.name, x]));
+  $("own-examples").replaceChildren(...OWN_EXAMPLES.filter((x) => by[x.name]?.available).map((x) => {
+    const c = pickCard({ kicker: _t(x.kicker), title: `${_t(x.area)} · ${_t(x.date)}`, story: _t(x.story), tone: "brick",
+      data: { "data-own": x.name, "data-mode": x.mode }, onClick: () => { setOwnMode(x.mode); startOwn({ example: x.name }); } });
+    return c;
+  }));
+  if (!$("own-examples").children.length) $("own-examples").appendChild(el("p", { class: "note" },
+    _t("No example files on this computer: run python scripts/make_own_area_examples.py")));
+  setOwnMode(own.mode);
+  $("own-dl").replaceChildren(...(info.downloads || []).map((d) => {
+    const a = el("a", { class: "button ghost small", href: `/api/own/file/${encodeURIComponent(d.name)}`, download: d.name },
+      `${d.name} (${num(d.mb, 1)} MB)`);
+    return a;
+  }));
+}
+
+function startOwnUpload() {
+  const f = $("own-features").files[0], tr = $("own-train").files[0], te = $("own-test").files[0];
+  if (!f) { setMsg("own-msg", _t("Choose the 14-feature file first."), true); return; }
+  if (own.mode === "history" && !tr) { setMsg("own-msg", ownText("need_train"), true); return; }
+  const checks = [[f, own.limits.features, "14-feature file"], [own.mode === "history" ? tr : null, own.limits.change, "earlier flood map"],
+    [te, own.limits.change, "test flood map"]];
+  for (const [file, max, what] of checks) {
+    if (file && file.size > max * 1e6) {
+      setMsg("own-msg", ownText("size", { what, mb: Math.round(file.size / 1e6), max }), true);
+      return;
+    }
+  }
+  startOwn({ features: f, train: own.mode === "history" ? tr : null, test: te });
+}
+
+async function startOwn({ example, features, train, test, refresh }) {
+  clearInterval(own.timer);
+  own.example = example || null;
+  document.querySelectorAll("#own-examples .ex-card").forEach((b) => b.classList.toggle("selected", b.dataset.own === example));
+  const fd = new FormData();
+  fd.append("mode", own.mode);
+  if (example) fd.append("example", example);
+  if (refresh) fd.append("refresh", "true");
+  if (features) fd.append("features", features);
+  if (train) fd.append("train", train);
+  if (test) fd.append("test", test);
+  $("own-run").disabled = true;
+  $("own-body").classList.add("hidden");   // the previous result goes away while the new one is computed
+  setMsg("own-msg", features ? _t("Uploading the files to the local server…") : "");
+  ownProgress(0, _t(OWN_STAGES.queued));
+  let start;
+  try { start = await api("/api/own/run", { method: "POST", body: fd }); } catch (e) {
+    $("own-progress").classList.add("hidden");
+    $("own-run").disabled = false;
+    setMsg("own-msg", _tx(e.message), true);
+    return;
+  }
+  let fails = 0;
+  const poll = async () => {
+    let j;
+    try { j = await api(`/api/own/job/${start.job}`); fails = 0; } catch (e) {
+      // a busy server can miss a poll while it trains; give up only after about 30 s without an answer
+      if (++fails < 40 && !/unknown job/.test(e.message)) return;
+      clearInterval(own.timer); $("own-run").disabled = false; $("own-progress").classList.add("hidden");
+      setMsg("own-msg", _tx(e.message), true); return;
+    }
+    ownProgress(j.pct, ownStage(j));
+    if (j.state === "done" || j.state === "error") {
+      clearInterval(own.timer);
+      $("own-run").disabled = false;
+      $("own-progress").classList.add("hidden");
+      if (j.state === "error") { setMsg("own-msg", ownText(j.error_code, j.error_params, j.error), true); return; }
+      renderOwn(j.result);
+    }
+  };
+  own.timer = setInterval(poll, 800);
+  poll();
+}
+
+function ownStage(j) {
+  let s = OWN_STAGES[j.stage] ? _t(OWN_STAGES[j.stage]) : "";
+  const m = /^cnn seed (\d)$/.exec(j.stage || "");
+  if (m) s = _t("Training CNN seed {k} of 3 (U-Net ResNet-18, 30 epochs)…", { k: +m[1] + 1 });
+  if (j.state === "running" && j.elapsed_s != null) s += ` · ${_t("{s} s", { s: Math.round(j.elapsed_s) })}`;
+  return s;
+}
+
+function ownProgress(pct, text) {
+  $("own-progress").classList.remove("hidden");
+  $("own-bar").style.width = `${Math.max(2, Math.min(100, pct || 0))}%`;
+  $("own-stage").textContent = text || "";
+}
+
+function renderOwn(r) {
+  const ex = OWN_EXAMPLES.find((x) => x.name === own.example);
+  const hist = r.model?.kind === "history";
+  const label = hist ? _t("History model (trained here on the earlier flood)") : _t("Combined model, 8 areas");
+  $("own-body").classList.remove("hidden");
+  $("own-title").textContent = ex ? `${_t(ex.area)} · ${_t(ex.date)}` : _t("Your area");
+  $("own-badge").textContent = label;
+  const sc = r.scores?.ensemble;
+  $("own-big").textContent = sc ? pct(sc.capture20) : "–";
+  if (sc) $("own-say").innerHTML = _t("of the flood fell in the <b>watch zone</b>, the 20% of the area rated most at risk by the model. A random pick: 20%.");
+  else $("own-say").textContent = _t("No test flood map, so there is no score: the map shows the watch zone (white line), the 20% of land rated most at risk.");
+  $("own-im-risk").src = r.images.risk_ensemble;
+  $("own-cap-risk").textContent = `${potentialLabel("ensemble", 0.5)} · ${label}`;
+  const showImg = (fig, img, src) => { $(fig).classList.toggle("hidden", !src); if (src) $(img).src = src; };
+  showImg("own-fig-test", "own-im-test", r.images.change_test);
+  showImg("own-fig-train", "own-im-train", r.images.change_train);
+  const rows = [];
+  if (r.scores) POTENTIAL_KINDS.forEach((k) => rows.push({ model: `${potentialLabel(k, 0.5)} · ${label}`, main: k === "ensemble", ...r.scores[k] }));
+  if (r.compare?.scores) POTENTIAL_KINDS.forEach((k) => rows.push({ model: `${potentialLabel(k, 0.5)} · ${_t("Combined model, 8 areas")} (${_t("comparison")})`, ...r.compare.scores[k] }));
+  $("own-scores").replaceChildren(...(rows.length ? [table([
+    { label: "Model", render: (x) => { const s = el("span", {}, x.model); if (x.main) s.style.fontWeight = "650"; return s; } },
+    { label: "AUC", num: true, render: (x) => fmt(x.auc) },
+    { label: "AP", num: true, render: (x) => fmt(x.ap) },
+    { label: "In the watch zone (random: 20%)", num: true, render: (x) => pct(x.capture20, 1) },
+  ], rows)] : []));
+  const notes = (r.notes || []).map((n) => (typeof n === "string" ? _tx(n) : ownText(n.code, n.params, n.text)));
+  if (ex?.name === "demak_history" && r.compare) notes.push(_t("The combined model of 8 areas was trained with Demak, so its score here is not a test on an unseen area."));
+  $("own-notes").replaceChildren(...notes.map((t) => el("li", {}, t)));
+  $("own-notes").classList.toggle("hidden", !notes.length);
+  const lc = r.label_counts || {};
+  const parts = [];
+  if (hist) {
+    const ts = r.model.train_seconds || {};
+    parts.push(_t("History model: logistic regression + CNN seeds {seeds}, {ep} epochs, Ensemble 50/50; trained on {n} flooded 30 m cells of the earlier flood.", {
+      seeds: (r.model.cnn_seeds || []).join(", "), ep: r.model.epochs, n: num(lc.train?.flooded) }));
+    if (r.model.seeds_cut) parts.push(_t("Only 1 CNN seed: 3 seeds would take more than 3 minutes on this computer."));
+    if (ts.cnn) parts.push(_t("Training time: logistic regression {a} s, CNN {b} s.", { a: fmt(ts.logreg, 0), b: (ts.cnn || []).map((x) => fmt(x, 0)).join(" + ") }));
+  } else {
+    parts.push(_t("Combined model of 8 areas (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang), used as it is, without retraining."));
+  }
+  if (lc.test) parts.push(_t("Test flood map: {n} flooded 30 m cells.", { n: num(lc.test.flooded) }));
+  if (ex?.reported != null && sc) parts.unshift(_t("Reported before for this example: Ensemble AUC {a}; this run: {b}.", { a: fmt(ex.reported), b: fmt(sc.auc) }));
+  $("own-model-note").textContent = parts.join(" ");
+  const t = r.timings_s || {};
+  const tv = { a: fmt(t.validate, 1), b: fmt(t.train, 1), c: fmt(t.predict, 1), d: fmt(t.score, 1), e: fmt(t.total, 1), dev: r.device || "" };
+  $("own-times").textContent = r.cached ? _t("Saved result (computed earlier on this computer).") : hist
+    ? _t("Time: checking {a} s · training {b} s · map {c} s · scoring {d} s · total {e} s ({dev}).", tv)
+    : _t("Time: checking {a} s · map {c} s · scoring {d} s · total {e} s ({dev}).", tv);
+  if (r.cached && own.example) {
+    const b = el("button", { class: "small", type: "button" }, _t("Run again (no cache)"));
+    b.onclick = () => startOwn({ example: own.example, refresh: true });
+    $("own-times").appendChild(document.createTextNode(" "));
+    $("own-times").appendChild(b);
+  }
+  setMsg("own-msg", "");
+}
+
 // ------------------------------------------------------------------ boot
 async function boot() {
   await loadI18n();
@@ -1502,6 +1722,7 @@ async function boot() {
   $("all-btn").onclick = onCompareAll;
   setupUpload();
   setupRegions();
+  setupOwn();
   renderMoreData();
   applyTerms();
 }
