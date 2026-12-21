@@ -41,13 +41,8 @@ IND = REPO / "outputs" / "indonesia" / "demak_2024"
 REG = REPO / "outputs" / "regions" / "cirebon"
 DREG = REPO / "data" / "regions" / "cirebon"
 
-BLUE = np.array([0x2F, 0x65, 0xA3], np.float32)
-BRICK = np.array([0xC8, 0x55, 0x3D], np.float32)
-RECEDED = np.array([0xED, 0xA1, 0x00], np.float32)     # the case studies' receded colour (--receded)
-DRY = np.array([0xF2, 0xEF, 0xE6], np.float32)         # the case studies' dry colour (--dry)
-NODATA = np.array([0x9E, 0x9E, 0x9E], np.float32)
-DIM = 0.25
-BLUE_DIM = (DIM * BLUE + (1 - DIM) * DRY).round()       # #2F65A3 at 25% opacity over the dry colour
+# colours and the three tab maps live in app.render (shared with the website's "Before + during the flood" mode)
+from app.render import BLUE_DIM, WA_DIM as DIM, flat_water as flat, new_flood_map as new_map, receded_overlay  # noqa: E402,F401
 
 VIEWS = [
     {"sample": "demak_2024_09feb_s1_crop.tif", "event": "demak_2024", "phase": "during", "change": "change_wave1",
@@ -103,32 +98,6 @@ def cirebon_change(before: np.ndarray, during: np.ndarray) -> np.ndarray:
     terrain, names, _ = rg.validate_terrain(DREG / "cirebon_terrain30m.tif")
     hand10 = rg.upsample(np.nan_to_num(terrain[names.index("hand")], nan=0.0, neginf=0.0, posinf=0.0))
     return change_from_masks(before, during, permanent, hand10)
-
-
-def flat(mask: np.ndarray) -> np.ndarray:
-    """All water one blue, dry cream, NoData grey."""
-    rgb = np.empty(mask.shape + (3,), np.float32)
-    rgb[:] = DRY
-    rgb[mask == 1] = BLUE
-    rgb[mask == MASK_NODATA] = NODATA
-    return rgb.astype(np.uint8)
-
-
-def new_map(change: np.ndarray) -> np.ndarray:
-    """Already water / sea in dim blue, new flood water in brick; receded drawn as dry (it has its own overlay)."""
-    rgb = np.empty(change.shape + (3,), np.float32)
-    rgb[:] = DRY
-    rgb[change == 1] = BLUE_DIM
-    rgb[change == 2] = BRICK
-    rgb[change == MASK_NODATA] = NODATA
-    return rgb.astype(np.uint8)
-
-
-def receded_overlay(change: np.ndarray) -> np.ndarray:
-    rgba = np.zeros(change.shape + (4,), np.uint8)
-    rgba[change == 3, :3] = RECEDED.astype(np.uint8)
-    rgba[change == 3, 3] = 255
-    return rgba
 
 
 def build(v: dict) -> dict:

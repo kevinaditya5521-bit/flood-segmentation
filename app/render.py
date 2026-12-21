@@ -162,3 +162,42 @@ def flood_map(flood: np.ndarray, already: np.ndarray | None = None, removed: np.
     rgb[flood == 1] = hex_rgb(CHANGE_COLORS[2])
     rgb[flood == MASK_NODATA] = hex_rgb(NODATA_COLOR)
     return rgb
+
+
+# --------------------------------------------------------------------------- whole-area tabs (Real floods / radar pair)
+# Before / During / New flood water maps of the "Real floods" card (scripts/make_whole_area_views.py) and the
+# "Before + during the flood" upload mode: one water blue, new flood water brick, receded as an RGBA overlay.
+
+WA_BLUE = np.array([0x2F, 0x65, 0xA3], np.float32)
+WA_BRICK = np.array([0xC8, 0x55, 0x3D], np.float32)
+WA_RECEDED = np.array([0xED, 0xA1, 0x00], np.float32)     # the case studies' receded colour (--receded)
+WA_DRY = np.array([0xF2, 0xEF, 0xE6], np.float32)         # the case studies' dry colour (--dry)
+WA_NODATA = np.array([0x9E, 0x9E, 0x9E], np.float32)
+WA_DIM = 0.25
+BLUE_DIM = (WA_DIM * WA_BLUE + (1 - WA_DIM) * WA_DRY).round()       # #2F65A3 at 25% opacity over the dry colour
+
+
+def flat_water(mask: np.ndarray) -> np.ndarray:
+    """All water one blue, dry cream, NoData grey."""
+    rgb = np.empty(mask.shape + (3,), np.float32)
+    rgb[:] = WA_DRY
+    rgb[mask == 1] = WA_BLUE
+    rgb[mask == MASK_NODATA] = WA_NODATA
+    return rgb.astype(np.uint8)
+
+
+def new_flood_map(change: np.ndarray) -> np.ndarray:
+    """Already water / sea in dim blue, new flood water in brick; receded drawn as dry (it has its own overlay)."""
+    rgb = np.empty(change.shape + (3,), np.float32)
+    rgb[:] = WA_DRY
+    rgb[change == 1] = BLUE_DIM
+    rgb[change == 2] = WA_BRICK
+    rgb[change == MASK_NODATA] = WA_NODATA
+    return rgb.astype(np.uint8)
+
+
+def receded_overlay(change: np.ndarray) -> np.ndarray:
+    rgba = np.zeros(change.shape + (4,), np.uint8)
+    rgba[change == 3, :3] = WA_RECEDED.astype(np.uint8)
+    rgba[change == 3, 3] = 255
+    return rgba

@@ -1360,11 +1360,48 @@ const wa = { byFile: {}, cur: null, view: "new", receded: false };
 const evDayLong = (iso) => `${dayLabel(iso)} ${iso.slice(0, 4)}`;
 const sideKm = (a) => `${num(a[0], 0)} × ${num(a[1], 0)} km`;
 
-function waLegend(v) {
+function waLegend(v, st = wa) {
   const c = v.colors || {};
-  const items = wa.view === "new" ? [[c.new, "flood water"]] : [[c.water, "water"]];
-  if (wa.view === "new" && wa.receded) items.push([c.receded, "receded water: wet before, dry during (not counted as flood)"]);
+  const items = st.view === "new" ? [[c.new, "flood water"]] : [[c.water, "water"]];
+  if (st.view === "new" && st.receded) items.push([c.receded, "receded water: wet before, dry during (not counted as flood)"]);
   return items;
+}
+
+// One "Real floods" card: p = id prefix ("wa" for the card in Real floods, "pw" for its copy in the radar-pair
+// mode), st = {cur, view, receded}, head = {area, titles: {before, during, new}}.
+function renderWaCard(p, st, head) {
+  const v = st.cur;
+  const q = (id) => $(`${p}-${id}`);
+  const isNew = st.view === "new";
+  q("area").textContent = head.area;
+  q("title").textContent = head.titles[st.view];
+  const big = { before: v.before_water_km2, during: v.all_water_km2, new: v.new_flood_km2 }[st.view];
+  q("big").textContent = km2(big, 0);
+  q("big").classList.toggle("accent", isNew);
+  q("big-lab").textContent = "";
+  const small = [[_t("before"), v.before_water_km2], [_t("during"), v.all_water_km2], [_t("new flood water"), v.new_flood_km2]]
+    .filter((_, i) => WA_TABS[i] !== st.view).map(([t, k]) => `${t}: ${km2(k, 0)}`);
+  if (isNew && st.receded) small.push(`${_t("receded water")}: ${km2(v.receded_km2, 1)}`);
+  q("small").textContent = small.join(" · ");
+  const radar = st.view === "before" ? (v.images.radar_before || v.images.radar) : v.images.radar;
+  q("a").classList.toggle("hidden", !radar);
+  if (radar) q("a").src = radar;
+  q("b").src = v.images[st.view];
+  q("c").src = v.images.receded;
+  q("c").classList.toggle("hidden", !(isNew && st.receded));
+  q("rec-wrap").classList.toggle("hidden", !isNew);
+  q("rec").checked = st.receded;
+  q("tag").textContent = { before: _t("before the flood"), during: _t("all water"), new: _t("new flood water") }[st.view];
+  q("say").textContent = {
+    before: _t("Water that was already there before the flood: sea, rivers, fish ponds, wet rice fields."),
+    during: _t("All water during the flood, including water that was already there."),
+    new: _t("Places that were dry and then flooded. This is the flood's extent."),
+  }[st.view];
+  document.querySelectorAll(`#${p}-tabs button`).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === st.view)));
+  q("legend").replaceChildren(...waLegend(v, st).map(([c, t]) => {
+    const li = el("li"); const i = el("i"); i.style.background = c; i.style.border = "1px solid var(--grid)";
+    li.appendChild(i); li.appendChild(document.createTextNode(_t(t))); return li;
+  }));
 }
 
 function renderWhole() {
@@ -1372,38 +1409,12 @@ function renderWhole() {
   if (!v) return;
   const x = UP_EXAMPLES.find((e) => e.file === v.sample) || {};
   const date = _t(x.date), before = evDayLong(v.before_date);
-  const isNew = wa.view === "new";
-  $("wa-area").textContent = _t(x.area);
-  $("wa-title").textContent = { before: `${_t(x.short)} · ${before}`, during: `${_t(x.short)} · ${date}`, new: `${_t(x.short)} · ${before} → ${date}` }[wa.view];
+  renderWaCard("wa", wa, { area: _t(x.area), titles: { before: `${_t(x.short)} · ${before}`, during: `${_t(x.short)} · ${date}`,
+    new: `${_t(x.short)} · ${before} → ${date}` } });
   $("wa-meta").textContent = _t("Whole box {size} ({w} × {h} px at 10 m). Before: {before}; during: {date}.",
     { size: sideKm(v.box_km), w: v.box_px[1], h: v.box_px[0], before, date }) +
     (v.region_note === "wave1_is_training" ? " " + _t("Demak's 9 Feb flood (wave 1) is what the flood potential model learned from, so \"See flood potential\" opens the next flood in the same box, 16 Mar 2024.") : "");
-  const big = { before: v.before_water_km2, during: v.all_water_km2, new: v.new_flood_km2 }[wa.view];
-  $("wa-big").textContent = km2(big, 0);
-  $("wa-big").classList.toggle("accent", isNew);
-  $("wa-big-lab").textContent = "";
-  const small = [[_t("before"), v.before_water_km2], [_t("during"), v.all_water_km2], [_t("new flood water"), v.new_flood_km2]]
-    .filter((_, i) => WA_TABS[i] !== wa.view).map(([t, k]) => `${t}: ${km2(k, 0)}`);
-  if (isNew && wa.receded) small.push(`${_t("receded water")}: ${km2(v.receded_km2, 1)}`);
-  $("wa-small").textContent = small.join(" · ");
-  $("wa-a").src = wa.view === "before" ? (v.images.radar_before || v.images.radar) : v.images.radar;
-  $("wa-b").src = v.images[wa.view];
-  $("wa-c").src = v.images.receded;
-  $("wa-c").classList.toggle("hidden", !(isNew && wa.receded));
-  $("wa-rec-wrap").classList.toggle("hidden", !isNew);
-  $("wa-rec").checked = wa.receded;
-  $("wa-tag").textContent = { before: _t("before the flood"), during: _t("all water"), new: _t("new flood water") }[wa.view];
-  $("wa-say").textContent = {
-    before: _t("Water that was already there before the flood: sea, rivers, fish ponds, wet rice fields."),
-    during: _t("All water during the flood, including water that was already there."),
-    new: _t("Places that were dry and then flooded. This is the flood's extent."),
-  }[wa.view];
-  document.querySelectorAll("#wa-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === wa.view)));
   document.querySelectorAll("#wa-pills button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.file === v.sample)));
-  $("wa-legend").replaceChildren(...waLegend(v).map(([c, t]) => {
-    const li = el("li"); const i = el("i"); i.style.background = c; i.style.border = "1px solid var(--grid)";
-    li.appendChild(i); li.appendChild(document.createTextNode(_t(t))); return li;
-  }));
 }
 
 async function openRegion(name) {
@@ -1499,6 +1510,18 @@ const OWN_ERRORS = {
   grids: "the two flood water maps are on different grids; export both from the same area",
   no_flood_train: "earlier flood map: no 30 m cell is flooded (at least half new flood water), so there is nothing to learn from",
   need_train: "'Has a flood history' needs the earlier flood map (the answer key the model learns from)",
+  same_event: "The flood used to score the guess must differ from the flood the model learns from.",
+  s1_bands: "{what}: {n} bands, expected 2 (VV, VH in dB)",
+  no_crs_any: "{what}: the file has no CRS",
+  s1_db: "{what}: VH has a median of {median}; expected decibels (about -30 to 0 dB)",
+  pair_crs: "the two scenes have different CRS ({a} and {b})",
+  pair_res: "the two scenes have different pixel sizes; export both at 10 m on the same grid",
+  pair_area: "the two scenes cover different areas (edges differ by up to {px} pixels; at most 1 is allowed)",
+  title_missing: "give the event a title, e.g. 'Demak flood wave 1 · Feb 2024'",
+  title_long: "the title is longer than {max} characters",
+  date_missing: "the {which} date is missing",
+  date_order: "the date before the flood must be earlier than the flood date",
+  no_aux: "No prepared area covers these scenes, so JRC permanent water and the HAND filter were not applied: water that is always there may count as new, and so may hill shadow.",
   unnamed: "The bands have no names, so they were read in the expected order ({names}).",
   resampled: "The 14-feature file was resampled (bilinear) onto the flood map's 30 m grid.",
   clip: "{share}% of the cells have {feat} outside the training range ({lo}–{hi}); it was clipped, so treat the map with extra caution.",
@@ -1506,18 +1529,20 @@ const OWN_ERRORS = {
 };
 // the file names inside the messages (translated when shown, after the language file has loaded)
 const ownWhat = (w) => ({ "14-feature file": _t("14-feature file"), "earlier flood map": _t("earlier flood map"),
-  "test flood map": _t("test flood map"), "flood water map": _t("flood water map") }[w] || w);
+  "test flood map": _t("test flood map"), "flood water map": _t("flood water map"), "radar before": _t("radar before"),
+  "radar during": _t("radar during"), before: _t("before"), during: _t("during") }[w] || w);
 const OWN_STAGES = {
   queued: "Waiting…", waiting: "Waiting for the GPU (another job is running)…", validate: "Checking the files…",
   logreg: "Training the logistic regression…", predict: "Making the flood-potential map…", score: "Scoring against the flood map…",
 };
-const own = { mode: "new", example: null, limits: { features: 200, change: 300 }, timer: null };
+const own = { mode: "new", example: null, limits: { features: 200, change: 300 }, timer: null, features: [], fbounds: null };
 
 function ownText(code, params, fallback) {
   const tpl = OWN_ERRORS[code];
   if (!tpl) return _tx(fallback);
   const p = { ...(params || {}) };
   if (p.what) p.what = ownWhat(p.what);
+  if (p.which) p.which = ownWhat(p.which);
   if (p.want === "30 m" || p.want === "10 m") p.want = dec(p.want);
   return _t(tpl, p);
 }
@@ -1527,8 +1552,8 @@ function setOwnMode(mode) {
   document.querySelectorAll("#own-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
   document.querySelectorAll("#own .own-mode").forEach((p) => p.classList.toggle("hidden", p.dataset.mode !== mode));
   $("own-row-train").classList.toggle("hidden", mode !== "history");
-  $("own-lab-test").textContent = mode === "history" ? _t("Later flood map to test against (optional)") : _t("Flood map to test against (optional)");
   document.querySelectorAll("#own-examples .ex-card").forEach((c) => c.classList.toggle("dim", c.dataset.mode !== mode));
+  checkOwnSame();
 }
 
 async function setupOwn() {
@@ -1542,6 +1567,8 @@ async function setupOwn() {
     return;
   }
   own.limits = info.limits_mb || own.limits;
+  own.features = info.features || [];
+  setupOwnPickers();
   const by = Object.fromEntries(info.examples.map((x) => [x.name, x]));
   $("own-examples").replaceChildren(...OWN_EXAMPLES.filter((x) => by[x.name]?.available).map((x) => {
     const c = pickCard({ kicker: _t(x.kicker), title: `${_t(x.area)} · ${_t(x.date)}`, story: _t(x.story), tone: "brick",
@@ -1559,10 +1586,15 @@ async function setupOwn() {
 }
 
 function startOwnUpload() {
-  const f = $("own-features").files[0], tr = $("own-train").files[0], te = $("own-test").files[0];
-  if (!f) { setMsg("own-msg", _t("Choose the 14-feature file first."), true); return; }
-  if (own.mode === "history" && !tr) { setMsg("own-msg", ownText("need_train"), true); return; }
-  const checks = [[f, own.limits.features, "14-feature file"], [own.mode === "history" ? tr : null, own.limits.change, "earlier flood map"],
+  const srcF = $("own-features-src").value, srcTr = $("own-train-src").value, srcTe = $("own-test-src").value;
+  const f = srcF === "upload" ? $("own-features").files[0] : null;
+  const hist = own.mode === "history";
+  const tr = hist && srcTr === "upload" ? $("own-train").files[0] : null, te = srcTe === "upload" ? $("own-test").files[0] : null;
+  const trainEvent = hist && srcTr !== "upload" ? srcTr : "", testEvent = srcTe !== "upload" ? srcTe : "";
+  if (srcF === "upload" && !f) { setMsg("own-msg", _t("Choose the 14-feature file first."), true); return; }
+  if (hist && !tr && !trainEvent) { setMsg("own-msg", ownText("need_train"), true); return; }
+  if (hist && trainEvent && trainEvent === testEvent) { setMsg("own-msg", ownText("same_event"), true); return; }
+  const checks = [[f, own.limits.features, "14-feature file"], [tr, own.limits.change, "earlier flood map"],
     [te, own.limits.change, "test flood map"]];
   for (const [file, max, what] of checks) {
     if (file && file.size > max * 1e6) {
@@ -1570,10 +1602,103 @@ function startOwnUpload() {
       return;
     }
   }
-  startOwn({ features: f, train: own.mode === "history" ? tr : null, test: te });
+  startOwn({ features: f, featuresExample: srcF !== "upload" ? srcF : "", train: tr, test: te, trainEvent, testEvent });
 }
 
-async function startOwn({ example, features, train, test, refresh }) {
+// ---- pickers: the 14-feature file (upload or an example stack) and flood events from the event list
+function setupOwnPickers() {
+  const fs = $("own-features-src");
+  fs.replaceChildren(el("option", { value: "upload" }, _t("Upload a file…")),
+    ...own.features.map((f) => el("option", { value: f.name }, _t(f.label))));
+  fs.onchange = () => { $("own-features").classList.toggle("hidden", fs.value !== "upload"); ownFeatureBounds(); };
+  $("own-features").onchange = () => ownFeatureBounds();
+  ["own-train-src", "own-test-src"].forEach((id) => {
+    $(id).onchange = () => {
+      $(id.replace("-src", "")).classList.toggle("hidden", $(id).value !== "upload");
+      checkOwnSame();
+    };
+  });
+  fs.onchange();
+}
+
+async function ownFeatureBounds() {
+  const v = $("own-features-src").value;
+  if (v !== "upload") {
+    const f = own.features.find((x) => x.name === v);
+    own.fbounds = f ? { bounds: f.bounds, res: f.res_deg } : null;
+  } else {
+    const file = $("own-features").files[0];
+    own.fbounds = null;
+    if (file) { try { own.fbounds = await tiffBounds(file); } catch { own.fbounds = null; } }
+  }
+  fillEventPickers();
+}
+
+// same area within one cell of the 14-feature file (src/events.py matches)
+const sameArea = (a, b, cell) => a && b && a.every((x, i) => Math.abs(x - b[i]) <= cell + 1e-9);
+
+function fillEventPickers() {
+  const evs = eventsState.list || [];
+  const fb = own.fbounds;
+  const opts = (withNone, keep) => {
+    const out = [];
+    if (withNone) out.push(el("option", { value: "" }, _t("— none —")));
+    evs.forEach((e) => {
+      const ok = !fb || sameArea(e.bounds, fb.bounds, fb.res);
+      const o = el("option", { value: e.id }, `${_tx(e.title)}${ok ? "" : ` (${_t("different area")})`}`);
+      if (!ok) o.disabled = true;
+      out.push(o);
+    });
+    out.push(el("option", { value: "upload" }, _t("or upload a file…")));
+    return out;
+  };
+  [["own-train-src", false], ["own-test-src", true]].forEach(([id, none]) => {
+    const sel = $(id), prev = sel.value;
+    sel.replaceChildren(...opts(none));
+    const still = [...sel.options].find((o) => o.value === prev && !o.disabled);
+    if (still) sel.value = prev;
+    else sel.value = [...sel.options].find((o) => !o.disabled && (none || o.value !== ""))?.value || "upload";
+    $(id.replace("-src", "")).classList.toggle("hidden", sel.value !== "upload");
+  });
+  checkOwnSame();
+}
+
+function checkOwnSame() {
+  if (!$("own-same")) return;
+  const tr = $("own-train-src")?.value, te = $("own-test-src")?.value;
+  const same = own.mode === "history" && tr && tr !== "upload" && tr === te;
+  $("own-same").textContent = same ? ownText("same_event") : "";
+  $("own-same").classList.toggle("hidden", !same);
+}
+
+// bounds [W, S, E, N] and pixel size of a GeoTIFF, from its tags (ModelPixelScale + ModelTiepoint), read in the browser
+async function tiffBounds(file) {
+  const buf = async (o, n) => new DataView(await file.slice(o, o + n).arrayBuffer());
+  const h = await buf(0, 16);
+  const le = h.getUint16(0) === 0x4949;
+  const big = h.getUint16(2, le) === 43;
+  const ifd = big ? Number(h.getBigUint64(8, le)) : h.getUint32(4, le);
+  const cnt = big ? Number((await buf(ifd, 8)).getBigUint64(0, le)) : (await buf(ifd, 2)).getUint16(0, le);
+  const esz = big ? 20 : 12, base = ifd + (big ? 8 : 2);
+  const d = await buf(base, cnt * esz);
+  const tags = {};
+  for (let i = 0; i < cnt; i++) {
+    const o = i * esz, tag = d.getUint16(o, le), type = d.getUint16(o + 2, le);
+    const n = big ? Number(d.getBigUint64(o + 4, le)) : d.getUint32(o + 4, le);
+    const vo = o + (big ? 12 : 8);
+    if (tag === 256 || tag === 257) tags[tag] = type === 3 ? d.getUint16(vo, le) : d.getUint32(vo, le);
+    if (tag === 33550 || tag === 33922) {
+      const off = big ? Number(d.getBigUint64(vo, le)) : d.getUint32(vo, le);
+      const v = await buf(off, 8 * n);
+      tags[tag] = Array.from({ length: n }, (_, k) => v.getFloat64(8 * k, le));
+    }
+  }
+  const [sx, sy] = tags[33550], tp = tags[33922], w = tags[256], hgt = tags[257];
+  const west = tp[3] - tp[0] * sx, north = tp[4] + tp[1] * sy;
+  return { bounds: [west, north - hgt * sy, west + w * sx, north], res: sx };
+}
+
+async function startOwn({ example, features, train, test, refresh, featuresExample, trainEvent, testEvent }) {
   clearInterval(own.timer);
   own.example = example || null;
   document.querySelectorAll("#own-examples .ex-card").forEach((b) => b.classList.toggle("selected", b.dataset.own === example));
@@ -1584,6 +1709,9 @@ async function startOwn({ example, features, train, test, refresh }) {
   if (features) fd.append("features", features);
   if (train) fd.append("train", train);
   if (test) fd.append("test", test);
+  if (featuresExample) fd.append("features_example", featuresExample);
+  if (trainEvent) fd.append("train_event", trainEvent);
+  if (testEvent) fd.append("test_event", testEvent);
   $("own-run").disabled = true;
   $("own-body").classList.add("hidden");   // the previous result goes away while the new one is computed
   setMsg("own-msg", features ? _t("Uploading the files to the local server…") : "");
@@ -1595,26 +1723,33 @@ async function startOwn({ example, features, train, test, refresh }) {
     setMsg("own-msg", _tx(e.message), true);
     return;
   }
-  let fails = 0;
+  own.timer = pollJob(start.job, {
+    progress: (j) => ownProgress(j.pct, ownStage(j)),
+    end: () => { $("own-run").disabled = false; $("own-progress").classList.add("hidden"); },
+    error: (text) => setMsg("own-msg", text, true),
+    done: (r) => renderOwn(r),
+  });
+}
+
+// poll a background job (/api/own/job/<id>) until it is done; a busy server may miss a few polls
+function pollJob(id, { progress, end, error, done }) {
+  let fails = 0, timer = null;
   const poll = async () => {
     let j;
-    try { j = await api(`/api/own/job/${start.job}`); fails = 0; } catch (e) {
-      // a busy server can miss a poll while it trains; give up only after about 30 s without an answer
-      if (++fails < 40 && !/unknown job/.test(e.message)) return;
-      clearInterval(own.timer); $("own-run").disabled = false; $("own-progress").classList.add("hidden");
-      setMsg("own-msg", _tx(e.message), true); return;
+    try { j = await api(`/api/own/job/${id}`); fails = 0; } catch (e) {
+      if (++fails < 40 && !/unknown job/.test(e.message)) return;   // about 30 s without an answer
+      clearInterval(timer); end(); error(_tx(e.message)); return;
     }
-    ownProgress(j.pct, ownStage(j));
+    progress(j);
     if (j.state === "done" || j.state === "error") {
-      clearInterval(own.timer);
-      $("own-run").disabled = false;
-      $("own-progress").classList.add("hidden");
-      if (j.state === "error") { setMsg("own-msg", ownText(j.error_code, j.error_params, j.error), true); return; }
-      renderOwn(j.result);
+      clearInterval(timer);
+      end();
+      if (j.state === "error") error(ownText(j.error_code, j.error_params, j.error)); else done(j.result);
     }
   };
-  own.timer = setInterval(poll, 800);
+  timer = setInterval(poll, 800);
   poll();
+  return timer;
 }
 
 function ownStage(j) {
@@ -1688,6 +1823,172 @@ function renderOwn(r) {
   setMsg("own-msg", "");
 }
 
+// ------------------------------------------------------------------ flood events (/api/events, src/events.py)
+const eventsState = { list: [], view: null, wa: {} };
+const PAIR_STAGES = { queued: "Waiting…", waiting: "Waiting for the GPU (another job is running)…", validate: "Checking the files…",
+  water_before: "Mapping water before the flood (E1, 3 seeds)…", water_during: "Mapping water during the flood (E1, 3 seeds)…",
+  change: "Making the change map…" };
+
+const pw = { cur: null, view: "new", receded: false, head: null };
+
+// a copy of the "Real floods" card for the radar-pair results (ids wa-* -> pw-*); the technical details stay behind
+function makePairCard() {
+  const card = $("wa-result").cloneNode(true);
+  card.id = "pw-result";
+  card.querySelector("#cs-details")?.remove();
+  card.querySelector("#wa-go")?.remove();
+  card.querySelectorAll("[id]").forEach((e) => { if (e.id.startsWith("wa-")) e.id = `pw-${e.id.slice(3)}`; });
+  $("pair-wa").replaceChildren(card);
+  bindCompare("pw-view", "pw-slider");
+  document.querySelectorAll("#pw-tabs button").forEach((b) => { b.onclick = () => { pw.view = b.dataset.v; renderWaCard("pw", pw, pw.head); }; });
+  $("pw-rec").onchange = () => { pw.receded = $("pw-rec").checked; renderWaCard("pw", pw, pw.head); };
+}
+
+async function setupPair() {
+  document.querySelectorAll("#up-modes button").forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll("#up-modes button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      $("up-single").classList.toggle("hidden", b.dataset.mode !== "single");
+      $("up-pair").classList.toggle("hidden", b.dataset.mode !== "pair");
+    };
+  });
+  makePairCard();
+  $("pair-run").onclick = startPair;
+  $("pair-save").onclick = savePair;
+  // ready-made: the three "Real floods" cards (assets/whole_area.json), shown at once
+  const list = await fetch("assets/whole_area.json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  eventsState.wa = Object.fromEntries(list.map((v) => [v.sample, v]));
+  $("pair-pills").replaceChildren(...UP_EXAMPLES.filter((x) => eventsState.wa[x.file]).map((x) => {
+    const b = el("button", { type: "button", role: "tab", "data-file": x.file, "aria-selected": "false" }, _t(x.pill));
+    b.onclick = () => showReady(x.file);
+    return b;
+  }));
+  loadEvents();
+}
+
+// a "Real floods" card shown as it is (no processing)
+function showReady(file, title) {
+  const v = eventsState.wa[file], x = UP_EXAMPLES.find((e) => e.file === file) || {};
+  if (!v) return;
+  const before = evDayLong(v.before_date), date = _t(x.date);
+  renderPair({ title: title || null, view: v, before_date: v.before_date, during_date: v.date }, {
+    ready: true, head: { area: title ? _tx(title) : _t(x.area),
+      titles: { before: `${_t(x.short)} · ${before}`, during: `${_t(x.short)} · ${date}`, new: `${_t(x.short)} · ${before} → ${date}` } } });
+  document.querySelectorAll("#pair-pills button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.file === file)));
+}
+
+function startPair() {
+  const title = $("pair-title").value.trim(), bd = $("pair-before-date").value, dd = $("pair-during-date").value;
+  const b = $("pair-before").files[0], d = $("pair-during").files[0];
+  if (!title) { setMsg("pair-msg", ownText("title_missing"), true); return; }
+  if (!bd || !dd) { setMsg("pair-msg", ownText("date_missing", { which: !bd ? "before" : "during" }), true); return; }
+  if (bd >= dd) { setMsg("pair-msg", ownText("date_order"), true); return; }
+  if (!b || !d) { setMsg("pair-msg", _t("Choose both radar scenes (before and during the flood)."), true); return; }
+  const fd = new FormData();
+  fd.append("title", title); fd.append("before_date", bd); fd.append("during_date", dd);
+  fd.append("before", b); fd.append("during", d);
+  $("pair-run").disabled = true;
+  $("pair-body").classList.add("hidden");
+  setMsg("pair-msg", _t("Uploading the files to the local server…"));
+  pairProgress(0, _t(PAIR_STAGES.queued));
+  api("/api/pair/run", { method: "POST", body: fd }).then((start) => {
+    setMsg("pair-msg", "");
+    pollJob(start.job, {
+      progress: (j) => pairProgress(j.pct, (PAIR_STAGES[j.stage] ? _t(PAIR_STAGES[j.stage]) : "") +
+        (j.state === "running" && j.elapsed_s != null ? ` · ${_t("{s} s", { s: Math.round(j.elapsed_s) })}` : "")),
+      end: () => { $("pair-run").disabled = false; $("pair-progress").classList.add("hidden"); },
+      error: (text) => setMsg("pair-msg", text, true),
+      done: (r) => renderPair(r, { pending: r.pending }),
+    });
+  }).catch((e) => { $("pair-run").disabled = false; $("pair-progress").classList.add("hidden"); setMsg("pair-msg", _tx(e.message), true); });
+}
+
+function pairProgress(pct, text) {
+  $("pair-progress").classList.remove("hidden");
+  $("pair-bar").style.width = `${Math.max(2, Math.min(100, pct || 0))}%`;
+  $("pair-stage").textContent = text || "";
+}
+
+function renderPair(r, { pending, builtin, saved, ready, head } = {}) {
+  $("pair-body").classList.remove("hidden");
+  const title = r.title ? _tx(r.title) : "";
+  const b = r.before_date ? evDayLong(r.before_date) : "", d = r.during_date ? evDayLong(r.during_date) : "";
+  pw.cur = r.view;
+  pw.view = "new";
+  pw.receded = false;
+  pw.head = head || { area: title, titles: { before: b, during: d, new: `${b} → ${d}` } };
+  renderWaCard("pw", pw, pw.head);
+  const notes = (r.notes || []).map((n) => (typeof n === "string" ? _tx(n) : ownText(n.code, n.params, n.text)));
+  if (ready) notes.unshift(_t("Result computed already; upload your own files to run the model."));
+  if (!r.view?.images?.radar) notes.push(_t("No radar picture is kept for this event, so the slider shows the map only."));
+  $("pair-notes").replaceChildren(...notes.map((t) => el("li", {}, t)));
+  $("pair-notes").classList.toggle("hidden", !notes.length);
+  const a = r.areas || {};
+  const parts = [ready ? _t("Built-in event") : builtin ? _t("Built-in event") : saved ? _t("Saved event") : _t("New result (not saved yet)")];
+  if (r.permanent_water) parts.push(_t("Permanent water: {src}.", { src: r.permanent_water }));
+  if (r.hand_filter && a.removed_by_hand_km2 != null) parts.push(_t("HAND filter (> 15 m) removed {km} of new water.", { km: km2(a.removed_by_hand_km2 || 0, 2) }));
+  const t = r.timings_s;
+  if (t) parts.push(_t("Time: checking {a} s · water before {b} s · water during {c} s · change map {d} s · total {e} s ({dev}).", {
+    a: fmt(t.validate, 1), b: fmt(t.water_before, 1), c: fmt(t.water_during, 1), d: fmt(t.change, 1), e: fmt(t.total, 1), dev: r.device || "" }));
+  parts[0] = `${parts[0]}.`;
+  $("pair-meta").textContent = parts.join(" ");
+  $("pair-save").classList.toggle("hidden", !pending);
+  $("pair-save").disabled = false;
+  $("pair-save").dataset.pending = pending || "";
+  setMsg("pair-saved", "");
+  if (!ready) document.querySelectorAll("#pair-pills button").forEach((x) => x.setAttribute("aria-selected", "false"));
+  eventsState.view = r;
+}
+
+async function savePair() {
+  const r = eventsState.view;
+  if (!r || !$("pair-save").dataset.pending) return;
+  $("pair-save").disabled = true;
+  try {
+    const e = await api("/api/events/save", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pending: $("pair-save").dataset.pending, title: r.title, before_date: r.before_date, during_date: r.during_date }) });
+    $("pair-save").classList.add("hidden");
+    setMsg("pair-saved", _t("Saved to the event list: you can now pick it in Flood-prone areas."));
+    await loadEvents(e.id);
+  } catch (err) { $("pair-save").disabled = false; setMsg("pair-saved", _tx(err.message), true); }
+}
+
+async function viewEvent(id) {
+  try {
+    const r = await api(`/api/events/${encodeURIComponent(id)}/view`);
+    document.querySelector('#up-modes [data-mode="pair"]').click();
+    if (r.wa_sample && eventsState.wa?.[r.wa_sample]) showReady(r.wa_sample, r.title);
+    else renderPair(r, { builtin: r.builtin, saved: !r.builtin });
+    $("pair-body").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { setMsg("events-msg", _tx(e.message), true); }
+}
+
+async function loadEvents(highlight) {
+  try { eventsState.list = await api("/api/events"); } catch { eventsState.list = []; setMsg("events-msg", _t("model server offline: start python -m app.server to test your own area"), true); }
+  const rows = eventsState.list;
+  $("events-list").replaceChildren(rows.length ? table([
+    { label: "Event", render: (e) => { const s = el("span", {}, _tx(e.title)); if (e.id === highlight) s.style.fontWeight = "650"; return s; } },
+    { label: "Dates", render: (e) => `${e.before_date} → ${e.during_date}` },
+    { label: "New flood water", num: true, render: (e) => km2(e.areas?.new_km2, 1) },
+    { label: "", render: (e) => {
+      const box = el("span", { class: "ev-actions" });
+      const v = el("button", { class: "small", type: "button" }, _t("View map"));
+      v.onclick = () => viewEvent(e.id);
+      box.appendChild(v);
+      if (!e.builtin) {
+        const d = el("button", { class: "small danger", type: "button" }, _t("Delete"));
+        d.onclick = async () => {
+          if (!confirm(_t("Delete the event \"{t}\"? This can't be undone.", { t: e.title }))) return;
+          try { await api(`/api/events/${encodeURIComponent(e.id)}`, { method: "DELETE" }); await loadEvents(); } catch (err) { setMsg("events-msg", _tx(err.message), true); }
+        };
+        box.appendChild(d);
+      } else box.appendChild(el("span", { class: "note" }, _t("built-in")));
+      return box;
+    } },
+  ], rows) : el("p", { class: "note" }, _t("No events yet.")));
+  if ($("own-train-src")) fillEventPickers();
+}
+
 // ------------------------------------------------------------------ boot
 async function boot() {
   await loadI18n();
@@ -1722,6 +2023,7 @@ async function boot() {
   $("all-btn").onclick = onCompareAll;
   setupUpload();
   setupRegions();
+  setupPair();
   setupOwn();
   renderMoreData();
   applyTerms();

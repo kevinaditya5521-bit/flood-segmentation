@@ -1410,3 +1410,68 @@ compared with the ones already reported.
 - The examples' change maps mark JRC permanent water as class 1 even where it was dry, so their labels equal the
   website's. The user's own maps are taken as they are.
 - Example results are cached in `outputs/own_area/examples/` with a "Run again (no cache)" button.
+
+## Phase 14: flood event list ("Daftar kejadian banjir", website)
+
+The event list links Water detection to Flood-prone areas: a flood event is an E1 change map (0 dry, 1 water already
+there, 2 new flood water, 3 receded) with a title and its two radar dates. Code: `src/events.py`, `/api/events*` and
+`/api/pair/run` in `app/server.py`. It reuses the checks, the 30 m label rule and both paths of Phase 13
+(`src/own_area.py`) and the region pipeline's JRC and HAND rules (`src/region.py`). Nothing was retrained.
+
+**Water detection, "Before + during the flood".**
+- The user gives a title, the two dates and two Sentinel-1 scenes.
+- Checks:
+  - 2 bands (VV, VH);
+  - values that look like dB (median VH between −60 and 5);
+  - the same CRS and pixel size;
+  - edges within 1 pixel.
+- E1 runs on both scenes (3 seeds, threshold 0.5, 512 px tiles with 64 px overlap). Then
+  `src.predict.change_classes` makes the change map.
+- When a prepared area (`data/regions/*`) covers the same grid, its JRC permanent water is used and the HAND > 15 m
+  filter drops new water. Otherwise the page says that neither was applied.
+- The result is shown in a copy of the "Real floods" card (Before / During the flood / The flood tabs, km² per tab,
+  radar slider; `renderWaCard` serves both cards).
+- "Save to the event list" keeps `meta.json`, `change.tif` and the small tab pictures (PNG maps, JPEG radar
+  previews) in `data/kejadian/<id>/`. The raw radar is not kept: the Demak event takes 1.9 MB.
+
+**Demak check (data/indonesia/demak_2024, before 28 Jan, during 9 Feb 2024).** The prepared area found was
+`demak_2024`, with JRC and HAND.
+
+| | This mode | Case study |
+|---|---|---|
+| Water before | 480.8 km² | 480.8 km² |
+| Water during | 502.9 km² | 502.9 km² |
+| New flood water | 87.69 km² after the HAND filter (87.89 before it; HAND removed 0.20 km²) | 87.9 km² (no HAND filter) |
+| Time | 13.5 s processing (checks 1.6 s, E1 before 5.4 s, E1 during 5.1 s, change map 1.4 s); 20 s end to end with the 2 × 220 MB upload and the pictures | |
+
+**Built-in events (read only, nothing recomputed).**
+- Demak wave 1 (28 Jan → 9 Feb 2024) and South Kalimantan (Jan 2021): the case-study change maps in `outputs/`.
+- Demak wave 2 (→ 16 Mar 2024), Brebes (Feb 2024), Ngawi/Madiun (Mar 2025): the change maps written in Phase 13
+  from the "Test a new area" pipeline.
+- Cirebon (Jan 2025): built from the masks that pipeline cached in `outputs/regions/cirebon/` (E1 before and
+  flood, HAND-filtered new water) and its JRC file, without running E1 again. It gives 210,841 flooded 30 m cells,
+  the same as the website's Cirebon labels.
+- Demak wave 1, Cirebon and South Kalimantan open their "Real floods" card as it is. The ready-made buttons of the
+  new mode show those three cards at once, with the note "result computed already".
+
+**Flood-prone areas.**
+- The 14-feature file can be uploaded or picked from the three example stacks.
+- "Flood history to train on" (Has a flood history) and "Real flood to score the guess" (both paths) are picked from
+  the event list, or uploaded as before.
+- The page reads the bounds of an uploaded GeoTIFF in the browser (`tiffBounds`). It greys out events whose area
+  differs from the feature file by more than one 30 m cell, with "different area" (`sameArea`, the same rule as
+  `src.events.matches` and the server check).
+- The same event for training and scoring gives a warning on the page, and the server refuses it
+  (`same_event`).
+- The three ready-made examples now take their flood maps from the built-in events. Their scores are unchanged
+  (same files).
+
+**Decisions.**
+- Water before and during for events without saved masks (built-ins without a card, uploads) come from the change
+  map: before = classes 1 + 3, during = 1 + 2.
+- The HAND filter follows the region pipeline. So a radar pair in Demak gives 87.69 km², 0.20 km² below the case
+  study, which has no HAND filter.
+- Uploads (the two scenes) are deleted when the job ends. A result that is not saved stays in
+  `data/kejadian/_pending/` until six newer ones replace it.
+- Event ids are looked up in the built-in list or must be 12 hex characters, so an id never becomes a path.
+  Built-in events can't be deleted.

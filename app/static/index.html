@@ -312,6 +312,11 @@
 </section>
 <!-- ------------------------------------------------------------- upload -->
 <section id="upload">
+<div aria-label="Upload mode" class="event-tabs up-modes" data-i18n-attr="aria-label=attr.055" id="up-modes" role="tablist">
+<button aria-selected="true" data-i18n="pair.01" data-mode="single" role="tab" type="button">One scene</button>
+<button aria-selected="false" data-i18n="pair.02" data-mode="pair" role="tab" type="button">Before + during the flood</button>
+</div>
+<div id="up-single">
 <div class="up-grid">
 <div class="drop-card">
 <label class="drop" id="drop" tabindex="0">
@@ -353,6 +358,36 @@
 <a class="button hidden" data-i18n="upload.06" download="" id="up-dl">Download water mask (GeoTIFF)</a>
 <div><a class="next-link" data-i18n="upload.13" href="#prediksi">Want to know which areas are prone to flooding? → Test a new area</a></div>
 </div>
+</div>
+</div>
+<div class="hidden" id="up-pair">
+<div class="result-card own-form pair-form">
+<h3 data-i18n="pair.03">A flood event from two radar scenes</h3>
+<p class="sub" data-i18n="pair.04">Upload a radar scene from before the flood and one from during it. The model maps water in both; the difference is the new flood water. You can save the result to the event list and use it in Flood-prone areas.</p>
+<div class="pair-ready"><span class="note" data-i18n="pair.05">Ready-made (computed already, shown at once):</span> <span class="pills" id="pair-pills" role="tablist"></span></div>
+<label class="own-file"><span data-i18n="pair.06">Event title (required)</span><input data-i18n-attr="placeholder=attr.056" id="pair-title" maxlength="120" placeholder="e.g. Demak flood wave 1 · Feb 2024" type="text"/></label>
+<label class="own-file"><span data-i18n="pair.07">Date before the flood</span><input id="pair-before-date" type="date"/></label>
+<label class="own-file"><span data-i18n="pair.08">Flood date</span><input id="pair-during-date" type="date"/></label>
+<label class="own-file"><span data-i18n="pair.09">Radar before the flood (GeoTIFF)</span><input accept=".tif,.tiff" id="pair-before" type="file"/></label>
+<label class="own-file"><span data-i18n="pair.10">Radar during the flood (GeoTIFF)</span><input accept=".tif,.tiff" id="pair-during" type="file"/></label>
+<button class="primary" data-i18n="pair.11" id="pair-run" type="button">Run</button>
+<div class="hidden own-progress" id="pair-progress"><div class="own-bar"><i id="pair-bar"></i></div><p class="note" id="pair-stage"></p></div>
+<p class="msg" id="pair-msg" role="status"></p>
+<p class="note own-format" data-i18n="pair.12">Both scenes: Sentinel-1, 2 bands (VV and VH in dB), the same CRS and pixel grid (edges within 1 pixel). E1 (3 seeds, threshold 0.5) maps the water in each. JRC permanent water and the HAND filter are applied when a prepared area covers the scenes. The raw radar is not kept.</p>
+</div>
+<div class="hidden" id="pair-body">
+<div id="pair-wa"></div>
+<ul class="msg warn hidden" id="pair-notes"></ul>
+<p class="note" id="pair-meta"></p>
+<div class="ex-buttons"><button class="primary hidden" data-i18n="pair.23" id="pair-save" type="button">Save to the event list</button></div>
+<p class="msg" id="pair-saved" role="status"></p>
+</div>
+</div>
+<div class="result-card events-box" id="events-box">
+<h3 data-i18n="ev.01">Saved flood events</h3>
+<p class="sub" data-i18n="ev.02">Built-in events are already computed. Events you save can be used in Flood-prone areas, to train a history model or to score a guess.</p>
+<div id="events-list"></div>
+<p class="msg" id="events-msg" role="status"></p>
 </div>
 </section>
 </div>
@@ -631,9 +666,14 @@
 <div class="ex-cards" id="own-examples"></div>
 <div class="result-card own-form">
 <h3 data-i18n="own.08">Or upload your own files</h3>
-<label class="own-file"><span data-i18n="own.09">14-feature file (GeoTIFF, 30 m)</span><input accept=".tif,.tiff" id="own-features" type="file"/></label>
-<label class="own-file hidden" id="own-row-train"><span data-i18n="own.10">Earlier flood map (the model learns from it)</span><input accept=".tif,.tiff" id="own-train" type="file"/></label>
-<label class="own-file"><span data-i18n="own.11" id="own-lab-test">Flood map to test against (optional)</span><input accept=".tif,.tiff" id="own-test" type="file"/></label>
+<div class="own-file"><span data-i18n="own.09">14-feature file (GeoTIFF, 30 m)</span>
+<div class="own-pick"><select aria-label="14-feature file" data-i18n-attr="aria-label=attr.059" id="own-features-src"></select><input accept=".tif,.tiff" aria-label="14-feature file" class="hidden" data-i18n-attr="aria-label=attr.059" id="own-features" type="file"/></div></div>
+<div class="own-file hidden" id="own-row-train"><span data-i18n="own.10">Flood history to train on</span>
+<div class="own-pick"><select aria-label="Flood history to train on" data-i18n-attr="aria-label=attr.060" id="own-train-src"></select><input accept=".tif,.tiff" aria-label="Flood history to train on" class="hidden" data-i18n-attr="aria-label=attr.060" id="own-train" type="file"/></div></div>
+<div class="own-file"><span data-i18n="own.11" id="own-lab-test">Real flood to score the guess (optional)</span>
+<div class="own-pick"><select aria-label="Real flood to score the guess" data-i18n-attr="aria-label=attr.061" id="own-test-src"></select><input accept=".tif,.tiff" aria-label="Real flood to score the guess" class="hidden" data-i18n-attr="aria-label=attr.061" id="own-test" type="file"/>
+<p class="note own-help" data-i18n="own.20">Without it, the site still makes the flood-prone map. With it, the site computes the AUC and the share of flooding in the watch zone.</p></div></div>
+<p class="msg warn hidden" id="own-same"></p>
 <button class="primary" data-i18n="own.12" id="own-run" type="button">Run</button>
 <div class="hidden own-progress" id="own-progress"><div class="own-bar"><i id="own-bar"></i></div><p class="note" id="own-stage"></p></div>
 <p class="msg" id="own-msg" role="status"></p>
