@@ -1,6 +1,7 @@
 """Ready-made inputs for "Uji daerah sendiri" (src/own_area.py), in the upload format: data/own_area_examples/.
 
     python scripts/make_own_area_examples.py
+    python scripts/make_own_area_examples.py --cirebon-from-cache   # only the Cirebon event (built-in event list)
 
 * demak_features_30m.tif     the Demak 14-band stack (data/indonesia/demak_2024/demak_2024_terrain30m.tif)
 * demak_wave1_change_10m.tif  E1 change map of wave 1 (9 Feb vs 28 Jan), outputs/indonesia/demak_2024/
@@ -70,8 +71,34 @@ def write_features(path: Path, region: dict, p_flood: dict) -> None:
             dst.set_band_description(i, n)
 
 
+def cirebon_from_cache() -> None:
+    """Cirebon Jan 2025 (a built-in flood event): the change map from the masks the "Test a new area" pipeline
+    already cached in outputs/regions/cirebon/ (E1 before + flood, HAND-filtered new water) and the JRC file, so
+    nothing is run again."""
+    name = "cirebon"
+    region = rg.get_region(name)
+    files = rg.region_files(region)
+    d = rg.CACHE_ROOT / name
+    read = lambda p: rasterio.open(p).read(1)  # noqa: E731
+    water, flood, before = read(d / f"{name}_water_e1.tif"), read(d / f"{name}_new_flood_water.tif"), \
+        read(d / f"{name}_before_water_e1.tif")
+    p_flood = rg.validate_s1(files["s1_flood"])
+    with rasterio.open(files["jrc"]) as src:
+        j, pj = src.read(1).astype(np.float32)[None], src.profile.copy()
+    perm = rg.resample(j, pj, water.shape, p_flood["transform"], p_flood["crs"], rasterio.enums.Resampling.nearest)[0]
+    c = change_from_arrays({"water": water, "flood": flood, "before": before,
+                            "permanent": (np.nan_to_num(perm, nan=0.0) >= 0.5).astype(np.uint8)})
+    write_mask(EXAMPLES / "cirebon_flood_change_10m.tif", c, {"crs": p_flood["crs"], "transform": p_flood["transform"],
+                                                              "width": c.shape[1], "height": c.shape[0]})
+    print("cirebon_flood_change_10m.tif from the cached masks")
+
+
 def main() -> None:
     import torch
+
+    if "--cirebon-from-cache" in sys.argv:
+        cirebon_from_cache()
+        return
 
     EXAMPLES.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")

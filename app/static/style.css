@@ -649,3 +649,24 @@ details.tech > summary { color: var(--blue); font-weight: 700; font-size: 1.05re
 @media (max-width: 700px) {
   .own-file { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* ---- flood events: upload modes, radar pair, saved events (#upload), event pickers (#own) */
+.up-modes { margin-bottom: 18px; }
+.pair-form .ex-buttons, #pair-body .ex-buttons { margin-top: 4px; }
+.own-file input[type=text], .own-file input[type=date], .own-pick select { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); max-width: 100%; }
+.own-file input[type=text] { width: min(100%, 460px); }
+.own-pick { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.own-pick select { width: min(100%, 460px); }
+.own-help { margin: 0; }
+#pair-body { margin-top: 16px; }
+#pair-body .tiles { margin: 14px 0; }
+.events-box { margin-top: 24px; }
+.events-box table { width: 100%; }
+.ev-actions { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+button.danger { color: #a3321b; border-color: #e2b6aa; }
+@media (max-width: 700px) {
+  .events-box td, .events-box th { font-size: .86rem; padding-left: 4px; padding-right: 4px; }
+}
+.own-form > button.primary { justify-self: start; }
+.own-file input[type=date] { width: auto; justify-self: start; }
+.own-file { justify-items: start; }

@@ -470,12 +470,16 @@ OWN_CACHE_VERSION = 1
 # Ready-made examples (scripts/make_own_area_examples.py -> data/own_area_examples/). Expected scores: Demak
 # history Ensemble AUC 0.880 on 16 Mar (docs/findings.md Phase 7e); Brebes 0.854, Ngawi/Madiun 2025 0.913 with the
 # combined model (final test).
+# Their flood maps are built-in events of the event list (src/events.py BUILTIN).
 OWN_EXAMPLES = {
-    "demak_history": {"mode": "history", "features": "demak_features_30m.tif", "train": "demak_wave1_change_10m.tif",
-                      "test": "demak_16mar_change_10m.tif"},
-    "brebes_new": {"mode": "new", "features": "brebes_features_30m.tif", "test": "brebes_flood_change_10m.tif"},
-    "ngawi_new": {"mode": "new", "features": "ngawi_features_30m.tif", "test": "ngawi_flood_change_10m.tif"},
+    "demak_history": {"mode": "history", "features": "demak_features_30m.tif", "train_event": "demak_w1",
+                      "test_event": "demak_w2_16mar"},
+    "brebes_new": {"mode": "new", "features": "brebes_features_30m.tif", "test_event": "brebes_2024_02"},
+    "ngawi_new": {"mode": "new", "features": "ngawi_features_30m.tif", "test_event": "ngawi_2025_03"},
 }
+# 14-feature stacks the user can pick instead of uploading one (the examples' stacks)
+OWN_FEATURES = {"demak_features_30m.tif": "Demak (example)", "brebes_features_30m.tif": "Brebes (example)",
+                "ngawi_features_30m.tif": "Ngawi/Madiun (example)"}
 OWN_DOWNLOADS = ("demak_features_30m.tif", "demak_wave1_change_10m.tif", "demak_16mar_change_10m.tif")
 OWN_STAGE_PCT = {   # (start, end) of each stage on the progress bar
     "new": {"validate": (0, 30), "predict": (30, 70), "score": (70, 100)},
@@ -550,6 +554,21 @@ async def _save_upload(f: UploadFile, path: Path, max_mb: float, what: str) -> N
             out.write(chunk)
 
 
+def _example_paths(ex: dict) -> dict:
+    """features / train / test paths of a ready-made example (flood maps from the event list)."""
+    from src import events as evs
+    from src import own_area as oa
+
+    paths = {"features": oa.EXAMPLES / ex["features"]}
+    for k in ("train", "test"):
+        if ex.get(f"{k}_event"):
+            try:
+                paths[k] = evs.event_change(ex[f"{k}_event"])
+            except KeyError:
+                paths[k] = Path(f"missing event {ex[f'{k}_event']}")
+    return paths
+
+
 def _own_cache_key(example: str) -> str:
     import hashlib
 
@@ -562,9 +581,8 @@ def _own_cache_key(example: str) -> str:
     d = rg.default_model()
     if d and (Path(d["dir"]) / "model.json").exists():
         parts.append((Path(d["dir"]) / "model.json").read_text(encoding="utf-8"))
-    for k in ("features", "train", "test"):
-        p = oa.EXAMPLES / ex[k] if ex.get(k) else None
-        if p is not None and p.exists():
+    for p in _example_paths(ex).values():
+        if p.exists():
             parts.append(f"{p.name}:{p.stat().st_size}:{p.stat().st_mtime_ns}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
@@ -573,9 +591,11 @@ def _own_cache_key(example: str) -> str:
 def own_examples():
     from src import own_area as oa
 
+    from src import events as evs
+
     out = []
     for name, ex in OWN_EXAMPLES.items():
-        ok = all((oa.EXAMPLES / ex[k]).exists() for k in ("features", "train", "test") if ex.get(k))
+        ok = all(p.exists() for p in _example_paths(ex).values())
         cache = oa.JOBS / "examples" / f"{name}.json"
         cached = False
         if ok and cache.exists():
@@ -583,8 +603,16 @@ def own_examples():
                 cached = json.loads(cache.read_text(encoding="utf-8")).get("cache_key") == _own_cache_key(name)
             except (OSError, json.JSONDecodeError):
                 cached = False
-        out.append({"name": name, "mode": ex["mode"], "available": ok, "cached": cached})
-    return {"examples": out, "downloads": [{"name": n, "mb": (oa.EXAMPLES / n).stat().st_size / 1e6}
+        out.append({"name": name, "mode": ex["mode"], "available": ok, "cached": cached,
+                    "train_event": ex.get("train_event"), "test_event": ex.get("test_event")})
+    feats = []
+    for f, label in OWN_FEATURES.items():
+        p = oa.EXAMPLES / f
+        if p.exists():
+            with rasterio.open(p) as src:
+                feats.append({"name": f, "label": label, "bounds": evs.bounds_of(src.profile),
+                              "res_deg": abs(src.transform.a)})
+    return {"examples": out, "features": feats, "downloads": [{"name": n, "mb": (oa.EXAMPLES / n).stat().st_size / 1e6}
                                            for n in OWN_DOWNLOADS if (oa.EXAMPLES / n).exists()],
             "limits_mb": {"features": oa.FEATURES_MAX_MB, "change": oa.CHANGE_MAX_MB}}
 
@@ -601,8 +629,12 @@ def own_file(name: str):
 @app.post("/api/own/run")
 async def own_run(mode: str = Form("new"), example: str = Form(""), refresh: bool = Form(False),
                   features: UploadFile | None = File(None), train: UploadFile | None = File(None),
-                  test: UploadFile | None = File(None)):
-    """Start a job (examples or uploaded files); poll /api/own/job/<id>. Everything stays on this computer."""
+                  test: UploadFile | None = File(None), features_example: str = Form(""),
+                  train_event: str = Form(""), test_event: str = Form("")):
+    """Start a job (examples, uploaded files or events from the event list); poll /api/own/job/<id>.
+    Everything stays on this computer."""
+    import shutil
+
     from src import own_area as oa
 
     cache = None
@@ -611,7 +643,7 @@ async def own_run(mode: str = Form("new"), example: str = Form(""), refresh: boo
             raise HTTPException(404, f"unknown example {example!r}")
         ex = OWN_EXAMPLES[example]
         mode = ex["mode"]
-        paths = {k: oa.EXAMPLES / ex[k] for k in ("features", "train", "test") if ex.get(k)}
+        paths = _example_paths(ex)
         missing = [p.name for p in paths.values() if not p.exists()]
         if missing:
             raise HTTPException(503, f"example files missing ({', '.join(missing)}); run "
@@ -634,21 +666,36 @@ async def own_run(mode: str = Form("new"), example: str = Form(""), refresh: boo
     workdir = oa.JOBS / "jobs" / job_id
     workdir.mkdir(parents=True, exist_ok=True)
     if not example:
-        if features is None:
+        from src import events as evs
+
+        if mode == "history" and train_event and train_event == test_event:
+            shutil.rmtree(workdir, ignore_errors=True)
+            return _error_job(mode, oa.InputError("same_event", "the flood used to score the guess must differ from "
+                                                  "the flood the model learns from"))
+        if features is None and features_example not in OWN_FEATURES:
+            shutil.rmtree(workdir, ignore_errors=True)
             raise HTTPException(400, "upload the 14-feature file")
-        if mode == "history" and train is None:
+        if mode == "history" and train is None and not train_event:
+            shutil.rmtree(workdir, ignore_errors=True)
             raise HTTPException(400, "'Has a flood history' needs the earlier flood map")
-        paths = {"features": workdir / "features.tif"}
+        paths = {"features": workdir / "features.tif" if features is not None else oa.EXAMPLES / features_example}
+        for key, ev_id in (("train", train_event if mode == "history" else ""), ("test", test_event)):
+            if ev_id:
+                try:
+                    paths[key] = evs.event_change(ev_id)
+                except KeyError:
+                    shutil.rmtree(workdir, ignore_errors=True)
+                    raise HTTPException(404, f"unknown flood event {ev_id!r}") from None
         try:
-            await _save_upload(features, paths["features"], oa.FEATURES_MAX_MB, "14-feature file")
-            if train is not None and mode == "history":
+            if features is not None:
+                await _save_upload(features, paths["features"], oa.FEATURES_MAX_MB, "14-feature file")
+            if train is not None and mode == "history" and "train" not in paths:
                 paths["train"] = workdir / "train.tif"
                 await _save_upload(train, paths["train"], oa.CHANGE_MAX_MB, "earlier flood map")
-            if test is not None:
+            if test is not None and "test" not in paths:
                 paths["test"] = workdir / "test.tif"
                 await _save_upload(test, paths["test"], oa.CHANGE_MAX_MB, "test flood map")
         except HTTPException:
-            import shutil
             shutil.rmtree(workdir, ignore_errors=True)
             raise
     job = {"id": job_id, "mode": mode, "state": "queued", "pct": 0, "stage": "queued", "created": time.time()}
@@ -667,6 +714,189 @@ async def own_run(mode: str = Form("new"), example: str = Form(""), refresh: boo
 
     threading.Thread(target=work, daemon=True).start()
     return {"job": job_id, "mode": mode}
+
+
+def _error_job(mode: str, err) -> dict:
+    """A job that failed before it started (so the page shows the message like any other job error)."""
+    job = {"id": uuid.uuid4().hex, "mode": mode, "state": "error", "pct": 0, "stage": "error", "error": str(err),
+           "error_code": getattr(err, "code", None), "error_params": getattr(err, "params", None)}
+    _jobs[job["id"]] = job
+    return {"job": job["id"], "mode": mode}
+
+
+# --------------------------------------------------------------------------- flood events (src/events.py)
+
+PAIR_STAGE_PCT = {"validate": (0, 5), "water_before": (5, 45), "water_during": (45, 85), "change": (85, 100)}
+
+
+def _img_url(a: np.ndarray, jpeg: bool = False) -> str:
+    import base64
+
+    from app.render import jpeg_bytes, png_bytes
+
+    if jpeg:
+        return "data:image/jpeg;base64," + base64.b64encode(jpeg_bytes(a)).decode("ascii")
+    return "data:image/png;base64," + base64.b64encode(png_bytes(a)).decode("ascii")
+
+
+def _wa_images(pics: dict) -> dict:
+    return {k: _img_url(a, jpeg=k.startswith("radar")) for k, a in pics.items()}
+
+
+def _file_url(p: Path) -> str:
+    import base64
+
+    kind = "jpeg" if p.suffix == ".jpg" else "png"
+    return f"data:image/{kind};base64," + base64.b64encode(p.read_bytes()).decode("ascii")
+
+
+@lru_cache(maxsize=8)
+def _builtin_view(event_id: str, mtime_ns: int) -> dict:
+    """The "Real floods" tabs of a built-in event without its own card: from its change map (+ radar if on disk)."""
+    from src import events as evs
+
+    p = evs.event_change(event_id)
+    with rasterio.open(p) as src:
+        c, transform, crs = src.read(1), src.transform, src.crs
+    vb, vd = evs.builtin_radar(event_id)
+    nums, pics = evs.wa_view(c, transform, crs, vh_before=vb, vh_during=vd, max_px=DISPLAY_PX)
+    return nums | {"images": _wa_images(pics)}
+
+
+@app.get("/api/events")
+def events_list():
+    from src import events as evs
+
+    return evs.list_events()
+
+
+@app.get("/api/events/{event_id}/view")
+def event_view(event_id: str):
+    from src import events as evs
+
+    try:
+        e = evs.get_event(event_id)
+        p = evs.event_change(event_id)
+    except KeyError:
+        raise HTTPException(404, "unknown flood event") from None
+    if e["builtin"]:
+        if e.get("wa_sample"):     # the page shows its "Real floods" card (assets/whole_area.json) as it is
+            return e
+        return e | {"view": _builtin_view(event_id, p.stat().st_mtime_ns)}
+    v = evs.load_view(p.parent)
+    if v is None:
+        with rasterio.open(p) as src:
+            nums, pics = evs.wa_view(src.read(1), src.transform, src.crs, max_px=DISPLAY_PX)
+        return e | {"view": nums | {"images": _wa_images(pics)}}
+    nums, files = v
+    return e | {"view": nums | {"images": {k: _file_url(f) for k, f in files.items()}}}
+
+
+@app.delete("/api/events/{event_id}")
+def event_delete(event_id: str):
+    from src import events as evs
+
+    try:
+        evs.delete_event(event_id)
+    except PermissionError as e:
+        raise HTTPException(403, str(e)) from None
+    except KeyError:
+        raise HTTPException(404, "unknown flood event") from None
+    return {"deleted": event_id}
+
+
+class SaveEventRequest(BaseModel):
+    pending: str
+    title: str
+    before_date: str
+    during_date: str
+
+
+@app.post("/api/events/save")
+def event_save(req: SaveEventRequest):
+    from src import events as evs
+    from src import own_area as oa
+
+    try:
+        return evs.save_event(req.pending, req.title, req.before_date, req.during_date)
+    except KeyError:
+        raise HTTPException(404, "this result is no longer available; run the radar pair again") from None
+    except oa.InputError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+def _pair_job(job: dict, paths: dict, title: str, dates: tuple, workdir: Path, pending_dir: Path, pending_id: str):
+    import shutil
+
+    from src import events as evs
+    from src import own_area as oa
+
+    def progress(stage, done, total):
+        lo, hi = PAIR_STAGE_PCT.get(stage, (job["pct"], job["pct"]))
+        job.update(stage=stage, pct=lo + (hi - lo) * (done / max(total, 1)))
+
+    try:
+        evs.check_title(title)
+        evs.check_dates(*dates)
+        job.update(state="waiting", stage="waiting")
+        loaded = get_models("e1_unet_s1")
+        _loaded.add("e1_unet_s1")
+        with _model_lock:   # one GPU job at a time
+            job.update(state="running", started=time.time())
+            res = evs.run_pair(paths["before"], paths["during"], loaded, pending_dir, progress)
+        a = res["arrays"]
+        vh = {k: _read_s1(paths[k])[0][S1_BANDS.index("VH")] for k in ("before", "during")}
+        with rasterio.open(pending_dir / "change.tif") as src:
+            transform, crs = src.transform, src.crs
+        nums, pics = evs.wa_view(a["change"], transform, crs, a["before"], a["during"], vh["before"][:a["change"].shape[0], :a["change"].shape[1]],
+                                 vh["during"], max_px=DISPLAY_PX)
+        evs.save_view(pending_dir, nums, pics)        # kept with the event if the user saves it
+        job.update(state="done", pct=100, result=res["summary"] | {
+            "view": nums | {"images": _wa_images(pics)}, "pending": pending_id, "title": title,
+            "before_date": dates[0], "during_date": dates[1], "device": str(device())})
+    except oa.InputError as e:
+        job.update(state="error", error=str(e), error_code=e.code, error_params=e.params)
+        shutil.rmtree(pending_dir, ignore_errors=True)
+    except HTTPException as e:
+        job.update(state="error", error=str(e.detail))
+        shutil.rmtree(pending_dir, ignore_errors=True)
+    except Exception as e:  # noqa: BLE001
+        job.update(state="error", error=f"{type(e).__name__}: {e}")
+        shutil.rmtree(pending_dir, ignore_errors=True)
+    finally:
+        job["finished"] = time.time()
+        shutil.rmtree(workdir, ignore_errors=True)   # the raw radar is never kept
+
+
+@app.post("/api/pair/run")
+async def pair_run(title: str = Form(""), before_date: str = Form(""), during_date: str = Form(""),
+                   before: UploadFile | None = File(None), during: UploadFile | None = File(None)):
+    """Radar before + radar during -> E1 change map (poll /api/own/job/<id>; then /api/events/save)."""
+    import shutil
+
+    from src import events as evs
+    from src import own_area as oa
+
+    if before is None or during is None:
+        raise HTTPException(400, "upload both radar scenes (before and during the flood)")
+    job_id = uuid.uuid4().hex
+    workdir = oa.JOBS / "pairs" / job_id
+    workdir.mkdir(parents=True, exist_ok=True)
+    paths = {"before": workdir / "before.tif", "during": workdir / "during.tif"}
+    try:
+        await _save_upload(before, paths["before"], evs.S1_MAX_MB, "radar before")
+        await _save_upload(during, paths["during"], evs.S1_MAX_MB, "radar during")
+    except HTTPException:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise
+    pending_id, pending_dir = evs.new_pending()
+    job = {"id": job_id, "mode": "pair", "state": "queued", "pct": 0, "stage": "queued", "created": time.time()}
+    _jobs[job_id] = job
+    while len(_jobs) > 20:
+        _jobs.popitem(last=False)
+    threading.Thread(target=_pair_job, args=(job, paths, title, (before_date, during_date), workdir, pending_dir,
+                                              pending_id), daemon=True).start()
+    return {"job": job_id, "mode": "pair"}
 
 
 @app.get("/api/own/job/{job_id}")
