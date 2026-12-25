@@ -51,7 +51,7 @@ jadi jangan ekstrak ke subfolder baru.
 |---|---|---|---|
 | `paket1_model_deteksi_air.zip` | ±1,4 GB | 21 checkpoint E1–E7 (`outputs/e*/best.pt`), `outputs/results.csv` | wajib: "Coba model" |
 | `paket2_model_rawan_banjir_dan_cache.zip` | ±2,2 GB | model kerentanan, model riwayat per daerah, cache "Uji daerah baru" (`outputs/regions`), `data/regions/*/region.json` | wajib: "Uji daerah baru" |
-| `paket4_contoh_dan_kejadian.zip` | ±0,2 GB | file contoh "Uji daerah sendiri", peta kejadian bawaan, potongan radar contoh, hasil contoh yang tersimpan | wajib: tombol contoh dan "Kejadian tersimpan" |
+| `paket4_contoh_dan_kejadian.zip` | ±0,3 GB | file contoh "Uji daerah sendiri", peta kejadian bawaan, potongan radar contoh, hasil contoh yang tersimpan | wajib: tombol contoh dan "Kejadian tersimpan" |
 | `paket3_opsional_citra_region.zip` | ±5,9 GB | citra GeoTIFF semua region (`data/regions/*/*.tif`) | tidak diunggah; minta ke Kevin hanya kalau mau menghitung ulang region (tombol hitung ulang / mengubah pipeline region) |
 
 ```powershell
