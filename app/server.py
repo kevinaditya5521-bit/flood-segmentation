@@ -569,6 +569,15 @@ def _example_paths(ex: dict) -> dict:
     return paths
 
 
+@lru_cache(maxsize=32)
+def _file_sha(path: str, mtime_ns: int) -> str:
+    """Content hash, so saved example results stay valid when the files are copied to another computer."""
+    import hashlib
+
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()[:16]
+
+
 def _own_cache_key(example: str) -> str:
     import hashlib
 
@@ -583,7 +592,7 @@ def _own_cache_key(example: str) -> str:
         parts.append((Path(d["dir"]) / "model.json").read_text(encoding="utf-8"))
     for p in _example_paths(ex).values():
         if p.exists():
-            parts.append(f"{p.name}:{p.stat().st_size}:{p.stat().st_mtime_ns}")
+            parts.append(f"{p.name}:{_file_sha(str(p), p.stat().st_mtime_ns)}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 

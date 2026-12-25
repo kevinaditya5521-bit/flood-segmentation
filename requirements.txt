@@ -19,3 +19,11 @@ pytest==9.1.1
 ipykernel==7.4.0
 nbconvert==7.17.2   # run notebooks headless: jupyter nbconvert --execute
 nbformat==5.11.1
+
+# website (python -m app.server); httpx2 is only used by its tests
+fastapi==0.165.2
+uvicorn==0.55.0
+python-multipart==0.0.34
+httpx2==2.18.1
+scipy==1.17.1
+pillow==13.0.0

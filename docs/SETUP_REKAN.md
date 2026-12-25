@@ -51,11 +51,13 @@ jadi jangan ekstrak ke subfolder baru.
 |---|---|---|---|
 | `paket1_model_deteksi_air.zip` | ±1,4 GB | 21 checkpoint E1–E7 (`outputs/e*/best.pt`), `outputs/results.csv` | wajib: "Coba model" |
 | `paket2_model_rawan_banjir_dan_cache.zip` | ±2,2 GB | model kerentanan, model riwayat per daerah, cache "Uji daerah baru" (`outputs/regions`), `data/regions/*/region.json` | wajib: "Uji daerah baru" |
+| `paket4_contoh_dan_kejadian.zip` | ±0,2 GB | file contoh "Uji daerah sendiri", peta kejadian bawaan, potongan radar contoh, hasil contoh yang tersimpan | wajib: tombol contoh dan "Kejadian tersimpan" |
 | `paket3_opsional_citra_region.zip` | ±5,9 GB | citra GeoTIFF semua region (`data/regions/*/*.tif`) | tidak diunggah; minta ke Kevin hanya kalau mau menghitung ulang region (tombol hitung ulang / mengubah pipeline region) |
 
 ```powershell
-Expand-Archive paket1_model_deteksi_air.zip -DestinationPath .
-Expand-Archive paket2_model_rawan_banjir_dan_cache.zip -DestinationPath .
+tar -xf paket1_model_deteksi_air.zip
+tar -xf paket2_model_rawan_banjir_dan_cache.zip
+tar -xf paket4_contoh_dan_kejadian.zip
 ```
 
 ## 4. Data chip Sen1Floods11 (diunduh sendiri dari bucket publik, tidak perlu Drive)
@@ -80,3 +82,13 @@ Buka http://127.0.0.1:8000. Model berjalan di laptopmu sendiri; pengunjung web t
 
 Catatan: jangan jalankan `python -m app.build_assets` tanpa argumen; perintah itu menimpa `app/static/assets/`
 yang sudah ada di git.
+
+## Kalau ada masalah
+
+| Gejala | Penyebab |
+|---|---|
+| Web terbuka, tapi modelnya tidak bisa dijalankan | zip diekstrak ke subfolder; harus ada `outputs/e1_unet_s1_s0/best.pt` langsung di folder repo |
+| "Uji daerah sendiri" tidak ada di web | masih di branch `main`; jalankan `git checkout redesign-web` |
+| Tombol contoh atau kejadian bawaan tidak muncul | `paket4` belum diekstrak |
+| "Jalankan ulang (tanpa cache)" pada region gagal | butuh citra region (`paket3`), yang tidak diunggah |
+| Pasangan radar memberi catatan "tidak ada daerah siap pakai" | sama: air permanen JRC dan filter HAND diambil dari `paket3` |
