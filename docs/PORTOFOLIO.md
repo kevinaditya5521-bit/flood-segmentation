@@ -5,7 +5,8 @@ kata kerja di CV dengan bagian yang memang kamu kerjakan.
 
 ## Portofolio (Indonesia)
 
-**Pemetaan Banjir dari Satelit Radar**
+**FloodLens**
+*Memetakan banjir dari satelit radar, menembus awan*
 
 Saat banjir, awan sering menutupi citra satelit biasa. Proyek ini memakai radar Sentinel-1 yang menembus awan, lalu
 melatih model deep learning untuk menandai air di citra itu. Webnya menampilkan peta sebelum dan saat banjir untuk
@@ -24,7 +25,8 @@ Demak, Cirebon, dan Kalimantan Selatan, serta laporan satu halaman untuk tiap ke
 
 ## Portfolio (English)
 
-**Flood Mapping from Radar Satellites**
+**FloodLens**
+*Mapping floods from radar satellites, even through clouds*
 
 Clouds often hide floods from ordinary satellite images. This project uses Sentinel-1 radar, which sees through
 clouds, and trains deep-learning models to mark the water. The website shows before and during maps for Demak,
@@ -44,7 +46,7 @@ Cirebon and South Kalimantan, with a one-page report for each event.
 
 ## CV (Indonesia)
 
-**Pemetaan Banjir dari Satelit Radar** · proyek kelompok, BINUS · 2026
+**FloodLens: Pemetaan Banjir dari Satelit Radar** · proyek kelompok, BINUS · 2026
 - Melatih dan membandingkan model segmentasi (U-Net, DeepLabV3+, SegFormer) untuk mendeteksi air dari radar
   Sentinel-1; IoU 0,52 di data uji dan 0,59 di 45 chip tambahan yang tidak dipakai saat latihan.
 - Merancang prompt laporan banjir di SAP generative AI hub, membandingkan 2 LLM, dan membuat pemeriksa otomatis untuk
@@ -53,7 +55,7 @@ Cirebon and South Kalimantan, with a one-page report for each event.
 
 ## CV (English)
 
-**Flood Mapping from Radar Satellites** · team project, BINUS · 2026
+**FloodLens: Flood Mapping from Radar Satellites** · team project, BINUS · 2026
 - Trained and compared segmentation models (U-Net, DeepLabV3+, SegFormer) to detect water in Sentinel-1 radar; IoU
   0.52 on test data and 0.59 on 45 additional chips not used in training.
 - Designed flood-report prompts in SAP generative AI hub, compared 2 LLMs, and built an automatic checker for figures,
