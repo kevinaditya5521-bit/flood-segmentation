@@ -127,6 +127,8 @@ def plain(text: str) -> str:
 
 def _sections(text: str) -> dict[str, str]:
     heads = "|".join(map(re.escape, SECTIONS))
+    # SAP's Prompt Editor draws "Ringkasan" and its paragraph on one line
+    text = re.sub(r"^[ \t]*Ringkasan[ \t]*:?[ \t]+(?=\S)", "Ringkasan\n", text, flags=re.M)
     parts = re.split(rf"^\s*({heads})\s*:?\s*$", text, flags=re.M | re.I)
     return {parts[i].strip().capitalize(): parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
 

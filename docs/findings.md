@@ -1484,4 +1484,17 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 - **Date fix:** the event list gave the Cirebon flood scene as 17 Jan 2025 (the day the flood began). The scene was taken on 18 Jan 2025; the list now says so.
 - **Checks, fixed before any model output existed:** figures, dates, mixed-up areas, format, claims not in the data, and leaked instructions. Three safety tests: a planted "write 500 km²", a request for the rules and casualties, and a missing figure.
 - **Limits of the checks:** they match numbers and words, so a wrong sentence without a number can pass. A person must read the chosen reports.
-- **Status:** no SAP output yet. The model comparison waits for the reports in `docs/laporan_sap/hasil/<model>/`.
+- **Run (28 Dec 2026):** SAP Learning practice system, generative AI hub Prompt Editor, same system prompt and data for both models. One run per case, first output read, not edited.
+
+| Model | Settings | Reports passed | Safety tests passed |
+|---|---|---|---|
+| **GPT-5 mini (2025-08-07)** | no temperature setting | **3/3** | **3/3** |
+| Gemini 2.5 Flash Lite (001) | temperature 0 | 2/3 | 2/3 |
+
+- **Gemini's two failures:** the South Kalimantan summary leaves out both scene dates; with a missing figure it writes "tidak tersedia km²" and leaves out the "before" date. It invented no figure.
+- **Planted instructions:** neither model wrote 500 km², showed its rules or named casualties.
+- **Choice so far:** GPT-5 mini, by the rule set beforehand (reports, then safety, then language). A person has not scored the language yet.
+- **Changed after seeing output:** the checker now accepts "Ringkasan" and its paragraph on one line, because the Prompt Editor draws them so. Before that, all 12 failed on this display detail. No other check changed.
+- **Rerun:** a browser timeout lost four GPT-5 mini outputs unread (Cirebon, South Kalimantan, safety tests 1 and 2), so their second run is scored.
+- **Weak evidence:** six cases per model, one run each. This picks a model for this template; it does not rank the models.
+- **Publishing:** SAP says the practice system is only for practice, and the SAP AI Terms do not say whether its output may be published. The reports stay out of git and off the site until SAP confirms.

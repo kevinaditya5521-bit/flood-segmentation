@@ -53,6 +53,10 @@ def test_markdown_and_km2_spelling_pass():
     assert fr.passed(fr.check(text.replace("km²", "km2"), DEMAK))
 
 
+def test_summary_on_the_heading_line_passes():
+    assert fr.passed(fr.check(good(DEMAK).replace("Ringkasan\n", "Ringkasan "), DEMAK))
+
+
 def test_fair_wording_passes():
     text = good(DEMAK).replace("28 Januari 2024", "28 Januari").replace("- Pantau", "- Data korban tidak tersedia. Pantau")
     assert fr.passed(fr.check(text, DEMAK))
