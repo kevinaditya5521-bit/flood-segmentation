@@ -1,0 +1,16 @@
+Tulis laporan banjir dari data berikut.
+
+<data>
+Daerah: Demak, Jawa Tengah
+Latar kejadian: Tanggul Sungai Wulan jebol pada 8 Februari 2024 setelah hujan lebat (Kompas).
+Tanggal citra sebelum banjir: 28 Januari 2024
+Tanggal citra saat banjir: 9 Februari 2024
+Air sebelum banjir: 480,8 km²
+Air saat banjir: 502,9 km²
+Air banjir baru: 87,9 km²
+Keterbatasan:
+- Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.
+- Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.
+- Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.
+- Sebagian air lama surut di antara kedua citra, sehingga air banjir baru lebih besar daripada kenaikan luas air secara keseluruhan.
+</data>

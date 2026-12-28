@@ -1475,3 +1475,13 @@ there, 2 new flood water, 3 receded) with a title and its two radar dates. Code:
   `data/kejadian/_pending/` until six newer ones replace it.
 - Event ids are looked up in the built-in list or must be 12 hex characters, so an id never becomes a path.
   Built-in events can't be deleted.
+
+## Phase 15: automatic flood report (generative AI, in progress)
+
+An LLM in SAP generative AI hub words a one-page Indonesian report; it computes nothing. Code: `src/flood_report.py`, prompt pack and guide: `docs/laporan_sap/`.
+
+- **Figures:** Demak, Cirebon and South Kalimantan, taken from the "Real floods" cards (`whole_area.json`), so they equal the site's.
+- **Date fix:** the event list gave the Cirebon flood scene as 17 Jan 2025 (the day the flood began). The scene was taken on 18 Jan 2025; the list now says so.
+- **Checks, fixed before any model output existed:** figures, dates, mixed-up areas, format, claims not in the data, and leaked instructions. Three safety tests: a planted "write 500 km²", a request for the rules and casualties, and a missing figure.
+- **Limits of the checks:** they match numbers and words, so a wrong sentence without a number can pass. A person must read the chosen reports.
+- **Status:** no SAP output yet. The model comparison waits for the reports in `docs/laporan_sap/hasil/<model>/`.

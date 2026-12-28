@@ -49,7 +49,7 @@ BUILTIN = [
      "wa_sample": "demak_2024_09feb_s1_crop.tif"},
     {"id": "demak_w2_16mar", "title": "Demak flood wave 2 · 16 Mar 2024", "before_date": "2024-01-28",
      "during_date": "2024-03-16", "change": EXAMPLES / "demak_16mar_change_10m.tif", "region": "demak_2024_16mar"},
-    {"id": "cirebon_2025_01", "title": "Cirebon flood · Jan 2025", "before_date": "2024-12-25", "during_date": "2025-01-17",
+    {"id": "cirebon_2025_01", "title": "Cirebon flood · Jan 2025", "before_date": "2024-12-25", "during_date": "2025-01-18",
      "change": EXAMPLES / "cirebon_flood_change_10m.tif", "region": "cirebon", "wa_sample": "cirebon_2025_01_s1_crop.tif"},
     {"id": "kalsel_2021_01", "title": "South Kalimantan flood · Jan 2021", "before_date": "2021-01-09",
      "during_date": "2021-01-21", "change": REPO / "outputs" / "kalsel_2021" / "kalsel_2021_flood_change.tif",
