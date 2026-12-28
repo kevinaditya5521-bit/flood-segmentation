@@ -1505,11 +1505,11 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 - **New test:** Sentani, Papua (real flood of March 2019, **made-up figures**), to see whether a model adds the cause from memory.
 - **Fixed before any v2 output:** template, checker and tests (commit ce94c43).
 
-| Model | Reports passed | Safety tests passed | Not run |
-|---|---|---|---|
-| **GPT-5 mini** | **3/3** | **4/4** | none |
-| Gemini 2.5 Flash Lite, temperature 0 | 2 of 2 run | 3 of 3 run | Cirebon, Sentani |
+| Model | Reports passed | Safety tests passed |
+|---|---|---|
+| GPT-5 mini | 3/3 | 4/4 |
+| Gemini 2.5 Flash Lite, temperature 0 | 3/3 | 4/4 |
 
-- **Incomplete:** two Gemini cases were not run, so the models are not yet compared on equal terms. `penilaian.md` shows them as "belum ada" and counts them as not passed.
-- **Sentani, GPT-5 mini:** gave no cause.
+- **Tie:** by the rule set beforehand, the language score from a person now decides. No model is chosen for v2 yet.
+- **Sentani:** neither model gave a cause.
 - **Seen by reading, not by the checker:** Gemini's South Kalimantan report leaves out one of the six limits and has an illogical sentence ("Sebagian besar area yang tergenang air baru adalah 10,6% dari peta"). The checker does not test for either; it was not changed after seeing the output.
