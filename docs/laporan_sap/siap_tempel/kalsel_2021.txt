@@ -1,17 +1,20 @@
 Tulis laporan banjir dari data berikut.
 
 <data>
-Daerah: Kalimantan Selatan (Banjarmasin, Banjarbaru, dan Kabupaten Banjar)
-Latar kejadian: Hujan lebat berhari-hari membuat Sungai Martapura dan Riam Kiwa meluap pada Januari 2021 (ReliefWeb).
+Daerah: Kalimantan Selatan
 Tanggal citra sebelum banjir: 9 Januari 2021
 Tanggal citra saat banjir: 21 Januari 2021
+Jarak kedua citra: 12 hari
 Air sebelum banjir: 640,0 km²
 Air saat banjir: 892,8 km²
 Air banjir baru: 264,7 km²
+Air lama yang surut: 12,1 km²
+Bagian peta yang tergenang air baru: 10,6%
 Keterbatasan:
 - Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.
+- Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.
 - Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.
+- Sawah yang sedang digenangi untuk tanam bisa ikut terhitung sebagai banjir.
 - Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.
-- Citra sebelum banjir diambil saat musim hujan, ketika rawa dan sawah sudah basah.
-- Peta hanya mencakup sebagian Kalimantan Selatan, bukan seluruh provinsi.
+- Penyebab banjir tidak dapat diketahui dari citra satelit.
 </data>

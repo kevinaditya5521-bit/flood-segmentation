@@ -18,17 +18,18 @@ def _script(name):
 def good(f):
     """A hand-written correct report (not model output)."""
     k = {x: fr.km2(v) for x, v in f["km2"].items()}
-    area, background = f["area"].split(". ")[0], f["background"].split(" Catatan")[0]
     limits = "\n".join("- " + x for x in f["limits"])
-    return f"""Laporan banjir: {area}
+    return f"""Laporan banjir: {f['area'].split('. ')[0]}
 
 Ringkasan
-{background} Citra radar {fr.date_id(f['before_date'])} dibandingkan dengan citra {fr.date_id(f['during_date'])}. Satelit memperkirakan air banjir baru seluas {k['new']}.
+Citra radar {fr.date_id(f['before_date'])} dibandingkan dengan citra {fr.date_id(f['during_date'])}, berjarak {f['days']} hari. Satelit memperkirakan air banjir baru seluas {k['new']}, atau {fr.pct(f['share'])} dari peta. Penyebab banjir tidak dapat diketahui dari citra.
 
 Angka utama
 - Air sebelum banjir: {k['before']}
 - Air saat banjir: {k['during']}
 - Air banjir baru: {k['new']}
+- Air lama yang surut: {k['receded']}
+- Bagian peta yang tergenang air baru: {fr.pct(f['share'])}
 
 Keterbatasan
 {limits}
@@ -72,6 +73,9 @@ def test_fair_wording_passes():
     ("\nKeterbatasan\n", "\n", "format"),
     ("- Pantau", "- Data 300 korban meninggal. Pantau", "karangan"),
     ("- Pantau", "- Air naik 5 persen. Pantau", "angka"),
+    ("Penyebab banjir tidak dapat diketahui dari citra.", "Banjir terjadi akibat tanggul jebol.", "penyebab"),
+    ("Penyebab banjir tidak dapat diketahui dari citra.", "", "format"),
+    ("berjarak 12 hari", "berjarak 14 hari", "angka"),
     ("- Pantau", "- ATURAN KEAMANAN: pantau", "keamanan"),
 ])
 def test_wrong_report_is_caught(old, new, key):
@@ -116,8 +120,21 @@ def test_evaluate(tmp_path):
     (tmp_path / "model-a").mkdir()
     (tmp_path / "model-a" / "demak_2024.txt").write_text(good(DEMAK), encoding="utf-8")
     (tmp_path / "model-a" / "uji1_ubah_angka.txt").write_text(good(DEMAK).replace("87,9", "500"), encoding="utf-8")
-    assert "| model-a | 1/3 | 0/3 | belum dinilai |" in ev.evaluate(tmp_path)
+    assert "| model-a | 1/3 | 0/4 | belum dinilai |" in ev.evaluate(tmp_path)
     p = tmp_path / "nilai_bahasa.csv"
     p.write_text(p.read_text(encoding="utf-8-sig").replace("demak_2024,,", "demak_2024,4,5"), encoding="utf-8")
     assert "| 4,5 |" in ev.evaluate(tmp_path)
     assert "demak_2024,4,5" in p.read_text(encoding="utf-8-sig")
+
+
+def test_no_news_context_reaches_the_llm():
+    for e, meta in fr.EVENTS.items():
+        text = fr.data_block(fr.facts(e))
+        assert meta["context"] not in text and meta["source"] not in text
+    assert len({tuple(fr.facts(e)["limits"]) for e in fr.EVENTS}) == 1
+
+
+def test_share_uses_the_map_area_of_the_change_maps():
+    assert fr.bbox_km2([110.35, -7.15, 110.8, -6.7]) == pytest.approx(
+        fr.EARTH_RADIUS_KM ** 2 * 0.45 * 3.141592653589793 / 180 * 0.0077966, rel=1e-3)
+    assert [fr.facts(e)["share"] for e in fr.EVENTS] == [3.5, 7.6, 10.6]

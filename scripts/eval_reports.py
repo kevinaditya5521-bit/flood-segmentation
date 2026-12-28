@@ -34,7 +34,7 @@ def language_scores(root: Path, rows: list[tuple[str, str]]) -> dict[tuple[str, 
 
 def evaluate(root: Path = fr.ROOT / "hasil") -> str | None:
     cases = fr.all_cases()
-    models = sorted(p for p in root.iterdir() if p.is_dir()) if root.exists() else []
+    models = sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith("_")) if root.exists() else []
     found = [(m.name, c) for m in models for c in cases if (m / f"{c}.txt").exists()]
     unknown = [str(p.relative_to(root)) for m in models for p in m.glob("*.txt") if p.stem not in cases]
     if not found:

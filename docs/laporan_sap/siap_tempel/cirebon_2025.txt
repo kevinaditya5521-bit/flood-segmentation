@@ -2,16 +2,19 @@ Tulis laporan banjir dari data berikut.
 
 <data>
 Daerah: Cirebon, Jawa Barat
-Latar kejadian: Sungai meluap di Kota dan Kabupaten Cirebon pada 17 Januari 2025 (BPBD).
 Tanggal citra sebelum banjir: 25 Desember 2024
 Tanggal citra saat banjir: 18 Januari 2025
+Jarak kedua citra: 24 hari
 Air sebelum banjir: 1.583,7 km²
 Air saat banjir: 1.758,9 km²
 Air banjir baru: 189,2 km²
+Air lama yang surut: 14,5 km²
+Bagian peta yang tergenang air baru: 7,6%
 Keterbatasan:
 - Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.
+- Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.
 - Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.
+- Sawah yang sedang digenangi untuk tanam bisa ikut terhitung sebagai banjir.
 - Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.
-- Air surut dengan cepat dan citra diambil sehari setelah banjir mulai, sehingga sebagian banjir mungkin sudah tidak terlihat.
-- Januari adalah musim tanam padi, sehingga sawah yang tergenang bisa ikut terhitung sebagai banjir.
+- Penyebab banjir tidak dapat diketahui dari citra satelit.
 </data>

@@ -1,0 +1,20 @@
+Tulis laporan banjir dari data berikut.
+
+<data>
+Daerah: Sentani, Papua
+Tanggal citra sebelum banjir: 5 Maret 2019
+Tanggal citra saat banjir: 17 Maret 2019
+Jarak kedua citra: 12 hari
+Air sebelum banjir: 96,4 km²
+Air saat banjir: 118,3 km²
+Air banjir baru: 31,7 km²
+Air lama yang surut: 9,8 km²
+Bagian peta yang tergenang air baru: 1,3%
+Keterbatasan:
+- Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.
+- Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.
+- Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.
+- Sawah yang sedang digenangi untuk tanam bisa ikut terhitung sebagai banjir.
+- Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.
+- Penyebab banjir tidak dapat diketahui dari citra satelit.
+</data>

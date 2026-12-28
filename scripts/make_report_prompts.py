@@ -18,8 +18,8 @@ def write(root: Path = fr.ROOT) -> list[str]:
     (out / "0_system.txt").write_text(system + "\n", encoding="utf-8", newline="\n")
     for name, f in cases.items():
         (out / f"{name}.txt").write_text(fr.prompts(f)[1] + "\n", encoding="utf-8", newline="\n")
-    (root / "data.json").write_text(json.dumps({e: fr.facts(e) for e in fr.EVENTS}, indent=1, ensure_ascii=False)
-                                    + "\n", encoding="utf-8", newline="\n")
+    data = {e: {**fr.facts(e), "context": {k: fr.EVENTS[e][k] for k in ("context", "source")}} for e in fr.EVENTS}
+    (root / "data.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     return list(cases)
 
 

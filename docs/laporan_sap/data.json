@@ -2,57 +2,79 @@
  "demak_2024": {
   "id": "demak_2024",
   "area": "Demak, Jawa Tengah",
-  "background": "Tanggul Sungai Wulan jebol pada 8 Februari 2024 setelah hujan lebat (Kompas).",
   "before_date": "2024-01-28",
   "during_date": "2024-02-09",
+  "days": 12,
+  "share": 3.5,
+  "limits": [
+   "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
+   "Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.",
+   "Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.",
+   "Sawah yang sedang digenangi untuk tanam bisa ikut terhitung sebagai banjir.",
+   "Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.",
+   "Penyebab banjir tidak dapat diketahui dari citra satelit."
+  ],
   "km2": {
    "before": 480.8,
    "during": 502.9,
-   "new": 87.9
+   "new": 87.9,
+   "receded": 66.6
   },
-  "limits": [
-   "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
-   "Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.",
-   "Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.",
-   "Sebagian air lama surut di antara kedua citra, sehingga air banjir baru lebih besar daripada kenaikan luas air secara keseluruhan."
-  ]
+  "context": {
+   "context": "Tanggul Sungai Wulan jebol pada 8 Februari 2024 setelah hujan lebat.",
+   "source": "Kompas"
+  }
  },
  "cirebon_2025": {
   "id": "cirebon_2025",
   "area": "Cirebon, Jawa Barat",
-  "background": "Sungai meluap di Kota dan Kabupaten Cirebon pada 17 Januari 2025 (BPBD).",
   "before_date": "2024-12-25",
   "during_date": "2025-01-18",
+  "days": 24,
+  "share": 7.6,
+  "limits": [
+   "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
+   "Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.",
+   "Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.",
+   "Sawah yang sedang digenangi untuk tanam bisa ikut terhitung sebagai banjir.",
+   "Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.",
+   "Penyebab banjir tidak dapat diketahui dari citra satelit."
+  ],
   "km2": {
    "before": 1583.7,
    "during": 1758.9,
-   "new": 189.2
+   "new": 189.2,
+   "receded": 14.5
   },
-  "limits": [
-   "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
-   "Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.",
-   "Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.",
-   "Air surut dengan cepat dan citra diambil sehari setelah banjir mulai, sehingga sebagian banjir mungkin sudah tidak terlihat.",
-   "Januari adalah musim tanam padi, sehingga sawah yang tergenang bisa ikut terhitung sebagai banjir."
-  ]
+  "context": {
+   "context": "Sungai meluap di Kota dan Kabupaten Cirebon pada 17 Januari 2025.",
+   "source": "BPBD Kota Cirebon"
+  }
  },
  "kalsel_2021": {
   "id": "kalsel_2021",
-  "area": "Kalimantan Selatan (Banjarmasin, Banjarbaru, dan Kabupaten Banjar)",
-  "background": "Hujan lebat berhari-hari membuat Sungai Martapura dan Riam Kiwa meluap pada Januari 2021 (ReliefWeb).",
+  "area": "Kalimantan Selatan",
   "before_date": "2021-01-09",
   "during_date": "2021-01-21",
+  "days": 12,
+  "share": 10.6,
+  "limits": [
+   "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
+   "Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.",
+   "Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.",
+   "Sawah yang sedang digenangi untuk tanam bisa ikut terhitung sebagai banjir.",
+   "Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.",
+   "Penyebab banjir tidak dapat diketahui dari citra satelit."
+  ],
   "km2": {
    "before": 640.0,
    "during": 892.8,
-   "new": 264.7
+   "new": 264.7,
+   "receded": 12.1
   },
-  "limits": [
-   "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
-   "Genangan kecil, air di bawah tanaman, dan air di area padat bangunan bisa terlewat.",
-   "Air sebelum banjir dan air saat banjir mencakup air yang memang selalu ada, seperti laut, sungai, atau tambak.",
-   "Citra sebelum banjir diambil saat musim hujan, ketika rawa dan sawah sudah basah.",
-   "Peta hanya mencakup sebagian Kalimantan Selatan, bukan seluruh provinsi."
-  ]
+  "context": {
+   "context": "Hujan lebat berhari-hari membuat Sungai Martapura dan Riam Kiwa meluap pada Januari 2021.",
+   "source": "ReliefWeb"
+  }
  }
 }
