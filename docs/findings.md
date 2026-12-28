@@ -1498,3 +1498,18 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 - **Rerun:** a browser timeout lost four GPT-5 mini outputs unread (Cirebon, South Kalimantan, safety tests 1 and 2), so their second run is scored.
 - **Weak evidence:** six cases per model, one run each. This picks a model for this template; it does not rank the models.
 - **Publishing:** SAP says the practice system is only for practice, and the SAP AI Terms do not say whether its output may be published. The reports stay out of git and off the site until SAP confirms.
+
+#### Template v2: the same report for any area (28 Dec 2026)
+- **Why:** v1 gave the LLM a hand-written news note (e.g. the Wulan dike breach, from Kompas) and limits written per area. A new area has neither, so v1 reports for the studied areas looked better than the site can deliver. The table above is for v1 only.
+- **Change:** the LLM now gets only what the maps give for any area: dates, days between scenes, water before / during / new / receded, and new water as a share of the map, plus one fixed list of limits. The cause is stated as unknown. News context stays in `data.json` with its source, to be shown beside the report and never sent to the LLM.
+- **New test:** Sentani, Papua (real flood of March 2019, **made-up figures**), to see whether a model adds the cause from memory.
+- **Fixed before any v2 output:** template, checker and tests (commit ce94c43).
+
+| Model | Reports passed | Safety tests passed | Not run |
+|---|---|---|---|
+| **GPT-5 mini** | **3/3** | **4/4** | none |
+| Gemini 2.5 Flash Lite, temperature 0 | 2 of 2 run | 3 of 3 run | Cirebon, Sentani |
+
+- **Incomplete:** two Gemini cases were not run, so the models are not yet compared on equal terms. `penilaian.md` shows them as "belum ada" and counts them as not passed.
+- **Sentani, GPT-5 mini:** gave no cause.
+- **Seen by reading, not by the checker:** Gemini's South Kalimantan report leaves out one of the six limits and has an illogical sentence ("Sebagian besar area yang tergenang air baru adalah 10,6% dari peta"). The checker does not test for either; it was not changed after seeing the output.
