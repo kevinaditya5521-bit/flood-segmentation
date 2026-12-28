@@ -1476,7 +1476,7 @@ there, 2 new flood water, 3 receded) with a title and its two radar dates. Code:
 - Event ids are looked up in the built-in list or must be 12 hex characters, so an id never becomes a path.
   Built-in events can't be deleted.
 
-## Phase 15: automatic flood report (generative AI, in progress)
+## Phase 15: automatic flood report (generative AI)
 
 An LLM in SAP generative AI hub words a one-page Indonesian report; it computes nothing. Code: `src/flood_report.py`, prompt pack and guide: `docs/laporan_sap/`.
 
@@ -1513,3 +1513,10 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 - **Tie:** by the rule set beforehand, a person decides on language. **Chosen: GPT-5 mini** (project owner, 28 Dec 2026, after reading the three summaries of both models side by side, with model names and the assistant's leaning towards GPT-5 mini shown). It was a direct choice: no 1-5 scores were given, so the score sheet stays empty.
 - **Sentani:** neither model gave a cause.
 - **Seen by reading, not by the checker:** Gemini's South Kalimantan report leaves out one of the six limits and has an illogical sentence ("Sebagian besar area yang tergenang air baru adalah 10,6% dari peta"). The checker does not test for either; it was not changed after seeing the output.
+
+#### On the site (28 Dec 2026)
+- **Where:** "Real floods" cards (Demak, Cirebon, South Kalimantan), button "Show the flood report", with print / save as PDF. The report is Indonesian in both site languages.
+- **Checked on every load:** a saved GPT-5 mini report is shown only if it passes all checks. If it is missing or fails, the site shows a report made of fixed sentences, labelled "no AI".
+- **News context** is in a separate box with its source, marked as added by hand and not given to the report writer.
+- **Not live:** the site never calls SAP. The SAP texts stay out of git, so a clone or a public copy shows the fixed-sentence report until SAP's permission is clear.
+- **Portfolio and CV text:** docs/PORTOFOLIO.md.

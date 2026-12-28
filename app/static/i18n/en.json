@@ -2,6 +2,15 @@
  "lang": "en",
  "note": "English is the key and the text in the page and app.js; this file lists every string.",
  "ui": {
+    "Show the flood report": "Show the flood report",
+    "Hide the report": "Hide the report",
+    "Print or save as PDF": "Print or save as PDF",
+    "Worded by AI ({model}, SAP generative AI hub). All figures come from this project's maps and were checked automatically against them.": "Worded by AI ({model}, SAP generative AI hub). All figures come from this project's maps and were checked automatically against them.",
+    "Automatic report with fixed sentences, no AI. All figures come from this project's maps.": "Automatic report with fixed sentences, no AI. All figures come from this project's maps.",
+    "The report is available in Indonesian only.": "The report is available in Indonesian only.",
+    "From the news, not from the satellite": "From the news, not from the satellite",
+    "Added by hand for this event. It was not given to the report writer.": "Added by hand for this event. It was not given to the report writer.",
+    "The report couldn't be loaded. Check that the site's server is running.": "The report couldn't be loaded. Check that the site's server is running.",
   "{device} · {n} models ready": "{device} · {n} models ready",
   "model server offline: showcase only": "model server offline: showcase only",
   "{a} of {b}": "{a} of {b}",
@@ -444,6 +453,8 @@
   "No radar picture is kept for this event, so the slider shows the map only.": "No radar picture is kept for this event, so the slider shows the map only."
  },
  "html": {
+    "rep.01": "Show the flood report",
+    "rep.02": "One page: main figures, limits and follow-up advice.",
   "nav.01": "Flood Mapping",
   "nav.11": "Home",
   "nav.12": "Water detection",

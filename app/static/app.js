@@ -1417,6 +1417,72 @@ function renderWhole() {
   document.querySelectorAll("#wa-pills button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.file === v.sample)));
 }
 
+// The one-page flood report of the open card. The report itself is Indonesian in both languages; the text comes
+// from /api/report (saved beforehand, no LLM runs here) and is inserted with textContent.
+const rep = { open: false, event: null };
+function reportNode(r) {
+  const box = document.createDocumentFragment();
+  box.appendChild(el("h3", { class: "rep-title" }, r.title));
+  box.appendChild(el("p", { class: "rep-by", lang: I18N.lang }, r.written_by === "llm"
+    ? _t("Worded by AI ({model}, SAP generative AI hub). All figures come from this project's maps and were checked automatically against them.", { model: r.model })
+    : _t("Automatic report with fixed sentences, no AI. All figures come from this project's maps.")));
+  if (!isID()) box.appendChild(el("p", { class: "note", lang: "en" }, _t("The report is available in Indonesian only.")));
+  box.appendChild(el("h4", {}, "Ringkasan"));
+  box.appendChild(el("p", { class: "rep-sum" }, r.summary));
+  r.sections.forEach((s) => {
+    const part = el("section", { class: "rep-part" });
+    part.appendChild(el("h4", {}, s.title));
+    const ul = el("ul", s.title === "Angka utama" ? { class: "rep-nums" } : {});
+    s.items.forEach((x) => {
+      const li = el("li"), i = x.lastIndexOf(": ");
+      if (s.title === "Angka utama" && i > 0) { li.appendChild(el("span", {}, x.slice(0, i))); li.appendChild(el("b", {}, x.slice(i + 2))); }
+      else li.textContent = x;
+      ul.appendChild(li);
+    });
+    part.appendChild(ul); box.appendChild(part);
+  });
+  const news = el("aside", { class: "rep-news" });
+  news.appendChild(el("h4", { lang: I18N.lang }, _t("From the news, not from the satellite")));
+  news.appendChild(el("p", {}, `${r.context.text} (${r.context.source})`));
+  news.appendChild(el("p", { class: "note", lang: I18N.lang }, _t("Added by hand for this event. It was not given to the report writer.")));
+  box.appendChild(news);
+  return box;
+}
+function closeReport() {
+  rep.open = false; rep.event = null;
+  $("rep").classList.add("hidden"); $("rep").replaceChildren(); setMsg("rep-msg", ""); $("rep-msg").classList.add("hidden");
+  $("rep-btn").textContent = _t("Show the flood report"); $("rep-btn").setAttribute("aria-expanded", "false");
+}
+async function openReport() {
+  const event = wa.cur?.event;
+  if (!event) return;
+  rep.open = true; rep.event = event;
+  $("rep-btn").textContent = _t("Hide the report"); $("rep-btn").setAttribute("aria-expanded", "true");
+  try {
+    const r = await api(`/api/report/${encodeURIComponent(event)}`);
+    if (!rep.open || rep.event !== event) return;   // another flood was picked meanwhile
+    const print = el("button", { class: "small rep-print", type: "button", lang: I18N.lang }, _t("Print or save as PDF"));
+    print.onclick = () => printReport(r);
+    $("rep").replaceChildren(reportNode(r), print);
+    $("rep").classList.remove("hidden");
+    $("rep").focus({ preventScroll: true });
+    $("rep").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch {
+    if (rep.event !== event) return;
+    closeReport();
+    setMsg("rep-msg", _t("The report couldn't be loaded. Check that the site's server is running."), true);
+    $("rep-msg").classList.remove("hidden");
+  }
+}
+function printReport(r) {
+  const root = el("div", { id: "print-root", class: "rep", lang: "id" });
+  root.appendChild(reportNode(r));
+  document.body.appendChild(root);
+  document.body.classList.add("printing-report");
+  window.addEventListener("afterprint", () => { document.body.classList.remove("printing-report"); root.remove(); }, { once: true });
+  window.print();
+}
+
 async function openRegion(name) {
   showPage("prediksi", $("region"));
   if ([...$("rg-select").options].some((o) => o.value === name)) {
@@ -1428,6 +1494,7 @@ async function openRegion(name) {
 function setupWhole() {
   bindCompare("wa-view", "wa-slider");
   document.querySelectorAll("#wa-tabs button").forEach((b) => { b.onclick = () => { wa.view = b.dataset.v; renderWhole(); }; });
+  $("rep-btn").onclick = () => (rep.open ? closeReport() : openReport());
   $("wa-rec").onchange = () => { wa.receded = $("wa-rec").checked; renderWhole(); };
   $("wa-go").onclick = (e) => { e.preventDefault(); if (wa.cur) openRegion(wa.cur.region); };
 }
@@ -1453,6 +1520,7 @@ async function setupUploadExamples() {
   };
   const whole = (x) => {
     wa.cur = wa.byFile[x.file]; wa.receded = false;
+    closeReport();
     renderWhole();
     if (x.event && state.events[x.event]) selectEvent(x.event);   // the case-study details below follow the pill
   };

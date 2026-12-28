@@ -203,3 +203,41 @@ def check(report: str, f: dict) -> dict[str, list[str]]:
 
 def passed(result: dict[str, list[str]]) -> bool:
     return not any(result.values())
+
+
+# --------------------------------------------------------------------------- what the site shows
+CHOSEN = ("gpt-5-mini", "GPT-5 mini")   # picked by the project owner, docs/findings.md Phase 15
+
+
+def template_report(f: dict) -> str:
+    """The same report worded by fixed sentences, without an LLM: shown when no saved LLM report is on this computer."""
+    k = {key: km2(v) for key, v in f["km2"].items()}
+    lines = [f"Laporan banjir: {f['area']}", "", "Ringkasan",
+             f"Citra radar {date_id(f['before_date'])} dibandingkan dengan citra {date_id(f['during_date'])}. "
+             f"Luas air banjir baru diperkirakan {k['new']}, atau {pct(f['share'])} dari peta. "
+             "Penyebab banjir tidak dapat diketahui dari citra satelit.", "", "Angka utama"]
+    lines += [f"- {label}: {k[key]}" for key, label in AREAS] + [f"- {SHARE}: {pct(f['share'])}"]
+    lines += ["", "Keterbatasan"] + [f"- {x}" for x in f["limits"]]
+    lines += ["", "Saran tindak lanjut",
+              "- Cek di lapangan apakah lokasi yang ditandai sebagai air banjir baru memang tergenang.",
+              "- Bandingkan dengan citra satelit pada tanggal lain untuk melihat apakah air naik atau surut.",
+              "- Periksa area sawah, karena genangan tanam bisa terlihat seperti banjir."]
+    return "\n".join(lines) + "\n"
+
+
+def site_report(event: str, root: Path = ROOT) -> dict:
+    """The report for one event card. A saved LLM report is used only if it passes every check."""
+    f = facts(event)
+    folder, label = CHOSEN
+    path = root / "hasil" / folder / f"{event}.txt"
+    text = path.read_text(encoding="utf-8-sig") if path.exists() else ""
+    by_llm = bool(text) and passed(check(text, f))
+    if not by_llm:
+        text = template_report(f)
+    sec = _sections(plain(text))
+    bullets = {s: [re.sub(r"^\s*(?:-|\d+[.)])\s*", "", x).strip() for x in sec[s].splitlines() if x.strip()]
+               for s in SECTIONS[1:]}
+    return {"event": event, "title": f"Laporan banjir: {f['area']}", "written_by": "llm" if by_llm else "template",
+            "model": label if by_llm else None, "summary": " ".join(sec["Ringkasan"].split()),
+            "sections": [{"title": s, "items": bullets[s]} for s in SECTIONS[1:]],
+            "context": {"text": EVENTS[event]["context"], "source": EVENTS[event]["source"]}}

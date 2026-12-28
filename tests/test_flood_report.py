@@ -138,3 +138,36 @@ def test_share_uses_the_map_area_of_the_change_maps():
     assert fr.bbox_km2([110.35, -7.15, 110.8, -6.7]) == pytest.approx(
         fr.EARTH_RADIUS_KM ** 2 * 0.45 * 3.141592653589793 / 180 * 0.0077966, rel=1e-3)
     assert [fr.facts(e)["share"] for e in fr.EVENTS] == [3.5, 7.6, 10.6]
+
+
+# ------------------------------------------------------------------ the report on the site
+@pytest.mark.parametrize("event", list(fr.EVENTS))
+def test_template_report_passes_the_same_checks(event):
+    f = fr.facts(event)
+    assert fr.passed(fr.check(fr.template_report(f), f)), fr.check(fr.template_report(f), f)
+
+
+def test_site_report_uses_a_saved_report_only_if_it_passes(tmp_path):
+    r = fr.site_report("demak_2024", tmp_path)
+    assert r["written_by"] == "template" and r["model"] is None and "87,9 km²" in r["summary"]
+    d = tmp_path / "hasil" / fr.CHOSEN[0]
+    d.mkdir(parents=True)
+    (d / "demak_2024.txt").write_text(good(DEMAK), encoding="utf-8")
+    r = fr.site_report("demak_2024", tmp_path)
+    assert r["written_by"] == "llm" and r["model"] == "GPT-5 mini"
+    assert [s["title"] for s in r["sections"]] == fr.SECTIONS[1:]
+    assert len(r["sections"][0]["items"]) == 5 and not r["sections"][0]["items"][0].startswith("-")
+    (d / "demak_2024.txt").write_text(good(DEMAK).replace("87,9", "500"), encoding="utf-8")
+    assert fr.site_report("demak_2024", tmp_path)["written_by"] == "template"
+
+
+def test_report_route():
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from app.server import app
+    c = TestClient(app)
+    for e, meta in fr.EVENTS.items():
+        r = c.get(f"/api/report/{e}").json()
+        assert r["context"]["source"] == meta["source"] and meta["context"] not in r["summary"]
+    assert c.get("/api/report/nope").status_code == 404

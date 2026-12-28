@@ -801,6 +801,16 @@ def event_view(event_id: str):
     return e | {"view": nums | {"images": {k: _file_url(f) for k, f in files.items()}}}
 
 
+@app.get("/api/report/{event}")
+def flood_report(event: str):
+    """A saved flood report (docs/laporan_sap/hasil/, worded by an LLM in SAP generative AI hub). No LLM is called here."""
+    from src import flood_report as fr
+
+    if event not in fr.EVENTS:
+        raise HTTPException(404, "no report for this event")
+    return fr.site_report(event)
+
+
 @app.delete("/api/events/{event_id}")
 def event_delete(event_id: str):
     from src import events as evs

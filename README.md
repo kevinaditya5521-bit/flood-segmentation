@@ -65,6 +65,14 @@ Buka http://127.0.0.1:8000. Penjelasan tiap langkah dan masalah yang sering munc
 [docs/SETUP_REKAN.md](docs/SETUP_REKAN.md). Isi web dan format file unggahan: [app/README.md](app/README.md).
 Semua hasil penelitian: [docs/findings.md](docs/findings.md).
 
+## Laporan banjir otomatis
+
+Di Deteksi air → Banjir nyata, tombol "Lihat laporan banjir" membuka laporan satu halaman (bahasa Indonesia, bisa
+dicetak). Promptnya dijalankan manual di SAP generative AI hub dengan GPT-5 mini, bukan dipanggil oleh web. AI hanya menyusun
+kalimat; angkanya dari peta proyek ini dan diperiksa `src/flood_report.py`. Teks dari SAP tidak ada di repo, jadi hasil
+clone menampilkan laporan kalimat baku tanpa AI. Prompt dan cara mengulangnya:
+[docs/laporan_sap/PANDUAN.md](docs/laporan_sap/PANDUAN.md).
+
 ## Tests
 
 ```powershell

@@ -1,6 +1,15 @@
 {
  "lang": "id",
  "ui": {
+    "Show the flood report": "Lihat laporan banjir",
+    "Hide the report": "Tutup laporan",
+    "Print or save as PDF": "Cetak atau simpan PDF",
+    "Worded by AI ({model}, SAP generative AI hub). All figures come from this project's maps and were checked automatically against them.": "Kalimat disusun AI ({model}, SAP generative AI hub). Semua angka berasal dari peta proyek ini dan sudah dicocokkan otomatis.",
+    "Automatic report with fixed sentences, no AI. All figures come from this project's maps.": "Laporan otomatis dengan kalimat baku, tanpa AI. Semua angka berasal dari peta proyek ini.",
+    "The report is available in Indonesian only.": "Laporan hanya tersedia dalam bahasa Indonesia.",
+    "From the news, not from the satellite": "Dari berita, bukan dari satelit",
+    "Added by hand for this event. It was not given to the report writer.": "Ditambahkan manual untuk kejadian ini. Info ini tidak diberikan ke penyusun laporan.",
+    "The report couldn't be loaded. Check that the site's server is running.": "Laporan tidak bisa dimuat. Pastikan server web menyala.",
   "{device} · {n} models ready": "{device} · {n} model siap",
   "model server offline: showcase only": "server model mati: hanya tampilan",
   "{a} of {b}": "{a} dari {b}",
@@ -443,6 +452,8 @@
   "No radar picture is kept for this event, so the slider shows the map only.": "Gambar radar tidak disimpan untuk kejadian ini, jadi slider hanya menampilkan peta."
  },
  "html": {
+    "rep.01": "Lihat laporan banjir",
+    "rep.02": "Satu halaman: angka utama, keterbatasan, dan saran tindak lanjut.",
   "nav.01": "Pemetaan Banjir",
   "nav.11": "Beranda",
   "nav.12": "Deteksi air",

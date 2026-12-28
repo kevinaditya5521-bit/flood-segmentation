@@ -87,4 +87,8 @@ are cached in `outputs/own_area/examples/`.
 | `render.py` | Raster-to-PNG/JPEG colouring, with the same colours as the report figures |
 | `static/` | `index.html`, `style.css` and `app.js` (vanilla JS, no CDN) |
 
+**Flood report:** `GET /api/report/{event}` returns the report of a "Real floods" card. It uses the saved LLM text in
+`docs/laporan_sap/hasil/gpt-5-mini/` (git-ignored) if it is there and passes every check in `src/flood_report.py`;
+otherwise it returns the fixed-sentence report, labelled as made without AI. No LLM is called.
+
 **Safety:** the server only listens on 127.0.0.1. Chip ids and sample names are looked up in fixed lists and never used as paths. Uploads are capped at 400 MB and 6,000 px per side.
