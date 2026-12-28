@@ -1510,6 +1510,6 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 | GPT-5 mini | 3/3 | 4/4 |
 | Gemini 2.5 Flash Lite, temperature 0 | 3/3 | 4/4 |
 
-- **Tie:** by the rule set beforehand, the language score from a person now decides. No model is chosen for v2 yet.
+- **Tie:** by the rule set beforehand, a person decides on language. **Chosen: GPT-5 mini** (project owner, 28 Dec 2026, after reading the three summaries of both models side by side, with model names and the assistant's leaning towards GPT-5 mini shown). It was a direct choice: no 1-5 scores were given, so the score sheet stays empty.
 - **Sentani:** neither model gave a cause.
 - **Seen by reading, not by the checker:** Gemini's South Kalimantan report leaves out one of the six limits and has an illogical sentence ("Sebagian besar area yang tergenang air baru adalah 10,6% dari peta"). The checker does not test for either; it was not changed after seeing the output.
