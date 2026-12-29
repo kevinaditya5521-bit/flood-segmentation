@@ -212,7 +212,7 @@
   "main model": "main model",
   "land only": "daratan saja",
   "whole box": "seluruh kotak",
-  "Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2": "Melihat banjir menembus awan: deep learning dengan Sentinel-1 dan Sentinel-2",
+  "FloodLens · Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2": "FloodLens · Melihat banjir menembus awan: deep learning dengan Sentinel-1 dan Sentinel-2",
   "Model: {label}.": "Model: {label}.",
   "all flooding": "semua banjir",
   "flooded again (also in {first})": "banjir lagi (juga banjir di {first})",
@@ -454,7 +454,7 @@
  "html": {
     "rep.01": "Lihat laporan banjir",
     "rep.02": "Satu halaman: angka utama, keterbatasan, dan saran tindak lanjut.",
-  "nav.01": "Pemetaan Banjir",
+  "nav.01": "FloodLens",
   "nav.11": "Beranda",
   "nav.12": "Deteksi air",
   "nav.13": "Daerah rawan banjir",

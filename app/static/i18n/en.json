@@ -213,7 +213,7 @@
   "main model": "main model",
   "land only": "land only",
   "whole box": "whole box",
-  "Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2": "Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2",
+  "FloodLens · Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2": "FloodLens · Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2",
   "Model: {label}.": "Model: {label}.",
   "all flooding": "all flooding",
   "flooded again (also in {first})": "flooded again (also in {first})",
@@ -455,7 +455,7 @@
  "html": {
     "rep.01": "Show the flood report",
     "rep.02": "One page: main figures, limits and follow-up advice.",
-  "nav.01": "Flood Mapping",
+  "nav.01": "FloodLens",
   "nav.11": "Home",
   "nav.12": "Water detection",
   "nav.13": "Flood-prone areas",

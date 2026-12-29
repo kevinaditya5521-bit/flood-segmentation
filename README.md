@@ -1,4 +1,4 @@
-# Flood Segmentation from Satellite Imagery
+# FloodLens: Flood Segmentation from Satellite Imagery
 
 COMP6826 Deep Learning (BINUS) final project: pixel-level flood/water segmentation on Sen1Floods11 (Sentinel-1 SAR, Sentinel-2 optical, and fused inputs), comparing U-Net, DeepLabV3+ and SegFormer, with an Indonesian flood case study.
 

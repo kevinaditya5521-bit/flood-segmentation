@@ -43,7 +43,7 @@ MAX_UPLOAD_MB = 400
 DISPLAY_PX = 1400             # uploaded results are thinned to this for the browser
 THRESHOLD = 0.5
 
-app = FastAPI(title="Flood mapping with Sentinel-1/2", docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="FloodLens: flood mapping with Sentinel-1/2", docs_url="/api/docs", redoc_url=None)
 _state = {"device": None}
 _model_lock = threading.Lock()
 _downloads: OrderedDict[str, tuple[bytes, str]] = OrderedDict()   # token -> (GeoTIFF bytes, filename)
