@@ -1534,3 +1534,7 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 - Chips: 235 train, 83 validation, 128 test (including our 30 test chips and the 45 of Phase 12), up to 2,920 weak chips (max 400 per country, no Bolivia, none overlapping a validation or test chip on the ground).
 
 **Checked.** A small end-to-end trial ran on the laptop (download, all steps, final). Its scores mean nothing (6 chips per group). Peak GPU memory at batch 16 is 4.6 GB (U-Net++).
+
+**Added before any training (at the owner's request).**
+- SegFormer-B2 joins the architecture step, so there are 8 experiments of 3 seeds. The old recipe showed no clear winner (E6 vs E1 and E7: every interval includes zero), and the new recipe had not been tried on it. No Sentinel-1 weights exist for its encoder, so it starts from ImageNet; a loss could come from that, not only from the architecture.
+- Every experiment is scored for the slides (`hasil_percobaan.csv`: IoU, F1, precision, recall). The winner is still fixed on validation before the test is opened, and is not changed afterwards.

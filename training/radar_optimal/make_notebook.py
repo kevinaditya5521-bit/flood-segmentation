@@ -37,7 +37,7 @@ def build() -> nbf.NotebookNode:
              "        shutil.copy(f, out / f.name); print('dipakai lagi:', f.name)"),
         md("## 6. Latihan: teknik ditambah satu per satu\n\nHanya teknik yang menaikkan skor **validasi** yang disimpan."),
         code(run.format("search") + " --hours 9"),
-        md("## 7. Hasil akhir\n\nGabungan 3 seed, lalu data uji dibuka sekali. Unduh `hasil/hasil_radar_optimal.zip` dari tab **Output**."),
+        md("## 7. Hasil akhir\n\nPemenang ditetapkan dari skor validasi. Setelah itu data uji dibuka sekali, dan semua percobaan dinilai untuk tabel di PPT.\n\nUnduh `hasil/hasil_radar_optimal.zip` dari tab **Output**."),
         code(run.format("final")),
     ])
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}

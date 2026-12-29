@@ -2,7 +2,8 @@
 
     python radar_opt.py prep      # download the chips and pack them into .npy files
     python radar_opt.py search    # add the techniques one by one, keep what raises the VALIDATION IoU
-    python radar_opt.py final     # 3-seed ensemble + flips, threshold from validation, test opened once
+    python radar_opt.py final     # 3-seed ensemble + flips, threshold from validation, test opened once;
+                                  # also writes the metrics of every experiment to hasil_percobaan.csv
     python radar_opt.py smoke     # a few minutes on very little data, to see that everything works
 
 No leakage: training uses the official train split only, minus the 45 "never seen" chips. The search reads only
@@ -56,7 +57,8 @@ STEPS = [
     ("aug", {"radar_aug": {"aug": "radar"}}),
     ("loss", {"focal_tversky": {"loss": "focal_tversky"}, "lovasz": {"loss": "lovasz"}}),
     ("weak", {"weak_pretrain": {"weak": True}}),
-    ("arch", {"deeplabv3plus": {"arch": "deeplabv3plus"}, "unetplusplus": {"arch": "unetplusplus"}}),
+    ("arch", {"deeplabv3plus": {"arch": "deeplabv3plus"}, "unetplusplus": {"arch": "unetplusplus"},
+              "segformer": {"arch": "segformer"}}),
 ]
 MIN_GAIN = 0.003      # mean validation IoU over the seeds must rise by at least this much
 FULL = {"seeds": [0, 1, 2], "epochs": 40, "iters": 60, "batch": 16, "weak_epochs": 12, "weak_iters": 250,
@@ -246,6 +248,8 @@ def normalise(x: torch.Tensor) -> torch.Tensor:
 
 def build(arch: str, encoder: Path | None) -> torch.nn.Module:
     import segmentation_models_pytorch as smp
+    if arch == "segformer":                               # no Sentinel-1 weights exist for this encoder: ImageNet instead
+        return smp.Segformer(encoder_name="mit_b2", encoder_weights="imagenet" if encoder else None, in_channels=2, classes=1)
     cls = {"unet": smp.Unet, "unetplusplus": smp.UnetPlusPlus, "deeplabv3plus": smp.DeepLabV3Plus}[arch]
     net = cls(encoder_name="resnet50", encoder_weights=None, in_channels=2, classes=1)
     if encoder:
@@ -310,7 +314,7 @@ def probs(net, x: torch.Tensor, tta: bool = False) -> torch.Tensor:
 
 def score(tp, fp, fn) -> dict:
     d = lambda a, b: float(a / b) if b else 0.0
-    return {"iou": d(tp, tp + fp + fn), "precision": d(tp, tp + fp), "recall": d(tp, tp + fn)}
+    return {"iou": d(tp, tp + fp + fn), "f1": d(2 * tp, 2 * tp + fp + fn), "precision": d(tp, tp + fp), "recall": d(tp, tp + fn)}
 
 
 @torch.no_grad()
@@ -455,32 +459,27 @@ def counts(p: np.ndarray, y: np.ndarray, t: float) -> np.ndarray:
     return np.stack([(w & (y == 1)).sum((1, 2)), (w & (y == 0)).sum((1, 2)), (~w & (y == 1)).sum((1, 2))], 1)
 
 
-def final(data: Path, out: Path, o: dict) -> None:
-    res = out / "final_test.json"
-    if res.exists():
-        print("The test was already opened; showing the saved result.\n" + res.read_text())
-        return
-    s = json.loads((out / "search.json").read_text())
-    if not s["finished"]:
-        raise SystemExit("The search is not finished. Run `search` again first; the test stays closed.")
-    cfg = s["best"]["cfg"]
+GROUPS = {"test128": lambda i: True,
+          "official_test": lambda i: i not in UNSEEN30 and not i.startswith("Bolivia"),
+          "project_test30": lambda i: i in TEST30,
+          "unseen45": lambda i: i in UNSEEN30 or i.startswith("Bolivia"),
+          "bolivia15": lambda i: i.startswith("Bolivia")}
+
+
+def assess(cfg: dict, o: dict, out: Path, v: Group, t: Group) -> dict:
+    """One experiment: seeds averaged, 8 flips, threshold from validation, then the metrics on validation and test."""
     nets = []
     for sd in o["seeds"]:
         n = build(cfg["arch"], None)
         n.load_state_dict(torch.load(out / f"{tag(cfg)}-s{sd}.pth", map_location="cpu", weights_only=True))
         nets.append(n.to(DEV).eval())
-    v, t = Group(data, "valid"), Group(data, "test")
     pv, yv = predict(nets, v), np.array(v.y)
     grid = [round(x, 2) for x in np.arange(0.2, 0.71, 0.02)]
     thr = max(grid, key=lambda q: score(*counts(pv, yv, q).sum(0))["iou"])
     c = counts(predict(nets, t), np.array(t.y), thr)
-    pick = {"official_test": lambda i: i not in UNSEEN30 and not i.startswith("Bolivia"),
-            "project_test30": lambda i: i in TEST30,
-            "unseen45": lambda i: i in UNSEEN30 or i.startswith("Bolivia"),
-            "bolivia15": lambda i: i.startswith("Bolivia")}
     rep = {"model": tag(cfg), "ensemble": len(nets), "tta": 8, "threshold": thr,
            "valid": {**score(*counts(pv, yv, thr).sum(0)), "chips": len(v.ids)}}
-    for name, f in pick.items():
+    for name, f in GROUPS.items():
         m = np.array([f(i) for i in t.ids], bool)
         if m.any():
             sub = c[m]
@@ -488,11 +487,54 @@ def final(data: Path, out: Path, o: dict) -> None:
             b = [score(*sub[rng.integers(len(sub), size=len(sub))].sum(0))["iou"] for _ in range(2000)]
             rep[name] = {**score(*sub.sum(0)), "chips": int(m.sum()), "iou_95": [float(q) for q in np.percentile(b, [2.5, 97.5])]}
     rep["per_chip"] = {i: [int(q) for q in r] for i, r in zip(t.ids, c)}
-    res.write_text(json.dumps(rep, indent=1))
-    print(json.dumps({k: q for k, q in rep.items() if k != "per_chip"}, indent=1))
+    return rep
+
+
+def table(log: list, reps: dict, winner: str) -> list:
+    """One row per experiment, for the slides. The winner was fixed on validation before any test score existed."""
+    rows = []
+    for r in log:
+        e, c = reps[r["tag"]], r["cfg"]
+        row = {"step": r["step"], "experiment": r["try"], "arch": c["arch"], "augmentation": c["aug"], "loss": c["loss"],
+               "weak_pretraining": "yes" if c["weak"] else "no", "kept": "yes" if r["kept"] else "no",
+               "final_model": "yes" if r["tag"] == winner else "no",
+               "search_valid_iou_mean": round(r["valid_iou"], 4), "search_valid_iou_std": round(r["std"], 4)}
+        for g in ("valid", "test128", "project_test30", "unseen45"):
+            row.update({f"{g}_{k}": round(e[g][k], 4) if g in e else "" for k in ("iou", "f1", "precision", "recall")})
+        rows.append(row)
+    return rows
+
+
+def final(data: Path, out: Path, o: dict) -> None:
+    res, tab = out / "final_test.json", out / "hasil_percobaan.csv"
+    if res.exists():
+        print("The test was already opened; showing the saved result.\n" + res.read_text())
+        return
+    s = json.loads((out / "search.json").read_text())
+    if not s["finished"]:
+        raise SystemExit("The search is not finished. Run `search` again first; the test stays closed.")
+    winner = tag(s["best"]["cfg"])                        # fixed here, from validation only
+    v, t = Group(data, "valid"), Group(data, "test")
+    reps = {}
+    for r in s["log"]:
+        if r["tag"] not in reps:
+            print("  scoring", r["tag"], flush=True)
+            reps[r["tag"]] = assess(r["cfg"], o, out, v, t)
+    rows = table(s["log"], reps, winner)
+    with open(tab, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    res.write_text(json.dumps({**reps[winner], "experiments": reps}, indent=1))
+    print(f"\n{'experiment':16}{'IoU':>8}{'F1':>8}{'prec.':>8}{'recall':>8}   (test, {len(t.ids)} chips)")
+    for r in rows:
+        print(f"{r['experiment']:16}" + "".join(f"{r['test128_' + k]:8.3f}" for k in ("iou", "f1", "precision", "recall"))
+              + ("   <- final model (chosen on validation)" if r["final_model"] == "yes" else ""))
+    print(json.dumps({k: q for k, q in reps[winner].items() if k != "per_chip"}, indent=1))
     import zipfile
+    keep = [res, tab, out / "search.json"] + sorted(out.glob("*-s[0-9].json")) + [out / f"{winner}-s{sd}.pth" for sd in o["seeds"]]
     with zipfile.ZipFile(out / "hasil_radar_optimal.zip", "w") as z:
-        for f in [res, out / "search.json"] + [out / f"{tag(cfg)}-s{sd}{e}" for sd in o["seeds"] for e in (".pth", ".json")]:
+        for f in keep:
             z.write(f, f.name)
     print("Saved", out / "hasil_radar_optimal.zip")
 

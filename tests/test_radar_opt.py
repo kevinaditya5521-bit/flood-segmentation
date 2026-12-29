@@ -102,6 +102,29 @@ def test_final_needs_finished_search(tmp_path):
         R.final(tmp_path, tmp_path, R.SMOKE)
 
 
+def test_segformer_is_tried_and_fits_radar():
+    assert "segformer" in dict(R.STEPS)["arch"]
+    net = R.build("segformer", None).eval()
+    assert net(torch.zeros(1, 2, 64, 64)).shape == (1, 1, 64, 64)
+
+
+def test_f1_matches_iou():
+    s = R.score(60, 20, 20)
+    assert s["iou"] == pytest.approx(0.6) and s["f1"] == pytest.approx(0.75)
+    assert R.score(0, 0, 0)["f1"] == 0
+
+
+def test_table_keeps_every_experiment_and_the_validation_winner():
+    a, b = dict(R.START), {**R.START, "aug": "radar"}
+    log = [{"step": "start", "try": "start", "cfg": a, "tag": R.tag(a), "valid_iou": 0.60, "std": 0.01, "kept": True},
+           {"step": "aug", "try": "radar_aug", "cfg": b, "tag": R.tag(b), "valid_iou": 0.55, "std": 0.01, "kept": False}]
+    reps = {R.tag(a): {g: R.score(5, 3, 3) for g in ("valid", "test128")}, R.tag(b): {g: R.score(9, 1, 1) for g in ("valid", "test128")}}
+    rows = R.table(log, reps, R.tag(a))
+    assert [r["experiment"] for r in rows] == ["start", "radar_aug"]
+    assert [r["final_model"] for r in rows] == ["yes", "no"]          # a better test score does not change the winner
+    assert rows[1]["test128_iou"] == pytest.approx(9 / 11, abs=1e-4) and rows[1]["unseen45_iou"] == ""
+
+
 def test_notebook_holds_the_same_code():
     nb = json.loads((KIT / "radar_optimal_kaggle.ipynb").read_text(encoding="utf-8"))
     cells = ["".join(c["source"]) for c in nb["cells"]]
