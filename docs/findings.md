@@ -1520,3 +1520,17 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 - **News context** is in a separate box with its source, marked as added by hand and not given to the report writer.
 - **Not live:** the site never calls SAP. The SAP texts stay out of git, so a clone or a public copy shows the fixed-sentence report until SAP's permission is clear.
 - **Portfolio and CV text:** docs/PORTOFOLIO.md.
+
+## Phase 16: a tuned radar-only water detector (kit ready, not trained yet)
+
+**Goal.** The best radar-only detector we can make, not a like-for-like comparison. Training is run by the project owner on Kaggle with `training/radar_optimal/` (guide: `PANDUAN.md`). E1–E7 and the site are unchanged.
+
+**Why these techniques.** With radar input, U-Net, SegFormer and DeepLabV3+ all stop near IoU 0.50–0.54 on the test chips, so the architecture is not the main limit. Two of three E1 seeds peaked at epoch 3–4.
+
+**Rules fixed before any training.**
+- Techniques are added one at a time (radar augmentation, loss, weak-label pre-training, architecture), 3 seeds each. One is kept only if the mean validation IoU rises by at least 0.003.
+- Start: U-Net with a ResNet50 encoder pre-trained on Sentinel-1 (torchgeo `resnet50_sentinel1_all_moco`, CC-BY-4.0).
+- Final model: 3-seed ensemble, 8-way flips/rotations, threshold from validation. The test is opened once.
+- Chips: 235 train, 83 validation, 128 test (including our 30 test chips and the 45 of Phase 12), up to 2,920 weak chips (max 400 per country, no Bolivia, none overlapping a validation or test chip on the ground).
+
+**Checked.** A small end-to-end trial ran on the laptop (download, all steps, final). Its scores mean nothing (6 chips per group). Peak GPU memory at batch 16 is 4.6 GB (U-Net++).
