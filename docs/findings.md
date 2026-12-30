@@ -1593,3 +1593,29 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 - The new model finds only about a quarter of the labelled water. Its extra caution costs most where water stands among plants.
 
 **Decision for the website: keep E1.** The rule was set before these runs: swap only if the new model's mean MMFlood IoU is not below E1's, in both sets (0.269 and 0.356). It passes the first (0.291) and misses the second (0.352). The Indonesian check points the same way, more strongly. The new model is reported as the best on Sen1Floods11, not as better for Indonesia.
+
+## Phase 18: choosing between the new radar models on 26 MMFlood events
+
+`python scripts/phase18_mmflood26.py run`. No training. The event list (`configs/tiers/mmflood26.json`) and the rule were committed before scoring: one scene per event of the MMFlood test split, the one with the most EMS flood, at least 2 km²; the winner is the new model with the highest mean flood IoU. Spain (EMSR388) is left out because Sen1Floods11 holds the same flood.
+
+| Model | IoU [95%] | F1 | Precision | Recall |
+|---|---|---|---|---|
+| **U-Net (new)** | 0.335 [0.250, 0.425] | 0.458 | 0.439 | 0.572 |
+| DeepLabV3+ (new) | 0.326 [0.241, 0.415] | 0.447 | 0.441 | 0.573 |
+| E1 (old U-Net) | 0.292 [0.212, 0.377] | 0.408 | 0.428 | 0.486 |
+| SegFormer (new) | 0.282 [0.193, 0.378] | 0.386 | 0.437 | 0.442 |
+| Otsu | 0.212 [0.155, 0.274] | 0.324 | 0.236 | 0.750 |
+
+Mean over events, each event counted once; the interval is a bootstrap over events.
+
+**Winner by the rule: U-Net (new).** Paired differences in IoU over the 26 events:
+- against DeepLabV3+ (new): +0.010 [-0.004, +0.026], higher in 13 of 26 events
+- against E1 (old U-Net): +0.043 [+0.009, +0.082], higher in 19 of 26 events
+- against Otsu: +0.124 [+0.065, +0.188], higher in 20 of 26 events
+- against SegFormer (new): +0.053 [+0.017, +0.091], higher in 17 of 26 events
+
+- All scores are low: small floods, EMS masks that may come from another sensor or day, and flood-only scoring. They compare models; they are not the accuracy to expect.
+- 5 of the 26 scenes have no permanent-water file, so rivers count as false alarms there; the order of the top two is the same without them.
+- The events are mostly European, with none in Southeast Asia. This set chose the model, so its score is no longer a neutral one; that needs a dataset not used so far (Kuro Siwo, planned).
+- SegFormer stays the winner of the validation rule in Phase 16. The website still runs E1; nothing was swapped.
+- Two of the 26 scenes (Togo 0-7, Guyana 0-7) had already been scored for E1, Otsu and SegFormer in Phases 10 and 17, before the rule was fixed; the two other new models had not been scored on any MMFlood scene.
