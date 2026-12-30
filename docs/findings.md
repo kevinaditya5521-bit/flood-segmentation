@@ -1656,3 +1656,22 @@ Mean over events, each event counted once; the interval is a bootstrap over even
 - The windows are the most flooded part of each event (some are over 90% water), so these IoU values are higher than over a whole scene and should not be set beside the MMFlood ones. Otsu needs both land and water in view and is at a disadvantage in the fullest windows.
 - The USA 2017 event belongs to the same storms as MMFlood EMSR203 but lies about 370 km from the scene used there; it passed the rule and was kept.
 - A fair test of E1 against the new models: the same dates, places and expert labels with the unfiltered images from Earth Engine.
+
+## Phase 20: Kuro Siwo with the unfiltered images from Earth Engine
+
+`scripts/phase20_kurosiwo_gee.py`. Same 27 events, windows, labels and models as Phase 19; only the radar is replaced by COPERNICUS/S1_GRD, the kind of image the website uses. All 27 images were found on the Kuro Siwo date, with no shift (correlation of smoothed VH 0.91 to 0.99). The website rule was committed before scoring, but the Phase 19 scores of these events were already known.
+
+| Model | IoU [95%] | F1 | Precision | Recall | U-Net (new) minus this [95%] |
+|---|---|---|---|---|---|
+| U-Net (new) | 0.776 [0.710, 0.834] | 0.864 | 0.882 | 0.870 |  |
+| E1 (old U-Net) | 0.774 [0.708, 0.831] | 0.861 | 0.820 | 0.932 | +0.003 [-0.048, +0.061], higher in 13 of 27 |
+| DeepLabV3+ (new) | 0.758 [0.678, 0.824] | 0.844 | 0.878 | 0.858 | +0.018 [-0.004, +0.043], higher in 19 of 27 |
+| SegFormer (new) | 0.756 [0.672, 0.825] | 0.842 | 0.911 | 0.817 | +0.021 [-0.000, +0.044], higher in 14 of 27 |
+| Otsu | 0.624 [0.517, 0.723] | 0.727 | 0.685 | 0.899 | +0.153 [+0.080, +0.229], higher in 22 of 27 |
+
+**By the rule the website keeps E1**: the interval for the new U-Net minus E1 contains zero. The two are level here.
+- They err differently: E1 finds more water (recall 0.932 against 0.870), the new U-Net gives fewer false alarms (precision 0.882 against 0.820).
+- The order of the four deep models is not settled by these 27 events. All four are above Otsu.
+- Real speckle gives a different picture from the artificial speckle of Phase 19 (E1 ahead by 0.082 there), so that check overstated E1's lead.
+- Over all labelled sets the new U-Net is above E1 on Sen1Floods11 (128 chips, 0.695 against 0.624) and on MMFlood (0.335 against 0.292), and level here. It is also far less upset by a speckle filter.
+- It has not been scored on the Indonesian labels, by the owner's decision; there is no measured gain for Indonesia.
