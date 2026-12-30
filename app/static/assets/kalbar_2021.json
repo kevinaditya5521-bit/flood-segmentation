@@ -22,7 +22,6 @@
   "before",
   "early",
   "during",
-  "late",
   "after"
  ],
  "phase_labels": {
@@ -33,14 +32,14 @@
   "after": "After"
  },
  "notes": {
-  "flood": "Only patches along the Kapuas and Melawi meanders. Radar picks up open water on the banks and in clearings, but not water under the riverside forest or in Sintang town. The timing still fits a month-long flood. New water peaked around 3-15 Nov (53-56 km\u00b2), and by 9 Dec only 14 km\u00b2 remained."
+  "flood": "Only patches along the Kapuas and Melawi meanders. Radar picks up open water on the banks and in clearings, but not water under the riverside forest or in Sintang town. The timing still fits a month-long flood. New water reached 57 km\u00b2 on 3 Nov, and by 9 Dec only 16 km\u00b2 remained."
  },
  "water_table": [
   {
    "phase": "before",
    "date": "2021-09-28",
-   "water_km2": 83.0012861931744,
-   "water_outside_permanent_km2": 30.14853378916185,
+   "water_km2": 83.4343132498886,
+   "water_outside_permanent_km2": 30.92399044105575,
    "nodata_frac": 0.0,
    "local_time": "28 Sep 05:15 WIB",
    "new_vs_before_km2": 0.0,
@@ -51,11 +50,11 @@
   {
    "phase": "early",
    "date": "2021-10-22",
-   "water_km2": 84.68329751879364,
-   "water_outside_permanent_km2": 32.19243039020851,
+   "water_km2": 94.07115964212495,
+   "water_outside_permanent_km2": 41.76138504075269,
    "nodata_frac": 0.0,
    "local_time": "22 Oct 05:15 WIB",
-   "new_vs_before_km2": 9.311239298059697,
+   "new_vs_before_km2": 16.499451915339645,
    "rain_7d_mm": 151.71,
    "label": "Early",
    "acq_time_utc": "2021-10-21T22:15"
@@ -63,35 +62,23 @@
   {
    "phase": "during",
    "date": "2021-11-03",
-   "water_km2": 133.63929786844523,
-   "water_outside_permanent_km2": 80.74743343794549,
+   "water_km2": 137.61823547215036,
+   "water_outside_permanent_km2": 85.06401133917493,
    "nodata_frac": 0.0,
    "local_time": "03 Nov 05:15 WIB",
-   "new_vs_before_km2": 52.56477511112709,
+   "new_vs_before_km2": 57.2571052182612,
    "rain_7d_mm": 133.67,
    "label": "During",
    "acq_time_utc": "2021-11-02T22:15"
   },
   {
-   "phase": "late",
-   "date": "2021-11-15",
-   "water_km2": 137.1895862264757,
-   "water_outside_permanent_km2": 84.30989442437571,
-   "nodata_frac": 0.0,
-   "local_time": "15 Nov 05:15 WIB",
-   "new_vs_before_km2": 56.369391308317645,
-   "rain_7d_mm": 83.88,
-   "label": "Late",
-   "acq_time_utc": "2021-11-14T22:15"
-  },
-  {
    "phase": "after",
    "date": "2021-12-09",
-   "water_km2": 94.48343402363068,
-   "water_outside_permanent_km2": 41.60583751180647,
+   "water_km2": 94.589186853908,
+   "water_outside_permanent_km2": 42.05781135959779,
    "nodata_frac": 0.0,
    "local_time": "09 Dec 05:15 WIB",
-   "new_vs_before_km2": 14.152937336135306,
+   "new_vs_before_km2": 15.611345184934464,
    "rain_7d_mm": 68.17999999999999,
    "label": "After",
    "acq_time_utc": "2021-12-08T22:15"
@@ -483,56 +470,7 @@
    "rain_mm": 15.5
   }
  ],
- "agreement": [
-  {
-   "optical date": "2021-10-23",
-   "radar date": "2021-10-22",
-   "reference": "S2 model (E2)",
-   "scope": "whole box",
-   "iou": 0.6929937399,
-   "precision": 0.8155546803,
-   "recall": 0.8217905158,
-   "valid_frac": 0.5619409883,
-   "radar_water_frac": 0.0414001641,
-   "ref_water_frac": 0.0410860152
-  },
-  {
-   "optical date": "2021-10-23",
-   "radar date": "2021-10-22",
-   "reference": "S2 model (E2)",
-   "scope": "land only",
-   "iou": 0.3689896216,
-   "precision": 0.5626407417,
-   "recall": 0.5173920701,
-   "valid_frac": 0.5462224055,
-   "radar_water_frac": 0.0140896908,
-   "ref_water_frac": 0.0153219087
-  },
-  {
-   "optical date": "2021-10-23",
-   "radar date": "2021-10-22",
-   "reference": "NDWI > 0",
-   "scope": "whole box",
-   "iou": 0.6825563243,
-   "precision": 0.7592372504,
-   "recall": 0.8711035051,
-   "valid_frac": 0.5619409883,
-   "radar_water_frac": 0.0414001641,
-   "ref_water_frac": 0.0360835958
-  },
-  {
-   "optical date": "2021-10-23",
-   "radar date": "2021-10-22",
-   "reference": "NDWI > 0",
-   "scope": "land only",
-   "iou": 0.3512276612,
-   "precision": 0.4680053631,
-   "recall": 0.5846488136,
-   "valid_frac": 0.5462224055,
-   "radar_water_frac": 0.0140896908,
-   "ref_water_frac": 0.0112786526
-  }
- ],
+ "agreement": [],
  "optical": [
   {
    "phase": "early",
@@ -584,18 +522,6 @@
    "file": "assets/kalbar_2021/sar_during.jpg"
   },
   {
-   "id": "water_late",
-   "phase": "late",
-   "kind": "water",
-   "file": "assets/kalbar_2021/water_late.png"
-  },
-  {
-   "id": "sar_late",
-   "phase": "late",
-   "kind": "sar",
-   "file": "assets/kalbar_2021/sar_late.jpg"
-  },
-  {
    "id": "water_after",
    "phase": "after",
    "kind": "water",
@@ -615,11 +541,11 @@
    "from": "before",
    "to": "during",
    "file": "assets/kalbar_2021/change_flood.png",
-   "note": "Only patches along the Kapuas and Melawi meanders. Radar picks up open water on the banks and in clearings, but not water under the riverside forest or in Sintang town. The timing still fits a month-long flood. New water peaked around 3-15 Nov (53-56 km\u00b2), and by 9 Dec only 14 km\u00b2 remained.",
+   "note": "Only patches along the Kapuas and Melawi meanders. Radar picks up open water on the banks and in clearings, but not water under the riverside forest or in Sintang town. The timing still fits a month-long flood. New water reached 57 km\u00b2 on 3 Nov, and by 9 Dec only 16 km\u00b2 remained.",
    "areas_km2": {
-    "permanent / already water": 81.07452275731815,
-    "new flood water": 52.56477511112709,
-    "water receded": 1.9985020684578572
+    "permanent / already water": 80.36113025388914,
+    "new flood water": 57.257105218261195,
+    "water receded": 3.2581668467080322
    },
    "nodata_km2": 0.0
   }

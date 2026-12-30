@@ -9,7 +9,9 @@
    "nodata_frac": 0.6640129089355469,
    "iou": {
     "e1_unet_s1": 0.8083617441234524,
-    "e7_deeplab_s1": 0.821480443368582
+    "e7_deeplab_s1": 0.821480443368582,
+    "unet_radar": 0.8177287719382719,
+    "segformer_radar": 0.8318414011189491
    },
    "example": null
   },
@@ -22,7 +24,9 @@
    "nodata_frac": 0.09281158447265625,
    "iou": {
     "e1_unet_s1": 0.8692055536420538,
-    "e7_deeplab_s1": 0.8762377415976388
+    "e7_deeplab_s1": 0.8762377415976388,
+    "unet_radar": 0.874469004247966,
+    "segformer_radar": 0.8370937520578041
    },
    "example": "bolivia_a"
   },
@@ -35,7 +39,9 @@
    "nodata_frac": 0.003086090087890625,
    "iou": {
     "e1_unet_s1": 0.0021609940572663,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0206993006993007,
+    "segformer_radar": 0.00044943820224719103
    },
    "example": null
   },
@@ -48,7 +54,9 @@
    "nodata_frac": 0.20090103149414062,
    "iou": {
     "e1_unet_s1": 0.6464682050378722,
-    "e7_deeplab_s1": 0.6596942125504174
+    "e7_deeplab_s1": 0.6596942125504174,
+    "unet_radar": 0.7650046646625894,
+    "segformer_radar": 0.761303550232006
    },
    "example": null
   },
@@ -61,7 +69,9 @@
    "nodata_frac": 0.4257469177246094,
    "iou": {
     "e1_unet_s1": 0.0,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": null
   },
@@ -74,7 +84,9 @@
    "nodata_frac": 0.3304939270019531,
    "iou": {
     "e1_unet_s1": 0.361326166312327,
-    "e7_deeplab_s1": 0.2772891294542174
+    "e7_deeplab_s1": 0.2772891294542174,
+    "unet_radar": 0.13717261603802205,
+    "segformer_radar": 0.011993458113756133
    },
    "example": null
   },
@@ -87,7 +99,9 @@
    "nodata_frac": 0.21938705444335938,
    "iou": {
     "e1_unet_s1": 0.5427763184481713,
-    "e7_deeplab_s1": 0.5674365336896354
+    "e7_deeplab_s1": 0.5674365336896354,
+    "unet_radar": 0.5805411670953019,
+    "segformer_radar": 0.5815207749352447
    },
    "example": null
   },
@@ -100,7 +114,9 @@
    "nodata_frac": 0.502288818359375,
    "iou": {
     "e1_unet_s1": 0.7030258302583026,
-    "e7_deeplab_s1": 0.6890909090909091
+    "e7_deeplab_s1": 0.6890909090909091,
+    "unet_radar": 0.7260149922020426,
+    "segformer_radar": 0.7407684897784438
    },
    "example": null
   },
@@ -113,7 +129,9 @@
    "nodata_frac": 0.397247314453125,
    "iou": {
     "e1_unet_s1": 0.1782354688583028,
-    "e7_deeplab_s1": 0.2089769746429612
+    "e7_deeplab_s1": 0.2089769746429612,
+    "unet_radar": 0.3664846703065939,
+    "segformer_radar": 0.5037142232903649
    },
    "example": null
   },
@@ -126,7 +144,9 @@
    "nodata_frac": 0.2796134948730469,
    "iou": {
     "e1_unet_s1": 0.7356853106545878,
-    "e7_deeplab_s1": 0.6760106226025376
+    "e7_deeplab_s1": 0.6760106226025376,
+    "unet_radar": 0.7574876448534424,
+    "segformer_radar": 0.615630054729565
    },
    "example": null
   },
@@ -139,7 +159,9 @@
    "nodata_frac": 0.030719757080078125,
    "iou": {
     "e1_unet_s1": 0.0213892418466751,
-    "e7_deeplab_s1": 0.0236220472440944
+    "e7_deeplab_s1": 0.0236220472440944,
+    "unet_radar": 0.03908355795148248,
+    "segformer_radar": 0.041666666666666664
    },
    "example": null
   },
@@ -152,7 +174,9 @@
    "nodata_frac": 0.0,
    "iou": {
     "e1_unet_s1": 0.2663484782743445,
-    "e7_deeplab_s1": 0.2922510423999567
+    "e7_deeplab_s1": 0.2922510423999567,
+    "unet_radar": 0.2642882409419374,
+    "segformer_radar": 0.24827561812457996
    },
    "example": null
   },
@@ -165,7 +189,9 @@
    "nodata_frac": 0.4015159606933594,
    "iou": {
     "e1_unet_s1": 0.6938339364208175,
-    "e7_deeplab_s1": 0.6056453720643692
+    "e7_deeplab_s1": 0.6056453720643692,
+    "unet_radar": 0.768473263972901,
+    "segformer_radar": 0.4894320478670004
    },
    "example": null
   },
@@ -178,7 +204,9 @@
    "nodata_frac": 0.24080276489257812,
    "iou": {
     "e1_unet_s1": 0.6292020620053729,
-    "e7_deeplab_s1": 0.7205377966799287
+    "e7_deeplab_s1": 0.7205377966799287,
+    "unet_radar": 0.6828185907046477,
+    "segformer_radar": 0.7348927875243665
    },
    "example": "bolivia_b"
   },
@@ -191,7 +219,9 @@
    "nodata_frac": 0.2715263366699219,
    "iou": {
     "e1_unet_s1": 0.0,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": null
   },
@@ -204,7 +234,9 @@
    "nodata_frac": 0.0,
    "iou": {
     "e1_unet_s1": null,
-    "e7_deeplab_s1": null
+    "e7_deeplab_s1": null,
+    "unet_radar": null,
+    "segformer_radar": null
    },
    "example": null
   },
@@ -217,7 +249,9 @@
    "nodata_frac": 0.0,
    "iou": {
     "e1_unet_s1": 0.533540173317642,
-    "e7_deeplab_s1": 0.5556291390728477
+    "e7_deeplab_s1": 0.5556291390728477,
+    "unet_radar": 0.7182119205298013,
+    "segformer_radar": 0.6627584078987967
    },
    "example": null
   },
@@ -230,7 +264,9 @@
    "nodata_frac": 0.5517311096191406,
    "iou": {
     "e1_unet_s1": 0.6156243025631342,
-    "e7_deeplab_s1": 0.6101724004771263
+    "e7_deeplab_s1": 0.6101724004771263,
+    "unet_radar": 0.6122247499678071,
+    "segformer_radar": 0.6092883509314104
    },
    "example": "other"
   },
@@ -243,7 +279,9 @@
    "nodata_frac": 0.12371826171875,
    "iou": {
     "e1_unet_s1": 0.508376771674134,
-    "e7_deeplab_s1": 0.5214543966164131
+    "e7_deeplab_s1": 0.5214543966164131,
+    "unet_radar": 0.5236284528619221,
+    "segformer_radar": 0.4804657129528845
    },
    "example": null
   },
@@ -256,7 +294,9 @@
    "nodata_frac": 1.1444091796875e-05,
    "iou": {
     "e1_unet_s1": 0.2265324533497934,
-    "e7_deeplab_s1": 0.2692700745798091
+    "e7_deeplab_s1": 0.2692700745798091,
+    "unet_radar": 0.3132849536048889,
+    "segformer_radar": 0.1643880954199445
    },
    "example": null
   },
@@ -269,7 +309,9 @@
    "nodata_frac": 0.00019073486328125,
    "iou": {
     "e1_unet_s1": 0.2932217141171264,
-    "e7_deeplab_s1": 0.3220187890008914
+    "e7_deeplab_s1": 0.3220187890008914,
+    "unet_radar": 0.38274795268425843,
+    "segformer_radar": 0.3164078056551175
    },
    "example": null
   },
@@ -282,7 +324,9 @@
    "nodata_frac": 1.1444091796875e-05,
    "iou": {
     "e1_unet_s1": 0.749533075014635,
-    "e7_deeplab_s1": 0.7548852897722521
+    "e7_deeplab_s1": 0.7548852897722521,
+    "unet_radar": 0.8032958714260758,
+    "segformer_radar": 0.806431011910464
    },
    "example": null
   },
@@ -295,7 +339,9 @@
    "nodata_frac": 0.1245880126953125,
    "iou": {
     "e1_unet_s1": 0.9130176352896848,
-    "e7_deeplab_s1": 0.9237945616734636
+    "e7_deeplab_s1": 0.9237945616734636,
+    "unet_radar": 0.9446805508062897,
+    "segformer_radar": 0.9433492780729485
    },
    "example": null
   },
@@ -308,7 +354,9 @@
    "nodata_frac": 2.288818359375e-05,
    "iou": {
     "e1_unet_s1": 0.7208451908757133,
-    "e7_deeplab_s1": 0.7261828064485075
+    "e7_deeplab_s1": 0.7261828064485075,
+    "unet_radar": 0.7919433064933842,
+    "segformer_radar": 0.7985323176950535
    },
    "example": null
   },
@@ -321,7 +369,9 @@
    "nodata_frac": 0.15067291259765625,
    "iou": {
     "e1_unet_s1": 0.1532364597093791,
-    "e7_deeplab_s1": 0.1424802110817942
+    "e7_deeplab_s1": 0.1424802110817942,
+    "unet_radar": 0.3576388888888889,
+    "segformer_radar": 0.21910112359550563
    },
    "example": null
   },
@@ -334,7 +384,9 @@
    "nodata_frac": 0.17035293579101562,
    "iou": {
     "e1_unet_s1": 0.1109913793103448,
-    "e7_deeplab_s1": 0.1634541249036237
+    "e7_deeplab_s1": 0.1634541249036237,
+    "unet_radar": 0.15776499589153656,
+    "segformer_radar": 0.12889983579638753
    },
    "example": null
   },
@@ -347,7 +399,9 @@
    "nodata_frac": 0.12567138671875,
    "iou": {
     "e1_unet_s1": 0.0,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": null
   },
@@ -360,7 +414,9 @@
    "nodata_frac": 0.025707244873046875,
    "iou": {
     "e1_unet_s1": 0.2185587005273047,
-    "e7_deeplab_s1": 0.2348596750369276
+    "e7_deeplab_s1": 0.2348596750369276,
+    "unet_radar": 0.16181184668989548,
+    "segformer_radar": 0.23992502343017807
    },
    "example": null
   },
@@ -373,7 +429,9 @@
    "nodata_frac": 0.4946632385253906,
    "iou": {
     "e1_unet_s1": 0.0,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": null
   },
@@ -386,7 +444,9 @@
    "nodata_frac": 0.10927581787109375,
    "iou": {
     "e1_unet_s1": 0.0,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": null
    },
    "example": null
   },
@@ -399,7 +459,9 @@
    "nodata_frac": 0.0,
    "iou": {
     "e1_unet_s1": 0.0134271099744245,
-    "e7_deeplab_s1": 0.021694214876033
+    "e7_deeplab_s1": 0.021694214876033,
+    "unet_radar": 0.06564885496183206,
+    "segformer_radar": 0.017027863777089782
    },
    "example": null
   },
@@ -412,7 +474,9 @@
    "nodata_frac": 0.0,
    "iou": {
     "e1_unet_s1": 0.0,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": null
   },
@@ -425,7 +489,9 @@
    "nodata_frac": 1.9073486328125e-05,
    "iou": {
     "e1_unet_s1": 0.0,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": "dry"
   },
@@ -438,7 +504,9 @@
    "nodata_frac": 0.15596389770507812,
    "iou": {
     "e1_unet_s1": 4.825556145345751e-05,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": null
   },
@@ -451,7 +519,9 @@
    "nodata_frac": 0.1519317626953125,
    "iou": {
     "e1_unet_s1": 0.0147025559828093,
-    "e7_deeplab_s1": 0.0
+    "e7_deeplab_s1": 0.0,
+    "unet_radar": 0.0,
+    "segformer_radar": 0.0
    },
    "example": null
   },
@@ -464,7 +534,9 @@
    "nodata_frac": 0.07928466796875,
    "iou": {
     "e1_unet_s1": 0.6053232807859265,
-    "e7_deeplab_s1": 0.5715624099164024
+    "e7_deeplab_s1": 0.5715624099164024,
+    "unet_radar": 0.7285521784698308,
+    "segformer_radar": 0.5306090739589807
    },
    "example": null
   },
@@ -477,7 +549,9 @@
    "nodata_frac": 0.000335693359375,
    "iou": {
     "e1_unet_s1": 0.4313990621134095,
-    "e7_deeplab_s1": 0.3920016601446697
+    "e7_deeplab_s1": 0.3920016601446697,
+    "unet_radar": 0.23937222790856363,
+    "segformer_radar": 0.19623976038396304
    },
    "example": null
   },
@@ -490,7 +564,9 @@
    "nodata_frac": 6.103515625e-05,
    "iou": {
     "e1_unet_s1": 0.5479891978687687,
-    "e7_deeplab_s1": 0.804559877776472
+    "e7_deeplab_s1": 0.804559877776472,
+    "unet_radar": 0.8251890305834556,
+    "segformer_radar": 0.8193492083281386
    },
    "example": null
   },
@@ -503,7 +579,9 @@
    "nodata_frac": 0.000377655029296875,
    "iou": {
     "e1_unet_s1": 0.621222366710013,
-    "e7_deeplab_s1": 0.6156476456379207
+    "e7_deeplab_s1": 0.6156476456379207,
+    "unet_radar": 0.5852090855547873,
+    "segformer_radar": 0.5684048238107059
    },
    "example": null
   },
@@ -516,7 +594,9 @@
    "nodata_frac": 0.11493301391601562,
    "iou": {
     "e1_unet_s1": 0.100490867864351,
-    "e7_deeplab_s1": 0.1333317157207677
+    "e7_deeplab_s1": 0.1333317157207677,
+    "unet_radar": 0.19215126131796834,
+    "segformer_radar": 0.14449507926504096
    },
    "example": null
   },
@@ -529,7 +609,9 @@
    "nodata_frac": 0.0,
    "iou": {
     "e1_unet_s1": 0.4913396842315635,
-    "e7_deeplab_s1": 0.579186538288491
+    "e7_deeplab_s1": 0.579186538288491,
+    "unet_radar": 0.46841666666666665,
+    "segformer_radar": 0.5175307162121666
    },
    "example": null
   },
@@ -542,7 +624,9 @@
    "nodata_frac": 0.0,
    "iou": {
     "e1_unet_s1": 0.278277109840084,
-    "e7_deeplab_s1": 0.0396701265462818
+    "e7_deeplab_s1": 0.0396701265462818,
+    "unet_radar": 0.027486540096344575,
+    "segformer_radar": 0.016782818944673587
    },
    "example": null
   },
@@ -555,7 +639,9 @@
    "nodata_frac": 2.6702880859375e-05,
    "iou": {
     "e1_unet_s1": 0.4806144241826844,
-    "e7_deeplab_s1": 0.446919766871834
+    "e7_deeplab_s1": 0.446919766871834,
+    "unet_radar": 0.4880562827225131,
+    "segformer_radar": 0.3473934806494933
    },
    "example": null
   },
@@ -568,7 +654,9 @@
    "nodata_frac": 3.0517578125e-05,
    "iou": {
     "e1_unet_s1": 0.2855644593022303,
-    "e7_deeplab_s1": 0.298586663461043
+    "e7_deeplab_s1": 0.298586663461043,
+    "unet_radar": 0.32420784842329087,
+    "segformer_radar": 0.3414407566928469
    },
    "example": null
   },
@@ -581,7 +669,9 @@
    "nodata_frac": 5.7220458984375e-05,
    "iou": {
     "e1_unet_s1": 0.3401688781664656,
-    "e7_deeplab_s1": 0.342378752886836
+    "e7_deeplab_s1": 0.342378752886836,
+    "unet_radar": 0.38113207547169814,
+    "segformer_radar": 0.3739266198282592
    },
    "example": null
   }
@@ -600,5 +690,23 @@
    "iou": 0.5913580620398347
   }
  },
- "selection_rule": ", fixed before any score was computed (`select` runs before `score` and reads labels only):\n- Bolivia A: the Bolivia chip with the largest water share (label water / valid label pixels).\n- Bolivia B: the Bolivia chip whose water share is closest to the Bolivia median.\n- Other country: the leftover chip with the largest water share (leftover chips are never from Bolivia).\n- Not flooded: among leftover chips with < 0.5% water and < 20% NoData, one drawn with random.Random(0)."
+ "selection_rule": ", fixed before any score was computed (`select` runs before `score` and reads labels only):\n- Bolivia A: the Bolivia chip with the largest water share (label water / valid label pixels).\n- Bolivia B: the Bolivia chip whose water share is closest to the Bolivia median.\n- Other country: the leftover chip with the largest water share (leftover chips are never from Bolivia).\n- Not flooded: among leftover chips with < 0.5% water and < 20% NoData, one drawn with random.Random(0).",
+ "groups": {
+  "All": {
+   "n_chips": 45,
+   "iou": 0.6489227907289246
+  },
+  "Bolivia": {
+   "n_chips": 15,
+   "iou": 0.7067192141758849
+  },
+  "Leftover": {
+   "n_chips": 30,
+   "iou": 0.6142361986034818
+  },
+  "Test": {
+   "n_chips": 30,
+   "iou": 0.6091590289228909
+  }
+ }
 }

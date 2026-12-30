@@ -3,16 +3,14 @@
     python scripts/make_whole_area_views.py      # -> app/static/assets/whole_area.json + assets/whole_area/*.png
 
 Three tabs, one water colour, for the same full box as Case studies and Test a new area:
-- "Before": all E1 water of the pre-flood scene in blue #2F65A3.
-- "During (all water)": all E1 water of the flood scene in the same blue.
+- "Before": all water of the pre-flood scene in blue #2F65A3.
+- "During (all water)": all water of the flood scene in the same blue.
 - "New flood water": water already there before (or sea) in that blue at 25% opacity, and new flood
   water in brick #C8553D. Receded water (wet before, dry during) is a separate transparent overlay that
   the page shows only when "Show receded water" is ticked.
 
-Maps come from existing E1 masks and the case studies' change maps. The one exception is Cirebon's full-box
-mask for 25 Dec 2024, which was never saved: the first run makes it with E1 (3 seeds, 512 px tiles, 64 px
-overlap, the same as app.build_region_case) and stores it in outputs/regions/cirebon/. Cirebon's change map
-is then rebuilt with app.build_region_case.change_from_masks, the rule behind its case-study km².
+Maps come from the U-Net masks in outputs/web_unet/ (scripts/build_web_unet.py) and the case studies' change
+maps; Cirebon's change map is rebuilt with app.build_region_case.change_from_masks, the rule behind its km².
 All km² are checked against the case-study JSON.
 """
 
@@ -37,8 +35,7 @@ from src.predict import MASK_NODATA, area_km2  # noqa: E402
 SAMPLES = REPO / "app" / "samples"
 OUT = ASSETS / "whole_area"
 LOC_PX = 360
-IND = REPO / "outputs" / "indonesia" / "demak_2024"
-REG = REPO / "outputs" / "regions" / "cirebon"
+UNET = REPO / "outputs" / "web_unet"
 DREG = REPO / "data" / "regions" / "cirebon"
 
 # colours and the three tab maps live in app.render (shared with the website's "Before + during the flood" mode)
@@ -47,17 +44,18 @@ from app.render import BLUE_DIM, WA_DIM as DIM, flat_water as flat, new_flood_ma
 VIEWS = [
     {"sample": "demak_2024_09feb_s1_crop.tif", "event": "demak_2024", "phase": "during", "change": "change_wave1",
      "region": "demak_2024_16mar", "region_note": "wave1_is_training",
-     "before": IND / "demak_2024_before_e1_s1_mask.tif", "during": IND / "demak_2024_during_e1_s1_mask.tif",
-     "change_tif": IND / "demak_2024_wave1_change.tif"},
+     "before": UNET / "demak_2024" / "demak_2024_before_unet_mask.tif",
+     "during": UNET / "demak_2024" / "demak_2024_during_unet_mask.tif",
+     "change_tif": UNET / "demak_2024" / "demak_2024_wave1_change.tif"},
     {"sample": "cirebon_2025_01_s1_crop.tif", "event": "cirebon_2025", "phase": "jan", "change": "change_january",
      "region": "cirebon", "region_note": None,
-     "before": REG / "cirebon_before_water_e1.tif", "during": REG / "cirebon_water_e1.tif",
-     "change_tif": None, "before_s1": DREG / "cirebon_before_s1.tif"},
+     "before": UNET / "cirebon_2025" / "cirebon_2025_before_jan_unet_mask.tif",
+     "during": UNET / "cirebon_2025" / "cirebon_2025_jan_unet_mask.tif", "change_tif": None},
     {"sample": "kalsel_2021_21jan_s1_crop.tif", "event": "kalsel_2021", "phase": "during", "change": "change_flood",
      "region": "kalsel_2021", "region_note": None,
-     "before": REPO / "outputs" / "kalsel_2021" / "kalsel_2021_before_e1_s1_mask.tif",
-     "during": REPO / "outputs" / "kalsel_2021" / "kalsel_2021_during_e1_s1_mask.tif",
-     "change_tif": REPO / "outputs" / "kalsel_2021" / "kalsel_2021_flood_change.tif"},
+     "before": UNET / "kalsel_2021" / "kalsel_2021_before_unet_mask.tif",
+     "during": UNET / "kalsel_2021" / "kalsel_2021_during_unet_mask.tif",
+     "change_tif": UNET / "kalsel_2021" / "kalsel_2021_flood_change.tif"},
 ]
 
 
@@ -71,22 +69,6 @@ def side_km(bounds) -> tuple[float, float]:
 def read(path: Path):
     with rasterio.open(path) as src:
         return src.read(1), src.transform, src.crs, src.profile
-
-
-def make_cirebon_before(v: dict) -> None:
-    """E1 once, offline, on the 25 Dec 2024 scene (same seeds and tiling as app.build_region_case)."""
-    import torch  # noqa: F401
-
-    from src import region as rg
-    from src.predict import load_runs
-
-    e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], None)
-    m = rg.water_mask(e1, v["before_s1"])
-    _, _, _, prof = read(v["during"])
-    prof.update(dtype="uint8", count=1, nodata=MASK_NODATA, compress="deflate")
-    with rasterio.open(v["before"], "w", **prof) as dst:
-        dst.write(m, 1)
-    print("wrote", v["before"].relative_to(REPO))
 
 
 def cirebon_change(before: np.ndarray, during: np.ndarray) -> np.ndarray:
@@ -103,8 +85,6 @@ def cirebon_change(before: np.ndarray, during: np.ndarray) -> np.ndarray:
 def build(v: dict) -> dict:
     ev = json.loads((ASSETS / f"{v['event']}.json").read_text(encoding="utf-8"))
     bbox = ev["bbox"]
-    if not v["before"].exists() and v.get("before_s1"):
-        make_cirebon_before(v)
     before, _, _, _ = read(v["before"])
     during, transform, crs, prof = read(v["during"])
     b = rasterio.transform.array_bounds(*during.shape, transform)

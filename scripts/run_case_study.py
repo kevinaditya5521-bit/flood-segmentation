@@ -36,21 +36,27 @@ from src.case_study import (  # noqa: E402
 )
 from src.gee.export_indonesia import get_event  # noqa: E402
 from src.predict import area_km2, change_classes, load_runs, predict_geotiff, write_mask  # noqa: E402
+from src.radar_model import MAIN, files as radar_files, load_radar  # noqa: E402
 
 S1_RUNS = [f"outputs/e1_unet_s1_s{s}" for s in (42, 0, 1)]
 S2_RUNS = [f"outputs/e2_unet_s2_s{s}" for s in (42, 0, 1)]
-S1_EXPS = ("e1_unet_s1", "e6_segformer_s1", "e7_deeplab_s1")   # radar-only models (Phase 9: E6, E7)
+S1_EXPS = ("e1_unet_s1", "e6_segformer_s1", "e7_deeplab_s1", MAIN)   # radar-only models; MAIN = the website's U-Net
 
 
 def s1_model(exp: str) -> tuple[list[str], str]:
     """(3 seed runs, mask suffix) for a radar model: e1_unet_s1 -> e1_s1, e6_segformer_s1 -> e6_s1."""
     if exp not in S1_EXPS:
         raise ValueError(f"unknown radar model {exp!r}; one of {S1_EXPS}")
+    if exp == MAIN:
+        return [p.relative_to(REPO).as_posix() for p in radar_files(exp)], "unet"
     return [f"outputs/{exp}_s{s}" for s in (42, 0, 1)], f"{exp.split('_')[0]}_s1"
 
 
 def default_out(event: str, exp: str) -> Path:
-    """E1 writes to outputs/<event>/; another radar model to outputs/<event>_<e6|e7>/, so E1's files stay."""
+    """E1 writes to outputs/<event>/, E6 and E7 to outputs/<event>_<e6|e7>/, the website's U-Net to
+    outputs/web_unet/<event>/, so E1's files stay."""
+    if exp == MAIN:
+        return REPO / "outputs" / "web_unet" / event
     tag = exp.split("_")[0]
     return REPO / "outputs" / (event if tag == "e1" else f"{event}_{tag}")
 
@@ -70,11 +76,11 @@ def predict_phases(runs, phases, kind, suffix, scenes, out, event, redo=False) -
         if mask.exists() and not redo:
             print(f"{ph:9s} reuse {mask.name}")
         else:
-            loaded = loaded or load_runs([REPO / r for r in runs])
+            loaded = loaded or (load_radar() if suffix == "unet" else load_runs([REPO / r for r in runs]))
             t0 = time.time()
             kw = {"s1_path": scene_path(scenes, event, ph, "s1")} if kind == "s1" else \
                 {"s2_path": scene_path(scenes, event, ph, "s2")}
-            s = predict_geotiff(runs, mask, loaded=loaded, **kw) | {"runs": runs}
+            s = predict_geotiff(runs, mask, loaded=loaded, threshold=loaded[1].get("threshold", 0.5), **kw) | {"runs": runs}
             (out / f"{event}_{ph}_{suffix}_summary.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
             print(f"{ph:9s} {kind} water {s['water_area_km2']:7.1f} km2 ({time.time() - t0:.0f} s)")
         masks[ph] = mask

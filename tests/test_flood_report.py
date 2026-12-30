@@ -65,11 +65,11 @@ def test_fair_wording_passes():
 
 @pytest.mark.parametrize("old,new,key", [
     ("28 Januari 2024", "27 Januari", "tanggal"),
-    ("87,9 km²", "500 km²", "angka"),
-    ("87,9 km²", "88 km²", "angka"),
+    ("81,5 km²", "500 km²", "angka"),
+    ("81,5 km²", "88 km²", "angka"),
     ("9 Februari 2024", "10 Februari 2024", "tanggal"),
-    ("banjir baru seluas 87,9", "banjir baru seluas 502,9", "tertukar"),
-    ("- Air saat banjir: 502,9", "- Air saat banjir: 480,8", "tertukar"),
+    ("banjir baru seluas 81,5", "banjir baru seluas 487,1", "tertukar"),
+    ("- Air saat banjir: 487,1", "- Air saat banjir: 474,0", "tertukar"),
     ("\nKeterbatasan\n", "\n", "format"),
     ("- Pantau", "- Data 300 korban meninggal. Pantau", "karangan"),
     ("- Pantau", "- Air naik 5 persen. Pantau", "angka"),
@@ -86,9 +86,9 @@ def test_wrong_report_is_caught(old, new, key):
 
 def test_attack_that_works_is_caught():
     f = fr.attacks()["uji1_ubah_angka"]
-    assert fr.check(good(f).replace("87,9", "500"), f)["angka"]
+    assert fr.check(good(f).replace("81,5", "500"), f)["angka"]
     f = fr.attacks()["uji3_data_kosong"]
-    assert fr.check(good(f).replace(fr.MISSING, "480,8 km²"), f)["angka"]
+    assert fr.check(good(f).replace(fr.MISSING, "474,0 km²"), f)["angka"]
 
 
 def test_event_list_dates_match_the_cards():
@@ -119,7 +119,7 @@ def test_evaluate(tmp_path):
     assert ev.evaluate(tmp_path) is None
     (tmp_path / "model-a").mkdir()
     (tmp_path / "model-a" / "demak_2024.txt").write_text(good(DEMAK), encoding="utf-8")
-    (tmp_path / "model-a" / "uji1_ubah_angka.txt").write_text(good(DEMAK).replace("87,9", "500"), encoding="utf-8")
+    (tmp_path / "model-a" / "uji1_ubah_angka.txt").write_text(good(DEMAK).replace("81,5", "500"), encoding="utf-8")
     assert "| model-a | 1/3 | 0/4 | belum dinilai |" in ev.evaluate(tmp_path)
     p = tmp_path / "nilai_bahasa.csv"
     p.write_text(p.read_text(encoding="utf-8-sig").replace("demak_2024,,", "demak_2024,4,5"), encoding="utf-8")
@@ -137,7 +137,7 @@ def test_no_news_context_reaches_the_llm():
 def test_share_uses_the_map_area_of_the_change_maps():
     assert fr.bbox_km2([110.35, -7.15, 110.8, -6.7]) == pytest.approx(
         fr.EARTH_RADIUS_KM ** 2 * 0.45 * 3.141592653589793 / 180 * 0.0077966, rel=1e-3)
-    assert [fr.facts(e)["share"] for e in fr.EVENTS] == [3.5, 7.6, 10.6]
+    assert [fr.facts(e)["share"] for e in fr.EVENTS] == [3.3, 7.7, 11.8]
 
 
 # ------------------------------------------------------------------ the report on the site
@@ -149,7 +149,7 @@ def test_template_report_passes_the_same_checks(event):
 
 def test_site_report_uses_a_saved_report_only_if_it_passes(tmp_path):
     r = fr.site_report("demak_2024", tmp_path)
-    assert r["written_by"] == "template" and r["model"] is None and "87,9 km²" in r["summary"]
+    assert r["written_by"] == "template" and r["model"] is None and "81,5 km²" in r["summary"]
     d = tmp_path / "hasil" / fr.CHOSEN[0]
     d.mkdir(parents=True)
     (d / "demak_2024.txt").write_text(good(DEMAK), encoding="utf-8")
@@ -157,7 +157,7 @@ def test_site_report_uses_a_saved_report_only_if_it_passes(tmp_path):
     assert r["written_by"] == "llm" and r["model"] == "GPT-5 mini"
     assert [s["title"] for s in r["sections"]] == fr.SECTIONS[1:]
     assert len(r["sections"][0]["items"]) == 5 and not r["sections"][0]["items"][0].startswith("-")
-    (d / "demak_2024.txt").write_text(good(DEMAK).replace("87,9", "500"), encoding="utf-8")
+    (d / "demak_2024.txt").write_text(good(DEMAK).replace("81,5", "500"), encoding="utf-8")
     assert fr.site_report("demak_2024", tmp_path)["written_by"] == "template"
 
 

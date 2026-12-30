@@ -26,8 +26,7 @@
  "phases": [
   "before",
   "during",
-  "receding",
-  "after"
+  "receding"
  ],
  "phase_labels": {
   "before": "Before",
@@ -36,14 +35,14 @@
   "after": "After"
  },
  "notes": {
-  "flood": "New water spreads along the Martapura river and over the low ground north-east of Banjarmasin (Kabupaten Banjar), where reports place the overflowing Martapura and Riam Kiwa. The heaviest rain in the CHIRPS series, about 147 mm, fell on 13-15 Jan, between the two radar passes. Already on 9 Jan the plain held 464 km\u00b2 of water outside permanent water bodies (wet season); by 2 Feb, 120 km\u00b2 of the new water remained."
+  "flood": "New water spreads along the Martapura river and over the low ground north-east of Banjarmasin (Kabupaten Banjar), where reports place the overflowing Martapura and Riam Kiwa. The heaviest rain in the CHIRPS series, about 147 mm, fell on 13-15 Jan, between the two radar passes. Already on 9 Jan the plain held 482 km\u00b2 of water outside permanent water bodies (wet season); by 2 Feb, 127 km\u00b2 of the new water remained."
  },
  "water_table": [
   {
    "phase": "before",
    "date": "2021-01-09",
-   "water_km2": 640.0310666634023,
-   "water_outside_permanent_km2": 463.9562530559438,
+   "water_km2": 656.2967985406384,
+   "water_outside_permanent_km2": 481.6739204938429,
    "nodata_frac": 8.027856462723256e-05,
    "local_time": "09 Jan 06:00 WITA",
    "new_vs_before_km2": 0.0,
@@ -54,11 +53,11 @@
   {
    "phase": "during",
    "date": "2021-01-21",
-   "water_km2": 892.824231052892,
-   "water_outside_permanent_km2": 716.7382626213748,
+   "water_km2": 935.4490249325704,
+   "water_outside_permanent_km2": 760.8779484561894,
    "nodata_frac": 8.035824558467894e-05,
    "local_time": "21 Jan 06:00 WITA",
-   "new_vs_before_km2": 264.7229589453687,
+   "new_vs_before_km2": 295.3157631277552,
    "rain_7d_mm": 129.39999999999998,
    "label": "During",
    "acq_time_utc": "2021-01-20T22:00"
@@ -66,26 +65,14 @@
   {
    "phase": "receding",
    "date": "2021-02-02",
-   "water_km2": 717.8932501947804,
-   "water_outside_permanent_km2": 541.8370541350586,
+   "water_km2": 740.2157703943188,
+   "water_outside_permanent_km2": 565.6803264264779,
    "nodata_frac": 7.940207409532234e-05,
    "local_time": "02 Feb 05:59 WITA",
-   "new_vs_before_km2": 119.59909784287588,
+   "new_vs_before_km2": 126.76362613031807,
    "rain_7d_mm": 130.37,
    "label": "Receding",
    "acq_time_utc": "2021-02-01T21:59"
-  },
-  {
-   "phase": "after",
-   "date": "2021-02-26",
-   "water_km2": 648.3613038085923,
-   "water_outside_permanent_km2": 472.3360931085968,
-   "nodata_frac": 8.239010999956175e-05,
-   "local_time": "26 Feb 05:59 WITA",
-   "new_vs_before_km2": 104.4493865332889,
-   "rain_7d_mm": 103.89,
-   "label": "After",
-   "acq_time_utc": "2021-02-25T21:59"
   }
  ],
  "rainfall": [
@@ -394,63 +381,8 @@
    "rain_mm": 7.48
   }
  ],
- "agreement": [
-  {
-   "optical date": "2021-02-24",
-   "radar date": "2021-02-26",
-   "reference": "S2 model (E2)",
-   "scope": "whole box",
-   "iou": 0.5062236777,
-   "precision": 0.6193445554,
-   "recall": 0.7348611915,
-   "valid_frac": 0.5551257963,
-   "radar_water_frac": 0.2830376943,
-   "ref_water_frac": 0.2385455334
-  },
-  {
-   "optical date": "2021-02-24",
-   "radar date": "2021-02-26",
-   "reference": "S2 model (E2)",
-   "scope": "land only",
-   "iou": 0.4637429171,
-   "precision": 0.5855559283,
-   "recall": 0.6903272335,
-   "valid_frac": 0.531199557,
-   "radar_water_frac": 0.2510920515,
-   "ref_water_frac": 0.2129836868
-  },
-  {
-   "optical date": "2021-02-24",
-   "radar date": "2021-02-26",
-   "reference": "NDWI > 0",
-   "scope": "whole box",
-   "iou": 0.5479495166,
-   "precision": 0.658260911,
-   "recall": 0.7657957748,
-   "valid_frac": 0.5551257963,
-   "radar_water_frac": 0.2830376943,
-   "ref_water_frac": 0.2432928682
-  },
-  {
-   "optical date": "2021-02-24",
-   "radar date": "2021-02-26",
-   "reference": "NDWI > 0",
-   "scope": "land only",
-   "iou": 0.4944430862,
-   "precision": 0.6113390351,
-   "recall": 0.7211240768,
-   "valid_frac": 0.531199557,
-   "radar_water_frac": 0.2510920515,
-   "ref_water_frac": 0.2128654103
-  }
- ],
- "optical": [
-  {
-   "phase": "after",
-   "acq_time": "2021-02-24T02:49",
-   "cloud_frac": 0.4449262121340255
-  }
- ],
+ "agreement": [],
+ "optical": [],
  "layers": [
   {
    "id": "water_before",
@@ -487,24 +419,6 @@
    "phase": "receding",
    "kind": "sar",
    "file": "assets/kalsel_2021/sar_receding.jpg"
-  },
-  {
-   "id": "water_after",
-   "phase": "after",
-   "kind": "water",
-   "file": "assets/kalsel_2021/water_after.png"
-  },
-  {
-   "id": "sar_after",
-   "phase": "after",
-   "kind": "sar",
-   "file": "assets/kalsel_2021/sar_after.jpg"
-  },
-  {
-   "id": "rgb_after",
-   "phase": "after",
-   "kind": "optical",
-   "file": "assets/kalsel_2021/rgb_after.jpg"
   }
  ],
  "changes": [
@@ -514,11 +428,11 @@
    "from": "before",
    "to": "during",
    "file": "assets/kalsel_2021/change_flood.png",
-   "note": "New water spreads along the Martapura river and over the low ground north-east of Banjarmasin (Kabupaten Banjar), where reports place the overflowing Martapura and Riam Kiwa. The heaviest rain in the CHIRPS series, about 147 mm, fell on 13-15 Jan, between the two radar passes. Already on 9 Jan the plain held 464 km\u00b2 of water outside permanent water bodies (wet season); by 2 Feb, 120 km\u00b2 of the new water remained.",
+   "note": "New water spreads along the Martapura river and over the low ground north-east of Banjarmasin (Kabupaten Banjar), where reports place the overflowing Martapura and Riam Kiwa. The heaviest rain in the CHIRPS series, about 147 mm, fell on 13-15 Jan, between the two radar passes. Already on 9 Jan the plain held 482 km\u00b2 of water outside permanent water bodies (wet season); by 2 Feb, 127 km\u00b2 of the new water remained.",
    "areas_km2": {
-    "permanent / already water": 627.9519042075425,
-    "new flood water": 264.7229589453687,
-    "water receded": 12.146540408253781
+    "permanent / already water": 639.9825994108083,
+    "new flood water": 295.3157631277552,
+    "water receded": 16.843030800355706
    },
    "nodata_km2": 0.3620674008935971
   }

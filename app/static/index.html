@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
-<title>FloodLens · Seeing floods through clouds: deep learning on Sentinel-1 and Sentinel-2</title>
+<title>FloodLens · Seeing floods through clouds: deep learning on Sentinel-1 radar</title>
 <link href="fonts/dm-sans-latin.woff2" rel="preload" as="font" type="font/woff2" crossorigin=""/>
 <link href="fonts/dm-serif-display-latin.woff2" rel="preload" as="font" type="font/woff2" crossorigin=""/>
 <link href="style.css" rel="stylesheet"/>
@@ -53,8 +53,8 @@
 <div class="about">
 <h2 data-i18n="home.23">About the project</h2>
 <p class="lede" data-i18n="hero.03">Floods come with rain, and rain comes with clouds, which optical satellites can't see through.
-      Radar can. We trained segmentation networks to map flood water from both kinds of imagery, measured
-      how much each one helps, and then used the radar model on a real flood in Demak, Central Java, in 2024.</p>
+      Radar can. We trained segmentation networks to map flood water from radar, tested them on flood
+      events from three datasets, and then used the best one on real floods in Indonesia.</p>
 <p class="problem" data-i18n="hero.04"><b>Problem:</b> floods come with clouds. Can radar and deep learning map them anyway, and
       predict where the next one will go?</p>
 <div class="findings">
@@ -122,7 +122,7 @@
 <div class="pred hidden" id="pred">
 <p class="result-say" id="pred-say"></p>
 <div class="panels">
-<figure><div class="img-box"><img alt="Sentinel-2 true colour" data-i18n-attr="alt=attr.007" id="im-rgb"/><span class="na" data-i18n="try.10" id="na-rgb">no optical image</span></div><figcaption data-i18n="try.11">Optical (S2 true colour)</figcaption></figure>
+<figure><div class="img-box"><img alt="Sentinel-2 true colour" data-i18n-attr="alt=attr.007" id="im-rgb"/><span class="na" data-i18n="try.10" id="na-rgb">no optical image</span></div><figcaption data-i18n="try.11">Optical photo (only to look at)</figcaption></figure>
 <figure><div class="img-box"><img alt="Water probability" data-i18n-attr="alt=attr.010" id="im-prob"/></div><figcaption data-i18n="try.14">Water probability <span aria-hidden="true" class="ramp"></span></figcaption></figure>
 <figure><div class="img-box"><img alt="Errors against the label" data-i18n-attr="alt=attr.011" id="im-err"/></div><figcaption data-i18n="try.15">Errors against the label</figcaption></figure>
 </div>
@@ -142,7 +142,6 @@
 <div class="picker">
 <div class="filters">
 <label><span data-i18n="try.03">Country</span> <select id="f-country"><option data-i18n="try.opt1" value="">All</option></select></label>
-<label class="check"><input id="f-s2" type="checkbox"/> <span data-i18n="try.04">has optical</span></label>
 <label><span data-i18n="try.05">Sort</span> <select id="f-sort">
 <option data-i18n="try.opt2" value="water">most water</option>
 <option data-i18n="try.opt3" value="hard">hardest for radar</option>
@@ -152,26 +151,26 @@
 <div aria-label="Test chips" class="chip-list" data-i18n-attr="aria-label=attr.003" id="chip-list" role="listbox"></div>
 </div>
 </details>
-<details class="tech" id="results"><summary data-i18n="results.18">All models: E1–E7 and Otsu</summary>
+<details class="tech" id="results"><summary data-i18n="results.18">Results of all models</summary>
 <div class="stat-cards">
-<div class="tile"><span class="tile-num" id="t-s2">–</span><span class="tile-lab" data-i18n="hero.09">test <span class="term" data-term="iou">IoU</span>, optical (E2 U-Net)</span></div>
-<div class="tile"><span class="tile-num" id="t-s1">–</span><span class="tile-lab" data-i18n="hero.10">test <span class="term" data-term="iou">IoU</span>, radar only (E1 U-Net)</span></div>
-<div class="tile"><span class="tile-num" id="d-otsu">–</span><span class="tile-lab" data-i18n="det.04">test <span class="term" data-term="iou">IoU</span>, best simple thresholding on radar (Otsu)</span></div>
+<div class="tile"><span class="tile-num" id="t-s1">–</span><span class="tile-lab" data-i18n="hero.10">test <span class="term" data-term="iou">IoU</span>, new U-Net (used on this site)</span></div>
+<div class="tile"><span class="tile-num" id="t-s2">–</span><span class="tile-lab" data-i18n="hero.09">test <span class="term" data-term="iou">IoU</span>, first U-Net (baseline)</span></div>
+<div class="tile"><span class="tile-num" id="d-otsu">–</span><span class="tile-lab" data-i18n="det.04">test <span class="term" data-term="iou">IoU</span>, simple thresholding on radar (Otsu)</span></div>
 </div>
-<h2 data-i18n="results.01">Results on the Sen1Floods11 test set</h2>
-<p class="sub" data-i18n="results.02">Water IoU on the 30 test chips. Each bar is the mean of three seeds, the dots are the
-      individual seeds, and the whisker is ± 1 standard deviation. Models were chosen on validation; test is
-      reported only.</p>
+<h2 class="h2gap" data-i18n="results.01">Results on three datasets</h2>
+<p class="sub" data-i18n="results.02">All five methods use radar only. The bars show water IoU on the 128 Sen1Floods11 test chips, which no model was
+      trained on. The table adds two other datasets: MMFlood and Kuro Siwo, averaged over flood events.</p>
 <div class="chart-card">
 <div aria-label="Test IoU by experiment" class="chart" data-i18n-attr="aria-label=attr.002" id="bar-chart" role="img"></div>
 <ul class="legend">
-<li data-i18n="results.14"><i style="background:var(--blue)"></i>radar only (S1)</li>
-<li data-i18n="results.03"><i style="background:var(--blue-light)"></i>with optical (S2 or S1+S2)</li>
-<li data-i18n="results.04"><i style="background:var(--baseline)"></i>thresholding baseline</li>
+<li data-i18n="results.14"><i style="background:var(--blue)"></i>new models</li>
+<li data-i18n="results.04"><i style="background:var(--baseline)"></i>baselines</li>
 </ul>
-<p class="note" data-i18n="results.15">E6 and E7 are radar only, like E1, so compare them with E1. E2–E5 also use the optical image.</p>
+<p class="note" data-i18n="results.15">The new U-Net has the highest IoU and F1 on all three. Its lead over the first U-Net is clear on MMFlood, but on Kuro Siwo the two are level, and its lead over DeepLabV3+ is too small to claim. SegFormer scored higher on validation, but lower on flood events outside its training data.</p>
 </div>
-<details class="tech"><summary data-i18n="tech.01">Technical details</summary>
+<div id="scores-table"></div>
+<details class="tech"><summary data-i18n="results.19">Earlier experiments: E1–E7 on 30 test chips</summary>
+<p class="note" data-i18n="results.20">These came first and used 100 training chips. E1 is the first U-Net. E2–E5 also used optical images; the website no longer runs them.</p>
 <details class="table-view"><summary data-i18n="results.05">Show as a table</summary><div id="results-table"></div></details>
 <div class="cards">
 <article class="card">
@@ -196,7 +195,7 @@
 </article>
 <article class="card">
 <h3 data-i18n="results.16">Radar only: E6 and E7</h3>
-<p data-i18n="results.17">SegFormer-B0 (E6) and DeepLabV3+ (E7) on radar alone. E7 scored slightly above E1 (test +0.012, 95% CI [−0.055, 0.138]) and E6 slightly below (−0.011, CI [−0.099, 0.141]). Neither passed the rule fixed in advance (valid at least 0.02 above E1 and a test interval above zero), so E1 stays the detection model.</p>
+<p data-i18n="results.17">SegFormer-B0 (E6) and DeepLabV3+ (E7) on radar alone. E7 scored slightly above E1 (test +0.012, 95% CI [−0.055, 0.138]) and E6 slightly below (−0.011, CI [−0.099, 0.141]). Neither passed the rule fixed in advance (valid at least 0.02 above E1 and a test interval above zero), so E1 stayed the detection model at that time.</p>
 </article>
 </div>
 </details>
@@ -248,7 +247,7 @@
 <details class="tech" id="cs-details"><summary data-i18n="cs.08">Technical details: timeline, rainfall and all case-study maps</summary>
 <p class="eyebrow" data-i18n="upload.16">Whole area · same box as the case studies and flood-prone areas</p>
 <p class="note" id="wa-meta"></p>
-<p class="note" data-i18n="upload.22">Same E1 radar model, same box and the same km² as the case studies and flood-prone areas. No new prediction is made here: the full-box E1 maps were made once, offline (3 seeds, 512 px tiles, 64 px overlap).</p>
+<p class="note" data-i18n="upload.22">Same radar model (the new U-Net) and same box as the case studies and flood-prone areas. No new prediction is made here: the full-box maps were made once, offline (3 seeds, 512 px tiles, 64 px overlap).</p>
 <p class="note" data-i18n="cs.03">On real floods in Java and Kalimantan, radar mapped the water on every pass, including the days when clouds hid everything from optical satellites.</p>
 <div class="stat-cards">
 <div class="tile accent"><span class="tile-num" id="t-demak">–</span><span class="tile-lab" data-i18n="hero.11">new flood water, Demak wave 1 (radar)</span></div>
@@ -338,11 +337,10 @@
 </div>
 <div class="result-card tech-card">
 <details class="tech"><summary data-i18n="tech.01">Technical details</summary>
-<p class="note" data-i18n="upload.02">GeoTIFF: <b>2 bands</b> = Sentinel-1 VV and VH in <span class="term" data-term="db">dB</span> (uses E1), <b>13 bands</b> = Sentinel-2 L1C
-      (uses E2). Scenes up to 6,000 px per side are tiled (512 px tiles, 64 px overlap). You get the water
+<p class="note" data-i18n="upload.02">GeoTIFF with <b>2 bands</b>: Sentinel-1 VV and VH in <span class="term" data-term="db">dB</span>. Scenes up to 6,000 px per side are tiled (512 px tiles, 64 px overlap). You get the water
       area in km² and the mask as a GeoTIFF that opens in QGIS.</p>
 <p class="note" data-i18n="upload.14">Indonesian images have no answer key, so the result is the water area, not an accuracy. Accuracy is measured in "Try the model" above.</p>
-<p class="note" data-i18n="met.14">The same detection model (E1) is used in every feature. The quick crop is only a light way to try it; the whole-area view uses the same box as the case studies and flood-prone areas.</p>
+<p class="note" data-i18n="met.14">The same detection model (the new U-Net) makes every flood map and km². The quick crop is only a light way to try it; the whole-area view uses the same box as the case studies and flood-prone areas.</p>
 </details>
 </div>
 </div>
@@ -379,7 +377,7 @@
 <button class="primary" data-i18n="pair.11" id="pair-run" type="button">Run</button>
 <div class="hidden own-progress" id="pair-progress"><div class="own-bar"><i id="pair-bar"></i></div><p class="note" id="pair-stage"></p></div>
 <p class="msg" id="pair-msg" role="status"></p>
-<p class="note own-format" data-i18n="pair.12">Both scenes: Sentinel-1, 2 bands (VV and VH in dB), the same CRS and pixel grid (edges within 1 pixel). E1 (3 seeds, threshold 0.5) maps the water in each. JRC permanent water and the HAND filter are applied when a prepared area covers the scenes. The raw radar is not kept.</p>
+<p class="note own-format" data-i18n="pair.12">Both scenes: Sentinel-1, 2 bands (VV and VH in dB), the same CRS and pixel grid (edges within 1 pixel). The U-Net (3 seeds) maps the water in each. JRC permanent water and the HAND filter are applied when a prepared area covers the scenes. The raw radar is not kept.</p>
 </div>
 <div class="hidden" id="pair-body">
 <div id="pair-wa"></div>
@@ -442,7 +440,7 @@
 <ul class="msg warn hidden" id="rg-warn"></ul>
 <div class="panels rg-panels">
 <figure><div class="img-box"><img alt="Radar flood map" data-i18n-attr="alt=attr.033" id="rg-im-flood"/></div>
-<figcaption data-i18n="region.11">Flood water seen by radar (E1)</figcaption></figure>
+<figcaption data-i18n="region.11">Flood water seen by radar</figcaption></figure>
 <figure data-kind="ensemble"><div class="img-box"><img alt="Flood potential, ensemble" data-i18n-attr="alt=attr.034" id="rg-im-ensemble"/></div>
 <figcaption data-i18n="region.12"><span id="rg-cap-ensemble">Flood potential · Ensemble (CNN + LR)</span> <span aria-hidden="true" class="ramp risk"></span></figcaption></figure>
 <figure data-kind="cnn"><div class="img-box"><img alt="Flood potential, CNN" data-i18n-attr="alt=attr.035" id="rg-im-cnn"/></div>
@@ -480,7 +478,7 @@
             Across the six test runs on this page it was the most stable: never more than 0.011 AUC below the better
             single model. The CNN alone was stronger in Demak and Pekalongan, the logistic regression in Cirebon and
             Karawang.</p>
-<p class="note" data-i18n="region.02">One run, start to finish, on this laptop: the radar model (E1) maps the water on the flood date,
+<p class="note" data-i18n="region.02">One run, start to finish, on this laptop: the radar model maps the water on the flood date,
       permanent water and water that was already there are removed, then water high above the nearest river
       (<span class="term" data-term="hand">HAND</span> &gt; <span id="rg-hand">15</span> m) is dropped as false water. Separately, the susceptibility models
       rate every 30 m cell from the landscape alone (elevation, slope, height above the river, drainage area,
@@ -637,6 +635,7 @@
 </div>
 <div id="findings-more">
 <h3 class="h3gap" data-i18n="find.01">More findings</h3>
+<p class="note" data-i18n="find.34">The scores in this section were measured with flood maps made by the first U-Net. Runs on this page use the new U-Net, so their scores differ a little.</p>
 <div class="cards">
 <article class="card"><h3 data-i18n="find.02">Why does the CNN sometimes lose to the regression?</h3><p data-i18n="find.03">The CNN rarely misses a flood outright. It rates flat rice land far from rivers too high, because in Demak the breach water spread over the whole plain. In Cirebon Dec 2025 and Karawang such dry land fills about a quarter of the CNN's top 20%. Five fixes were tried (overlap, residual, max rank, augmentation, distillation), but none beat the Ensemble 50/50 (mean AUC 0.853 over six tests), so the main model stays.</p></article>
 <article class="card"><h3 data-i18n="find.04">The CNN needs data from a similar place</h3><p data-i18n="find.05">On Cirebon's December 2025 flood, the CNN trained on Demak scored AUC 0.735, and the CNN trained on Cirebon's own January 2025 flood scored 0.868. The gain is mostly on places that flooded again (Ensemble 0.908 vs 0.860). On new flooding the two are level (0.841 vs 0.846).</p></article>
@@ -687,7 +686,7 @@
 <p data-i18n="own.13"><b>File format</b> (the same as the Demak files; download them below to see it):</p>
 <ul>
 <li data-i18n="own.14"><b>14-feature file</b>: GeoTIFF, EPSG:4326, about 30 m, 14 bands in this order: elev, slope, hand, upa, occurrence, wc_10, wc_20, wc_30, wc_40, wc_50, wc_60, wc_80, wc_90, wc_95. The site derives log_upa and distance to the river itself, with the training code. At most 200 MB.</li>
-<li data-i18n="own.15"><b>Flood map</b>: GeoTIFF, EPSG:4326, about 10 m, 1 band of E1 change classes: 0 dry, 1 water that was already there, 2 new flood water, 3 water that receded, 255 NoData. It must cover the same area as the 14-feature file (edges within 1 cell). At most 300 MB.</li>
+<li data-i18n="own.15"><b>Flood map</b>: GeoTIFF, EPSG:4326, about 10 m, 1 band of change classes: 0 dry, 1 water that was already there, 2 new flood water, 3 water that receded, 255 NoData. It must cover the same area as the 14-feature file (edges within 1 cell). At most 300 MB.</li>
 <li data-i18n="own.16">A 30 m cell counts as flooded when at least half of its 3 × 3 pixels are new flood water (the training rule). Cells that are mostly water that was already there are left out.</li>
 </ul>
 <p class="own-dl"><span data-i18n="own.17">Download example files (Demak):</span> <span id="own-dl"></span></p>
@@ -718,7 +717,7 @@
 <section class="page-head">
 <p class="eyebrow" data-i18n="met.01">How it works</p>
 <h2 data-i18n="met.02">Two steps, from radar to flood-prone areas</h2>
-<p class="lead" data-i18n="met.03">Models were chosen on validation data only; the test data was used once, to report the result.</p>
+<p class="lead" data-i18n="met.03">Test data was never used for training. The U-Net was chosen because it did best on flood events outside its training data.</p>
 </section>
 <section id="metode">
 <div class="flow" aria-label="How it works, in two stages" data-i18n-attr="aria-label=attr.044" role="group">
@@ -727,11 +726,11 @@
 <span class="flow-stage" data-i18n="home.05">Stage 1 · Detect water</span>
 <div class="flow-box" data-i18n="home.06">Radar image<small>Sentinel-1, through cloud</small></div>
 <span aria-hidden="true" class="flow-arrow">→</span>
-<div class="flow-box" data-i18n="home.07">E1 U-Net<small>deep learning, 3 seeds</small></div>
+<div class="flow-box" data-i18n="home.07">U-Net<small>deep learning, 3 seeds</small></div>
 <span aria-hidden="true" class="flow-arrow">→</span>
 <div class="flow-box key" data-i18n="home.08">Flood water map<small>km² per radar pass</small></div>
 </div>
-<p class="flow-note" data-i18n="home.09">Optical images (Sentinel-2) are only a check, on the days the sky is clear.</p>
+<p class="flow-note" data-i18n="home.09">Only radar is used: it sees the ground even when the sky is covered by cloud.</p>
 <p class="flow-link" data-i18n="home.10"><b>The flood map becomes the answer key:</b> it tells stage 2 which places really went under.</p>
 <div class="flow-row">
 <span class="flow-stage two" data-i18n="home.11">Stage 2 · Predict flood-prone areas</span>
@@ -744,30 +743,29 @@
 </div>
 <div class="method-grid short">
 <article class="card"><h3 data-i18n="cw.01">Data</h3><p data-i18n="cw.02">Sen1Floods11 chips with hand-drawn answer keys for training and testing; Sentinel-1 radar of real floods in Java and Kalimantan.</p></article>
-<article class="card"><h3 data-i18n="cw.03">Models</h3><p data-i18n="cw.04">Water: a U-Net on radar (E1), 3 seeds. Flood-prone areas: a CNN and a logistic regression on land features, averaged 50/50.</p></article>
+<article class="card"><h3 data-i18n="cw.03">Models</h3><p data-i18n="cw.04">Water: a U-Net on radar, 3 seeds. Flood-prone areas: a CNN and a logistic regression on land features, averaged 50/50.</p></article>
 <article class="card"><h3 data-i18n="cw.05">How we score</h3><ul data-i18n="cw.06"><li><span class="term" data-term="iou">IoU</span>: how well the water matches the answer key.</li><li><span class="term" data-term="auc">AUC</span>: whether flooded places were ranked as more at risk.</li><li><span class="term" data-term="top20">Watch zone</span>: how much of the flood fell in the 20% rated most at risk.</li></ul></article>
 <article class="card"><h3 data-i18n="cw.07">Limits</h3><ul data-i18n="cw.08"><li>Radar sees little water between buildings and under forest.</li><li>Flooded rice fields look like flood water.</li><li>One radar pass every 12 days can miss the peak.</li><li>Few floods per area: differences under about 0.02 are not claimed.</li></ul></article>
 </div>
 <details class="tech"><summary data-i18n="cw.09">Technical details: data, preprocessing, training, evaluation, limits</summary>
 <div class="method-grid">
-<article class="card"><h3 data-i18n="met.04">Data</h3><ul data-i18n="met.05"><li><b>Sen1Floods11</b> hand-labelled chips: 100 train, 30 validation, 30 test, 512 × 512 px at 10 m, flood events in many countries.</li><li>Sentinel-1 radar (VV, VH) and Sentinel-2 optical (13 bands) of the same place and day.</li><li>Indonesian floods: Sentinel-1 and Sentinel-2 via Google Earth Engine, with JRC permanent water, CHIRPS rainfall, Copernicus DEM, MERIT Hydro and ESA WorldCover.</li></ul></article>
+<article class="card"><h3 data-i18n="met.04">Data</h3><ul data-i18n="met.05"><li><b>Sen1Floods11</b>, radar only: 235 hand-labelled chips for training, 83 for validation and 128 for testing, plus 2,900 automatically labelled chips for a first round of training. 512 × 512 px at 10 m, flood events in many countries.</li><li>Other datasets, for testing only: MMFlood (26 events) and Kuro Siwo (27 events), both Sentinel-1.</li><li>Indonesian floods: Sentinel-1 via Google Earth Engine, with JRC permanent water, CHIRPS rainfall, Copernicus DEM, MERIT Hydro and ESA WorldCover.</li></ul></article>
 <article class="card"><h3 data-i18n="met.06">Exploring the data (EDA)</h3><ul data-i18n="met.07"><li>Water is the minority class: most chips are mostly dry, and 9 of the 29 scored test chips have under 1% water.</li><li>Parts of the chips are <span class="term" data-term="nodata">NoData</span> (no label or no image); these pixels are ignored in training and scoring.</li><li>Calm water is dark on radar (low <span class="term" data-term="db">dB</span>); rough water, flooded vegetation and water between buildings are not, which is where radar misses.</li></ul></article>
-<article class="card"><h3 data-i18n="met.08">Preprocessing</h3><ul data-i18n="met.09"><li>Radar clipped to −30…5 dB, then every band standardised with the mean and standard deviation of the <b>training</b> chips only.</li><li>Training on random 256 × 256 crops; augmentation only by flips and 90° rotations, which keep radar statistics intact.</li><li>Large scenes are cut into 512 px tiles with overlap and stitched back together.</li></ul></article>
-<article class="card"><h3 data-i18n="met.10">Models and training</h3><ul data-i18n="met.11"><li>U-Net and DeepLabV3+ (ResNet-34 encoder) and SegFormer-B0, all starting from ImageNet weights.</li><li>Loss: 0.5 × binary cross-entropy + 0.5 × Dice. AdamW, learning rate 3·10⁻⁴, cosine schedule, at most 40 epochs, early stopping (patience 12).</li><li>Every experiment trained with 3 seeds (42, 0, 1); the website uses their average.</li><li>Flood potential: a small CNN and a logistic regression on terrain features (30 m), combined as a 50/50 rank <span class="term" data-term="ensemble">ensemble</span>.</li></ul></article>
+<article class="card"><h3 data-i18n="met.08">Preprocessing</h3><ul data-i18n="met.09"><li>Radar in <span class="term" data-term="db">dB</span>, clipped to −50…10, then standardised with the values the Sentinel-1 encoder was trained with.</li><li>Training on random crops with a small change of scale, flips, 90° rotations, a slight brightness shift and mild extra speckle.</li><li>Large scenes are cut into 512 px tiles with overlap and stitched back together.</li></ul></article>
+<article class="card"><h3 data-i18n="met.10">Models and training</h3><ul data-i18n="met.11"><li>U-Net and DeepLabV3+ with a ResNet-50 encoder pre-trained on Sentinel-1 images, and SegFormer (MiT-B2) pre-trained on ImageNet.</li><li>Loss: binary cross-entropy + Dice. First the automatically labelled chips, then the hand-labelled ones, with AdamW and an averaged copy of the weights.</li><li>Each model is trained with 3 seeds. The website averages them over 8 turned and mirrored views of the image.</li><li>Flood potential: a small CNN and a logistic regression on terrain features (30 m), combined as a 50/50 rank <span class="term" data-term="ensemble">ensemble</span>.</li></ul></article>
 <article class="card"><h3 data-i18n="met.12">Evaluation</h3><ul data-i18n="met.13"><li>Detection: <span class="term" data-term="iou">IoU</span> of the water class, NoData ignored, summed over all chips.</li><li>Differences tested with a paired bootstrap over test chips (5,000 resamples, 95% interval). Differences under about 0.02 are not claimed.</li><li>Flood potential: <span class="term" data-term="auc">AUC</span>, share of the flood in the top 20%, and AP against each radar flood map.</li><li><span class="term" data-term="loro">LORO</span>: each area is scored by a model that never saw it. A final test (holdout) on Brebes and Ngawi/Madiun was kept out of everything until the end.</li></ul></article>
 </div>
 <div id="limits">
 <h2 data-i18n="limits.01">What this can't tell you</h2>
 <div class="cards">
-<article class="card"><h3 data-i18n="limits.02">No ground truth for the case studies</h3><p data-i18n="limits.03">There are no hand labels for Demak or South Kalimantan. The optical
-        model and the NDWI index are references, not truth, and were taken a few days apart from the radar.</p></article>
+<article class="card"><h3 data-i18n="limits.02">No ground truth for the case studies</h3><p data-i18n="limits.03">There are no field-checked labels for Demak, Cirebon or South Kalimantan, so the maps there show an area, not an accuracy.</p></article>
 <article class="card"><h3 data-i18n="limits.04">Flood or rice field?</h3><p data-i18n="limits.05">Flooded paddies and rain ponding look like flood water
-        to radar. On 21 April, after both waves, 252 km² more water than in January remained, so "new water"
+        to radar. On 21 April, after both waves, 300 km² more water than in January remained, so "new water"
         overstates what the breaches alone caused.</p></article>
 <article class="card"><h3 data-i18n="limits.06">12-day revisit</h3><p data-i18n="limits.07">One orbit passes every 12 days, so the peak of each wave fell
         between images and the peak extent is underestimated.</p></article>
 <article class="card"><h3 data-i18n="limits.08">Cities and small data</h3><p data-i18n="limits.09">Radar sees little water among buildings (double bounce),
-        and the models were trained on only 100 chips with none from Indonesia. Test differences under about
+        and the models were trained on only 235 hand-labelled chips with none from Indonesia. Test differences under about
         0.02 IoU aren't meaningful.</p></article>
 </div>
 </div>
@@ -775,7 +773,7 @@
 <div class="sources" id="sources">
 <h3 class="h3gap" data-i18n="limits.10">Data sources</h3>
 <ul>
-<li data-i18n="limits.11">Copernicus Sentinel-1 and Sentinel-2 (ESA), via Google Earth Engine.</li>
+<li data-i18n="limits.11">Copernicus Sentinel-1 (ESA), via Google Earth Engine.</li>
 <li data-i18n="limits.12">Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA).</li>
 <li data-i18n="limits.13">MERIT Hydro (CC-BY-NC 4.0; Yamazaki et al., 2019).</li>
 <li data-i18n="limits.14">ESA WorldCover 10 m 2021 (CC-BY-4.0).</li>
@@ -783,7 +781,7 @@
 <li data-i18n="limits.16">CHIRPS daily rainfall (Funk et al., 2015).</li>
 <li data-i18n="limits.17">Sen1Floods11 (Bonafilia et al., 2020).</li>
 </ul>
-<p class="foot" data-i18n="limits.18">Models: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer-B0. API reference:
+<p class="foot" data-i18n="limits.18">Models: segmentation_models_pytorch U-Net / DeepLabV3+, SegFormer. API reference:
         <a href="/api/docs">/api/docs</a>.</p>
 <p class="foot" data-i18n="limits.19">Fonts: DM Serif Display and DM Sans (SIL Open Font License 1.1), stored with the site in <code>fonts/</code>.</p>
 </div>

@@ -1,6 +1,6 @@
 """Flood events ("Daftar kejadian banjir"): change maps that link Water detection to Flood-prone areas.
 
-An event is a 10 m E1 change map (src.predict.CHANGE_CLASSES: 0 dry, 1 water already there, 2 new flood water,
+An event is a 10 m change map from the radar model (src.predict.CHANGE_CLASSES: 0 dry, 1 water already there, 2 new flood water,
 3 receded, 255 NoData) with a title and the two radar dates. Two kinds:
 
 * **built-in** (read only): change maps already computed by the case studies and the "Test a new area" pipeline
@@ -8,7 +8,7 @@ An event is a 10 m E1 change map (src.predict.CHANGE_CLASSES: 0 dry, 1 water alr
 * **user events**: made on the website from a radar pair (run_pair), saved in data/kejadian/<id>/ as meta.json +
   change.tif. The raw radar is never kept.
 
-run_pair is the case-study pipeline on two uploaded Sentinel-1 scenes: E1 (3-seed ensemble, threshold 0.5,
+run_pair is the case-study pipeline on two uploaded Sentinel-1 scenes: the U-Net of src.radar_model (3 seeds,
 512 px tiles with 64 px overlap) on each scene, then src.predict.change_classes with JRC permanent water and the
 HAND > 15 m filter of src.region, when a prepared area (data/regions/*) covers the same grid; otherwise without
 them, with a note. An event's change map feeds src.own_area (training or test labels) exactly like an upload.
@@ -33,6 +33,7 @@ from src.own_area import EXAMPLES, InputError, note
 from src.predict import MASK_NODATA, area_km2, change_classes, write_mask
 
 REPO = Path(__file__).resolve().parents[1]
+WEB_UNET = REPO / "outputs" / "web_unet"     # case-study maps of the website's U-Net
 EVENTS_ROOT = REPO / "data" / "kejadian"
 PENDING = EVENTS_ROOT / "_pending"           # results of a radar pair before "Save to the event list"
 S1_MAX_MB = 400
@@ -41,23 +42,23 @@ USER_ID = re.compile(r"^[0-9a-f]{12}$")
 KEEP_PENDING = 6
 
 # Built-in events: change maps already on disk. Demak wave 1 and South Kalimantan are the case-study maps
-# (src.case_study: E1, JRC); the others were written from the "Test a new area" pipeline (E1, JRC, HAND filter)
-# by scripts/make_own_area_examples.py, from its cached masks for Cirebon.
+# (scripts/run_case_study.py --s1-exp unet_radar: U-Net, JRC); the others come from the "Test a new area" pipeline
+# (U-Net, JRC, HAND filter), written by scripts/make_own_area_examples.py.
 BUILTIN = [
     {"id": "demak_w1", "title": "Demak flood wave 1 · Feb 2024", "before_date": "2024-01-28", "during_date": "2024-02-09",
-     "change": REPO / "outputs" / "indonesia" / "demak_2024" / "demak_2024_wave1_change.tif", "region": "demak_2024",
+     "change": WEB_UNET / "demak_2024" / "demak_2024_wave1_change.tif", "region": "demak_2024",
      "wa_sample": "demak_2024_09feb_s1_crop.tif"},
     {"id": "demak_w2_16mar", "title": "Demak flood wave 2 · 16 Mar 2024", "before_date": "2024-01-28",
-     "during_date": "2024-03-16", "change": EXAMPLES / "demak_16mar_change_10m.tif", "region": "demak_2024_16mar"},
+     "during_date": "2024-03-16", "change": EXAMPLES / "demak_16mar_change_unet_10m.tif", "region": "demak_2024_16mar"},
     {"id": "cirebon_2025_01", "title": "Cirebon flood · Jan 2025", "before_date": "2024-12-25", "during_date": "2025-01-18",
-     "change": EXAMPLES / "cirebon_flood_change_10m.tif", "region": "cirebon", "wa_sample": "cirebon_2025_01_s1_crop.tif"},
+     "change": EXAMPLES / "cirebon_flood_change_unet_10m.tif", "region": "cirebon", "wa_sample": "cirebon_2025_01_s1_crop.tif"},
     {"id": "kalsel_2021_01", "title": "South Kalimantan flood · Jan 2021", "before_date": "2021-01-09",
-     "during_date": "2021-01-21", "change": REPO / "outputs" / "kalsel_2021" / "kalsel_2021_flood_change.tif",
+     "during_date": "2021-01-21", "change": WEB_UNET / "kalsel_2021" / "kalsel_2021_flood_change.tif",
      "region": "kalsel_2021", "wa_sample": "kalsel_2021_21jan_s1_crop.tif"},
     {"id": "brebes_2024_02", "title": "Brebes flood · Feb 2024", "before_date": "2024-02-02", "during_date": "2024-02-26",
-     "change": EXAMPLES / "brebes_flood_change_10m.tif", "region": "brebes_2024_02"},
+     "change": EXAMPLES / "brebes_flood_change_unet_10m.tif", "region": "brebes_2024_02"},
     {"id": "ngawi_2025_03", "title": "Ngawi/Madiun flood · Mar 2025", "before_date": "2025-03-14",
-     "during_date": "2025-03-28", "change": EXAMPLES / "ngawi_flood_change_10m.tif", "region": "ngawi_madiun_2025_03"},
+     "during_date": "2025-03-28", "change": EXAMPLES / "ngawi_flood_change_unet_10m.tif", "region": "ngawi_madiun_2025_03"},
 ]
 # wa_sample: the event's "Real floods" card (app/static/assets/whole_area.json), shown as it is
 BUILTIN_BY_ID = {e["id"]: e for e in BUILTIN}
@@ -272,7 +273,7 @@ def _covering_region(profile: dict) -> dict | None:
 
 
 def run_pair(before_path, during_path, loaded_e1, out_dir: Path, progress=None, lock=None) -> dict:
-    """E1 on both scenes, then the change map (JRC + HAND filter when a prepared area covers the grid).
+    """The radar model on both scenes, then the change map (JRC + HAND filter when a prepared area covers the grid).
 
     Writes out_dir/change.tif and info.json; returns the summary and the arrays for the pictures."""
     from src import region as rg

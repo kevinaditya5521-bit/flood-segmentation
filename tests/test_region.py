@@ -320,7 +320,7 @@ def test_region_api_run_cache_download(region_dirs, bundle, monkeypatch):
     assert j["cached"] is False and set(j["images"]) == {"flood", "radar", "risk_cnn", "risk_logreg", "risk_ensemble"}
     assert set(j["scores"]) == {"cnn", "logreg", "ensemble"} and j["susceptibility_model"]["ensemble_cnn_weight"] == 0.5
     assert j["images"]["risk_cnn"].startswith("data:image/png;base64,")
-    assert {"load_e1", "render", "total"} <= set(j["timings_s"])
+    assert {"load_water", "render", "total"} <= set(j["timings_s"])
     assert "arrays" not in j
 
     r2 = client.post("/api/region/run", json={"name": "testland"}).json()

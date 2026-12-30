@@ -73,12 +73,11 @@ events:
       ran the radar-only model on each. The box covers 2,486 km².
     notes:
       wave1: New water follows the Wulan river meanders and spreads onto the plain to the south-east and
-        south-west. By 21 Feb, 42 km² was still wet compared with January.
+        south-west. By 21 Feb, 53 km² was still wet compared with January.
       wave2: About 186 mm of rain had already flooded the plain before this breach, so only what the
-        breach added counts as new here. Measured against January, 286 km² was still wet 11 days after it.
-      agreement: On land only, the radar and optical models agree with IoU 0.40–0.54, about the radar
-        model's own test score (0.52), while total water shares match closely (5.5% vs 5.1% in February,
-        8.8% vs 8.8% in April).
+        breach added counts as new here. Measured against January, 316 km² was still wet 11 days after it.
+      agreement: On land only, the radar and optical models agree with IoU 0.42–0.55, while total water
+        shares match closely in February (9.6% vs 9.7%) and less so in April (15.7% vs 13.5%).
     timezone: {name: WIB, utc_offset: 7}
     baseline: before
     changes: {wave1: [before, during], wave2: [before2, during2]}
@@ -130,8 +129,8 @@ events:
     notes:
       flood: New water spreads along the Martapura river and over the low ground north-east of
         Banjarmasin (Kabupaten Banjar), where reports place the overflowing Martapura and Riam Kiwa. The
-        heaviest rain in the CHIRPS series, about 147 mm, fell on 13-15 Jan, between the two radar passes. Already on 9 Jan the plain held 464 km² of water outside permanent water bodies (wet
-        season); by 2 Feb, 120 km² of the new water remained.
+        heaviest rain in the CHIRPS series, about 147 mm, fell on 13-15 Jan, between the two radar passes. Already on 9 Jan the plain held 482 km² of water outside permanent water bodies (wet
+        season); by 2 Feb, 127 km² of the new water remained.
     timezone: {name: WITA, utc_offset: 8}
     baseline: before
     changes: {flood: [before, during]}
@@ -164,7 +163,7 @@ events:
       covered the area then (track 3, a pass every 12 days).
     notes:
       flood: New water fills a broad band of the Kahayan floodplain and more to the north-east. By 4 Dec
-        about half (53 km²) remained. A cleaner case than Demak, with little rain-ponding on the plain.
+        about half (62 km²) remained. A cleaner case than Demak, with little rain-ponding on the plain.
     timezone: {name: WIB, utc_offset: 7}
     baseline: before
     changes: {flood: [before, during]}
@@ -198,7 +197,7 @@ events:
     notes:
       flood: Only patches along the Kapuas and Melawi meanders. Radar picks up open water on the banks
         and in clearings, but not water under the riverside forest or in Sintang town. The timing still
-        fits a month-long flood. New water peaked around 3-15 Nov (53-56 km²), and by 9 Dec only 14 km²
+        fits a month-long flood. New water reached 57 km² on 3 Nov, and by 9 Dec only 16 km²
         remained.
     timezone: {name: WIB, utc_offset: 7}
     baseline: before

@@ -2,7 +2,7 @@
  "event": "cirebon_2025",
  "title": "Cirebon, West Java: two floods in 2025 (January and December)",
  "short": "Cirebon 2025",
- "summary": "Two floods in the same box, eleven months apart. In January 2025 (17-18 Jan) rivers overflowed in Kota and Kabupaten Cirebon, which BPBD Kota called the worst flood in five years. In December 2025 (13-15 Dec) 22 villages in 10 districts flooded, including Arjawinangun, Panguragan and Gunung Jati. Each flood is compared with its own dry scene before it, with the radar model (E1).",
+ "summary": "Two floods in the same box, eleven months apart. In January 2025 (17-18 Jan) rivers overflowed in Kota and Kabupaten Cirebon, which BPBD Kota called the worst flood in five years. In December 2025 (13-15 Dec) 22 villages in 10 districts flooded, including Arjawinangun, Panguragan and Gunung Jati. Each flood is compared with its own dry scene before it, with the radar model.",
  "description": "Box [108.35, -6.80, 108.80, -6.35]: Kota Cirebon and the north of the regency. January: Sentinel-1A ascending track 25 (18:07 local time); December: descending track 149 (05:25).",
  "verified": true,
  "hard_case": false,
@@ -39,7 +39,7 @@
    "date": "2024-12-25",
    "label": "before January flood",
    "local_time": "2024-12-25",
-   "water_outside_permanent_km2": 277.1705154269045,
+   "water_outside_permanent_km2": 311.920732178592,
    "new_vs_before_km2": null,
    "nodata_frac": 0.0
   },
@@ -48,8 +48,8 @@
    "date": "2025-01-18",
    "label": "January flood",
    "local_time": "2025-01-18",
-   "water_outside_permanent_km2": 452.3676818874866,
-   "new_vs_before_km2": 189.16167385242974,
+   "water_outside_permanent_km2": 486.3627649235773,
+   "new_vs_before_km2": 192.23855759067933,
    "nodata_frac": 0.0
   },
   {
@@ -57,7 +57,7 @@
    "date": "2025-11-11",
    "label": "before December flood",
    "local_time": "2025-11-11",
-   "water_outside_permanent_km2": 229.77466184868103,
+   "water_outside_permanent_km2": 236.25195108016467,
    "new_vs_before_km2": null,
    "nodata_frac": 0.0
   },
@@ -66,8 +66,8 @@
    "date": "2025-12-17",
    "label": "December flood",
    "local_time": "2025-12-17",
-   "water_outside_permanent_km2": 264.5417728208298,
-   "new_vs_before_km2": 41.09269641376163,
+   "water_outside_permanent_km2": 270.9598850262815,
+   "new_vs_before_km2": 40.380567600438326,
    "nodata_frac": 0.0
   },
   {
@@ -75,8 +75,8 @@
    "date": "2025-12-29",
    "label": "likely mixed with planting water",
    "local_time": "2025-12-29",
-   "water_outside_permanent_km2": 322.8344295957327,
-   "new_vs_before_km2": 95.48272999427873,
+   "water_outside_permanent_km2": 314.43524630530084,
+   "new_vs_before_km2": 80.5818034902997,
    "nodata_frac": 0.0
   }
  ],
@@ -154,9 +154,9 @@
    "file": "assets/cirebon_2025/change_january.png",
    "note": "New water against 25 Dec 2024, ascending track 25. Mostly on rice fields west of the city; little is seen in Kota Cirebon itself, where radar misses water between buildings.",
    "areas_km2": {
-    "permanent / already water": 1569.1667547104148,
-    "new flood water": 189.16167385242974,
-    "water receded": 14.548005961630535
+    "permanent / already water": 1600.448930791832,
+    "new flood water": 192.23855759067933,
+    "water receded": 17.965060587318053
    },
    "nodata_km2": 0.0
   },
@@ -168,9 +168,9 @@
    "file": "assets/cirebon_2025/change_december.png",
    "note": "New water against 11 Nov 2025, descending track 149, four days after the flood began. A weak signal: part of the water may already have drained.",
    "areas_km2": {
-    "permanent / already water": 1529.3784365374001,
-    "new flood water": 41.09269641376163,
-    "water receded": 7.046116705611901
+    "permanent / already water": 1536.8832996725635,
+    "new flood water": 40.380567600438326,
+    "water receded": 5.829479443012923
    },
    "nodata_km2": 0.0
   }
@@ -202,5 +202,5 @@
  "show_year": true,
  "hide_timeline": true,
  "hide_optical": true,
- "rule": "New flood water as in Test a new area: E1 water minus JRC permanent water, minus the water of the flood's own pre-flood scene, minus water with HAND > 15 m."
+ "rule": "New flood water as in Test a new area: radar water minus JRC permanent water, minus the water of the flood's own pre-flood scene, minus water with HAND > 15 m."
 }

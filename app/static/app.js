@@ -192,6 +192,9 @@ function scoreList(target, items) {
 }
 function setMsg(id, text, err = false) { const m = $(id); m.textContent = text || ""; m.classList.toggle("err", !!err); }
 
+const MAIN_MODEL = "unet_radar";   // makes every flood map and km² (src/radar_model.py)
+const liveModels = () => state.results?.live || [];
+const modelLabel = (id) => _tx((liveModels().find((e) => e.id === id) || {}).label || id);
 const state = { results: null, chips: [], demak: null, events: {}, ev: null, chip: null, status: null };
 
 // ------------------------------------------------------------------ status
@@ -211,13 +214,11 @@ async function loadStatus() {
 // ------------------------------------------------------------------ hero tiles
 function fillTiles() {
   const byId = Object.fromEntries((state.results?.experiments || []).map((e) => [e.id, e]));
-  if (byId.e2_unet_s2) $("t-s2").textContent = fmt(byId.e2_unet_s2.test_iou, 2);
-  if (byId.e1_unet_s1) { $("t-s1").textContent = fmt(byId.e1_unet_s1.test_iou, 2); $("r-e1").textContent = fmt(byId.e1_unet_s1.test_iou); }
+  const score = Object.fromEntries((state.results?.scores?.methods || []).map((m) => [m.id, m.sen1floods11[0]]));
+  if (score[MAIN_MODEL]) { $("t-s1").textContent = fmt(score[MAIN_MODEL]); $("t-s2").textContent = fmt(score.e1_unet_s1); $("d-otsu").textContent = fmt(score.otsu); }
+  if (byId.e1_unet_s1) $("r-e1").textContent = fmt(byId.e1_unet_s1.test_iou);
   const base = state.results?.baselines || [];
-  if (base.length) {
-    $("r-base").textContent = fmt(Math.max(...base.map((b) => b.test_iou)));
-    $("d-otsu").textContent = fmt(Math.max(...base.map((b) => b.test_iou)), 2);
-  }
+  if (base.length) $("r-base").textContent = fmt(Math.max(...base.map((b) => b.test_iou)));
   const w1 = state.demak?.changes.find((c) => c.wave === "wave1");
   if (w1) $("t-demak").textContent = `${Math.round(w1.areas_km2["new flood water"])} km²`;
   if (state.demak) {
@@ -240,11 +241,11 @@ async function fillHomeRisk() {
 
 // ------------------------------------------------------------------ chip picker
 function renderChipList() {
-  const country = $("f-country").value, needS2 = $("f-s2").checked, sort = $("f-sort").value;
-  let list = state.chips.filter((c) => (!country || c.country === country) && (!needS2 || c.has_s2));
-  const e1 = (c) => c.iou.e1_unet_s1;
+  const country = $("f-country").value, sort = $("f-sort").value;
+  let list = state.chips.filter((c) => !country || c.country === country);
+  const score = (c) => c.iou[MAIN_MODEL];
   if (sort === "water") list.sort((a, b) => b.water_frac - a.water_frac);
-  if (sort === "hard") list.sort((a, b) => (e1(a) ?? 2) - (e1(b) ?? 2));
+  if (sort === "hard") list.sort((a, b) => (score(a) ?? 2) - (score(b) ?? 2));
   if (sort === "id") list.sort((a, b) => a.id.localeCompare(b.id));
   const box = $("chip-list");
   const button = (c) => {
@@ -272,10 +273,8 @@ async function selectChip(c) {
   state.chip = c;
   renderChipList();
   $("chip-title").textContent = c.id;
-  const iouE1 = c.iou.e1_unet_s1, iouE2 = c.iou.e2_unet_s2;
-  $("chip-meta").textContent = _t("{country} · {pct} water in the label · {kind} · recorded test IoU: E1 {e1}, E2 {e2}", {
-    country: c.country, pct: pct(c.water_frac, 1), kind: c.has_s2 ? _t("optical available") : _t("radar only"),
-    e1: fmt(iouE1, 2), e2: fmt(iouE2, 2) });
+  $("chip-meta").textContent = _t("{country} · {pct} water in the label · recorded IoU: U-Net {a}, SegFormer {b}", {
+    country: c.country, pct: pct(c.water_frac, 1), a: fmt(c.iou.unet_radar, 2), b: fmt(c.iou.segformer_radar, 2) });
   $("pred").classList.add("hidden");
   $("compare").classList.add("hidden");
   ["im-vh", "im-rgb", "im-label", "im-overlay"].forEach((id) => $(id).removeAttribute("src"));
@@ -297,18 +296,17 @@ async function selectChip(c) {
 }
 
 function usableExps() {
-  const exps = state.results?.experiments || [];
-  return exps.filter((e) => (state.chip?.has_s2 || e.inputs === "s1") && (state.status?.experiments?.[e.id] ?? true));
+  return liveModels().filter((e) => state.status?.experiments?.[e.id] ?? true);
 }
 function fillExpSelect() {
   const sel = $("exp-select"), prev = sel.value;
   const ok = new Set(usableExps().map((e) => e.id));
-  sel.replaceChildren(...(state.results?.experiments || []).map((e) => {
-    const o = el("option", { value: e.id }, `${_tx(e.label)}${ok.has(e.id) ? "" : _t(" (needs optical)")}`);
+  sel.replaceChildren(...liveModels().map((e) => {
+    const o = el("option", { value: e.id }, `${_tx(e.label)}${ok.has(e.id) ? "" : _t(" (not on this computer)")}`);
     o.disabled = !ok.has(e.id);
     return o;
   }));
-  sel.value = ok.has(prev) ? prev : "e1_unet_s1";
+  sel.value = ok.has(prev) ? prev : MAIN_MODEL;
 }
 
 async function runChip(exp) {
@@ -332,7 +330,7 @@ async function onRun() {
     $("pred-dry").classList.toggle("hidden", !dry);
     if (dry) $("pred-dry").replaceChildren(el("span", {}, _t("pixels wrongly marked as water: {x}", { x: pct(s.false_water_frac, 1) })),
       el("span", { class: "note" }, _t("IoU is not meaningful: the answer key has almost no water.")));
-    $("pred-model").textContent = _tx((state.results.experiments.find((e) => e.id === exp) || {}).label || exp);
+    $("pred-model").textContent = modelLabel(exp);
     $("pred-small").replaceChildren(...[["precision", _t("Precision"), pct(s.precision)], ["recall", _t("Recall"), pct(s.recall)], [null, _t("Water area"), km2(r.water_km2, 2)]]
       .flatMap(([k, t, v], i) => [i ? document.createTextNode(" · ") : null, k ? termSpan(t, k) : document.createTextNode(t), document.createTextNode(` ${v}`)].filter(Boolean)));
     $("pred-say").textContent = s.iou == null ? _t("This chip has no labelled water, so there is no IoU.")
@@ -343,7 +341,7 @@ async function onRun() {
       [_t("Predicted water"), km2(r.water_km2, 2)], [_t("Labelled water"), km2(r.label_water_km2, 2)],
       [_t("Inference"), `${Math.round(r.runtime_ms)} ms`],
     ]);
-    const label = _tx((state.results.experiments.find((e) => e.id === exp) || {}).label || exp);
+    const label = modelLabel(exp);
     setMsg("try-msg", _t("{label}: ensemble of {n} seeds on {device}. ", { label, n: r.n_models, device: r.device.toUpperCase() }) +
       (s.iou == null ? _t("This chip has no labelled water, so IoU is undefined: look at the false alarms instead.") : ""));
   } catch (e) {
@@ -378,7 +376,7 @@ async function onCompareAll() {
     { label: "Water", num: true, render: (r) => km2(r.km, 2) },
     { label: "Time", num: true, render: (r) => (r.ms ? `${Math.round(r.ms)} ms` : "") },
   ], rows, { rowClass: (r) => (r.iou === best && best >= 0 ? "best" : "") }));
-  setMsg("try-msg", _t("Models that need optical are left out when the chip has no Sentinel-2 image."));
+  setMsg("try-msg", "");
   $("run-btn").disabled = $("all-btn").disabled = false;
 }
 
@@ -396,7 +394,7 @@ async function predictFile(file) {
   document.querySelectorAll("#up-examples button").forEach((b) => { b.disabled = true; });
   $("up-dl").classList.add("hidden");
   const fd = new FormData();
-  fd.append("file", file); fd.append("exp", "auto");
+  fd.append("file", file); fd.append("exp", MAIN_MODEL);
   try {
     const r = await api("/api/predict/upload", { method: "POST", body: fd });
     $("up-a").src = r.images.backdrop; $("up-b").src = r.images.overlay;
@@ -408,7 +406,7 @@ async function predictFile(file) {
     scoreList($("up-scores"), [
       [_t("Water area"), km2(r.water_km2)], [_t("Share of valid area"), pct(r.water_frac, 1)],
       [_t("Scene"), `${r.shape[1]} × ${r.shape[0]} px`], [_t("NoData"), pct(r.nodata_frac, 1)],
-      [_t("Model"), r.exp.startsWith("e1") ? _t("E1 radar") : _t("E2 optical")], [_t("Inference"), `${fmt(r.runtime_ms / 1000, 2)} s`],
+      [_t("Model"), modelLabel(r.exp)], [_t("Inference"), `${fmt(r.runtime_ms / 1000, 2)} s`],
     ]);
     $("up-dl").href = r.download; $("up-dl").classList.remove("hidden");
     setMsg("up-msg", _t("{kind} scene, {n}-seed ensemble on {device}", { kind: r.kind.toUpperCase(), n: r.n_models, device: r.device.toUpperCase() }) +
@@ -449,10 +447,24 @@ function tipRow(value, key, color) {
 }
 
 // ------------------------------------------------------------------ results chart
+function renderScores() {
+  const s = state.results.scores;
+  $("scores-table").replaceChildren(...s.datasets.flatMap((d) => {
+    const best = Math.max(...s.methods.map((m) => m[d.id][0]));
+    return [el("h4", { class: "h3gap" }, _tx(d.label)), table([
+      { label: "Model", render: (m) => _tx(m.label) },
+      ...["IoU", "F1", "Precision", "Recall"].map((k, i) => ({ label: k, num: true, render: (m) => fmt(m[d.id][i]) })),
+    ], s.methods, { rowClass: (m) => (m[d.id][0] === best ? "best" : "") })];
+  }));
+}
+
 function renderResults() {
   const exps = state.results.experiments, base = state.results.baselines;
-  const rows = [...exps.map((e) => ({ ...e, kind: e.inputs === "s1" ? "dl" : "dl-opt" })), ...base.map((b) => ({ ...b, kind: "base" }))];
-  const COLOR = { dl: "var(--blue)", "dl-opt": "var(--blue-light)", base: "var(--baseline)" };
+  const old = [...exps, ...base];
+  renderScores();
+  const rows = state.results.scores.methods.map((m) => ({ label: m.label, test_iou: m.sen1floods11[0], f1: m.sen1floods11[1],
+    kind: m.id === "otsu" || m.id === "e1_unet_s1" ? "base" : "dl" }));
+  const COLOR = { dl: "var(--blue)", base: "var(--baseline)" };
   const W = 900, L = 250, R = 70, rowH = 34, top = 8, H = top + rows.length * rowH + 28;
   const x = (v) => L + v * (W - L - R);
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
@@ -472,18 +484,12 @@ function renderResults() {
     // bar anchored to the baseline, 4px rounded data end
     g.appendChild(svg("path", { class: "mark", fill: color,
       d: `M${x(0)},${cy - h / 2} h${Math.max(0, w - 4)} a4,4 0 0 1 4,4 v${h - 8} a4,4 0 0 1 -4,4 h${-Math.max(0, w - 4)} z` }));
-    if (r.test_iou_std) {
-      g.appendChild(svg("line", { x1: x(r.test_iou - r.test_iou_std), x2: x(r.test_iou + r.test_iou_std), y1: cy, y2: cy, stroke: "#191919", "stroke-width": 1.5 }));
-    }
-    (r.test_seeds || []).forEach((sd) => g.appendChild(svg("circle", { cx: x(sd.iou), cy, r: 4, fill: "#fff", stroke: "#191919", "stroke-width": 1.5 })));
     s.appendChild(g);
-    s.appendChild(svg("text", { class: "val", x: x(Math.min(1, r.test_iou + (r.test_iou_std || 0))) + 8, y: cy + 4 }, fmt(r.test_iou)));
+    s.appendChild(svg("text", { class: "val", x: x(r.test_iou) + 8, y: cy + 4 }, fmt(r.test_iou)));
     const hit = svg("rect", { class: "hit", x: 0, y, width: W, height: rowH });
     hit.addEventListener("pointermove", (ev) => {
       const b = card.getBoundingClientRect();
-      const out = [tipRow(fmt(r.test_iou), _t("test IoU") + (r.test_iou_std ? ` ± ${fmt(r.test_iou_std)}` : ""), color), el("div", { class: "tk" }, _tx(r.label))];
-      if (r.test_seeds) out.push(el("div", { class: "tk" }, _t("seeds: ") + r.test_seeds.map((sd) => fmt(sd.iou)).join(isID() ? "; " : ", ")));
-      if (r.valid_iou) out.push(el("div", { class: "tk" }, _t("valid IoU {v}", { v: fmt(r.valid_iou) })));
+      const out = [tipRow(fmt(r.test_iou), _t("test IoU"), color), el("div", { class: "tk" }, `F1 ${fmt(r.f1)}`), el("div", { class: "tk" }, _tx(r.label))];
       tip(tipEl, card, ev.clientX - b.left, ev.clientY - b.top, out);
     });
     hit.addEventListener("pointerleave", () => tipEl.classList.add("hidden"));
@@ -497,7 +503,7 @@ function renderResults() {
     { label: "Test IoU", num: true, render: (r) => fmt(r.test_iou) + (r.test_iou_std ? ` ± ${fmt(r.test_iou_std)}` : "") },
     { label: "Precision", num: true, render: (r) => fmt(r.precision, 2) },
     { label: "Recall", num: true, render: (r) => fmt(r.recall, 2) },
-  ], rows));
+  ], old));
 }
 
 // ------------------------------------------------------------------ Demak timeline (two charts, one x axis)
@@ -952,7 +958,7 @@ async function renderKalCombined() {
     { label: "AP", num: true, render: (r) => fmt(r.s.standard.ap, 2) },
     { label: "AUC, lowland (HAND ≤ 15 m)", num: true, render: (r) => fmt(r.s.lowland.auc) },
   ], rows, { rowClass: (r) => (r.mean ? "best" : r.src === "demak_w1" ? "muted" : "") }));
-  $("kal-note").textContent = _t("AUC 0.5 = guessing. Labels: the radar (E1) flood maps of the case studies, as in Phase 7c/7d. One flood per event, so differences under about 0.02 AUC can't be claimed.") +
+  $("kal-note").textContent = _t("AUC 0.5 = guessing. Labels: flood maps made by the first U-Net, as in Phase 7c/7d. One flood per event, so differences under about 0.02 AUC can't be claimed.") +
     (d.skipped?.kalteng_2021 ? " " + _t("Central Kalimantan 2021 is not shown: its terrain layer could not be downloaded within the time limit.") : "");
 }
 
@@ -1067,9 +1073,9 @@ async function renderNewVsRepeat() {
 
 // ------------------------------------------------------------------ test a new area
 const STAGE_LABEL = _tr({
-  load_e1: "Load radar model (E1, 3 seeds)", load_susceptibility: "Load susceptibility models",
+  load_water: "Load radar model (U-Net, 3 seeds)", load_susceptibility: "Load susceptibility models",
   validate: "Check the input files", resample: "Line up the landscape layers with the radar grid",
-  water_flood: "Radar water, flood date (E1)", water_before: "Radar water, before the flood (E1)",
+  water_flood: "Radar water, flood date", water_before: "Radar water, before the flood",
   flood_map: "New water − permanent − before, HAND filter", susceptibility: "Flood potential (CNN 3 seeds, LR, ensemble)",
   score: "Score against the radar flood", write: "Write the GeoTIFFs", render: "Draw the maps", total: "Total",
 });
@@ -1182,7 +1188,7 @@ async function runRegion(refresh = false) {
   const name = $("rg-select").value;
   if (!name) return;
   $("rg-run").disabled = $("rg-refresh").disabled = true;
-  setMsg("rg-msg", refresh ? _t("Running everything again…") : _t("Running… (about 20 s the first time; then the result is saved)"));
+  setMsg("rg-msg", refresh ? _t("Running everything again…") : _t("Running… (about 2 minutes the first time; then the result is saved)"));
   try {
     const r = await api("/api/region/run", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, refresh }) });
@@ -1254,11 +1260,11 @@ async function renderMoreData() {
 }
 
 // ------------------------------------------------------------------ chosen examples (three per feature; the full lists stay in "See all")
-// Chips: E1 per_chip_test.csv, mean of 3 seeds (outputs/web_redesign_log.md says why each was chosen).
+// Chips: per-chip IoU, mean of 3 seeds (outputs/web_redesign_log.md says why each was chosen).
 const TRY_EXAMPLES = [
   { chip: "Nigeria_812045", title: "Big flood", story: "A river overflowed widely. Radar finds almost all of it." },
   { chip: "Paraguay_271769", title: "Small ponding", story: "Small patches of water are still hard for radar to see." },
-  { chip: "Paraguay_913449", title: "Radar wins", story: "Optical is blocked, radar still finds the water." },
+  { chip: "Paraguay_913449", title: "Scattered water", story: "Narrow channels and small lakes: part is found, part is missed." },
 ];
 const UP_EXAMPLES = [
   { file: "demak_2024_09feb_s1_crop.tif", area: "Demak, Central Java", short: "Demak", pill: "Demak · Feb 2024", event: "demak_2024", date: "9 Feb 2024", story: "Wulan river embankment flood, Central Java." },
@@ -1317,7 +1323,7 @@ function setupTryExamples() {
     pickCard({ kicker: isUnseen() ? groupBadge(byId[x.chip]) : null, title: _t(x.title), story: _t(x.story), tone: "blue",
       data: { "data-chip": x.chip }, onClick: async () => {
         await selectChip(byId[x.chip]);
-        $("exp-select").value = "e1_unet_s1";
+        $("exp-select").value = MAIN_MODEL;
         await onRun();
       } })));
 }
@@ -1344,14 +1350,14 @@ async function setupSources() {
   const d = await fetch("assets/unseen_chips.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!d) { $("src-tabs").classList.add("hidden"); return; }
   state.unseen = d;
-  const g = d.e1_groups, e1 = (state.results?.experiments || []).find((e) => e.id === "e1_unet_s1");
-  $("unseen-summary").textContent = _t("All never-seen chips, E1: IoU {all} ({n} chips) · Bolivia {bol} ({nb}) · leftover chips {left} ({nl}) · our test chips {test}.", {
+  const g = d.groups;
+  $("unseen-summary").textContent = _t("All never-seen chips, new U-Net: IoU {all} ({n} chips) · Bolivia {bol} ({nb}) · leftover chips {left} ({nl}) · our test chips {test}.", {
     all: fmt(g.All.iou), n: g.All.n_chips, bol: fmt(g.Bolivia.iou), nb: g.Bolivia.n_chips, left: fmt(g.Leftover.iou), nl: g.Leftover.n_chips,
-    test: e1 ? fmt(e1.test_iou) : fmt(0.519) });
+    test: fmt(g.Test.iou) });
   document.querySelectorAll("#src-tabs button").forEach((b) => { b.onclick = () => setSource(b.dataset.src); });
 }
 
-// Whole-area view of an upload example: full-box E1 maps made offline (scripts/make_whole_area_views.py), same box,
+// Whole-area view of an upload example: full-box U-Net maps made offline (scripts/make_whole_area_views.py), same box,
 // colours and km² as Case studies and Test a new area. No prediction runs here.
 // One water colour in every tab: all water #2F65A3; on the new-flood tab the water already there is that blue at
 // 25% opacity (pre-blended in the PNG), new flood water brick. Receded water is hidden unless ticked.
@@ -1531,7 +1537,7 @@ async function setupUploadExamples() {
     return b;
   }));
   $("up-examples").replaceChildren(...UP_EXAMPLES.filter((x) => have.includes(x.file)).map((x) => {
-    const b = el("button", { class: "small", type: "button", title: _t("Sentinel-1 radar, 2 bands → E1") }, `${_t(x.short)} · ${_t(x.date)}`);
+    const b = el("button", { class: "small", type: "button", title: _t("Sentinel-1 radar, 2 bands") }, `${_t(x.short)} · ${_t(x.date)}`);
     b.onclick = () => run(x);
     return b;
   }));
@@ -1875,7 +1881,7 @@ function renderOwn(r) {
     parts.push(_t("Combined model of 8 areas (Demak, Cirebon, Karawang, Pekalongan, Subang, Pati, Grobogan, Serang), used as it is, without retraining."));
   }
   if (lc.test) parts.push(_t("Test flood map: {n} flooded 30 m cells.", { n: num(lc.test.flooded) }));
-  if (ex?.reported != null && sc) parts.unshift(_t("Reported before for this example: Ensemble AUC {a}; this run: {b}.", { a: fmt(ex.reported), b: fmt(sc.auc) }));
+  if (ex?.reported != null && sc) parts.unshift(_t("Report (flood maps of the first U-Net): Ensemble AUC {a}; this run (maps of the new U-Net): {b}.", { a: fmt(ex.reported), b: fmt(sc.auc) }));
   $("own-model-note").textContent = parts.join(" ");
   const t = r.timings_s || {};
   const tv = { a: fmt(t.validate, 1), b: fmt(t.train, 1), c: fmt(t.predict, 1), d: fmt(t.score, 1), e: fmt(t.total, 1), dev: r.device || "" };
@@ -1894,7 +1900,7 @@ function renderOwn(r) {
 // ------------------------------------------------------------------ flood events (/api/events, src/events.py)
 const eventsState = { list: [], view: null, wa: {} };
 const PAIR_STAGES = { queued: "Waiting…", waiting: "Waiting for the GPU (another job is running)…", validate: "Checking the files…",
-  water_before: "Mapping water before the flood (E1, 3 seeds)…", water_during: "Mapping water during the flood (E1, 3 seeds)…",
+  water_before: "Mapping water before the flood (U-Net, 3 seeds)…", water_during: "Mapping water during the flood (U-Net, 3 seeds)…",
   change: "Making the change map…" };
 
 const pw = { cur: null, view: "new", receded: false, head: null };
@@ -2078,14 +2084,14 @@ async function boot() {
 
   const countries = [...new Set(state.chips.map((c) => c.country))].sort();
   countries.forEach((c) => $("f-country").appendChild(el("option", { value: c }, c)));
-  ["f-country", "f-s2", "f-sort"].forEach((id) => $(id).addEventListener("change", renderChipList));
+  ["f-country", "f-sort"].forEach((id) => $(id).addEventListener("change", renderChipList));
   renderChipList();
   setupTryExamples();
   setupSources();
   if (state.chips.length) {
     const first = state.chips.find((c) => c.id === TRY_EXAMPLES[0].chip) ||
-      [...state.chips].filter((c) => c.has_s2).sort((a, b) => b.water_frac - a.water_frac)[0] || state.chips[0];
-    selectChip(first).then(() => { if (state.status && first.id === TRY_EXAMPLES[0].chip) { $("exp-select").value = "e1_unet_s1"; onRun(); } });
+      [...state.chips].sort((a, b) => b.water_frac - a.water_frac)[0] || state.chips[0];
+    selectChip(first).then(() => { if (state.status && first.id === TRY_EXAMPLES[0].chip) { $("exp-select").value = MAIN_MODEL; onRun(); } });
   }
   $("run-btn").onclick = onRun;
   $("all-btn").onclick = onCompareAll;

@@ -45,7 +45,7 @@ from src.susceptibility import (CAPTURE_FRAC, ENSEMBLE_CNN_WEIGHT, FACTOR, MAIN_
 
 REPO = Path(__file__).resolve().parents[1]
 REGIONS_ROOT = REPO / "data" / "regions"
-CACHE_ROOT = REPO / "outputs" / "regions"
+CACHE_ROOT = REPO / "outputs" / "regions_unet"   # results with the website's U-Net; outputs/regions/ keeps E1's
 DATA_ROOT = REPO / "data"            # region files must resolve inside this folder
 
 HAND_MAX_M = 15.0                    # new water above this height above the nearest drainage is dropped
@@ -272,7 +272,7 @@ def upsample(a: np.ndarray, factor: int = FACTOR) -> np.ndarray:
 
 
 def water_mask(loaded, s1_path, batch_size: int = 4, lock=None) -> np.ndarray:
-    """E1 water mask (0 dry, 1 water, 255 NoData) for one S1 scene, with a loaded seed ensemble."""
+    """Water mask (0 dry, 1 water, 255 NoData) for one S1 scene, with a loaded seed ensemble."""
     from src.utils.device import amp_enabled
 
     models, cfg, dev = loaded
@@ -283,7 +283,7 @@ def water_mask(loaded, s1_path, batch_size: int = 4, lock=None) -> np.ndarray:
             prob = predict_array(models, image, dev, batch_size=batch_size, use_amp=use_amp)
     else:
         prob = predict_array(models, image, dev, batch_size=batch_size, use_amp=use_amp)
-    mask = (prob > THRESHOLD).astype(np.uint8)
+    mask = (prob > cfg.get("threshold", THRESHOLD)).astype(np.uint8)
     mask[invalid] = MASK_NODATA
     return mask
 
@@ -309,7 +309,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
                model_label: str | None = None) -> dict:
     """Run the whole pipeline for one prepared region; writes GeoTIFFs + summary.json to out_dir.
 
-    `loaded_e1` = src.predict.load_runs(...) for the E1 seeds; `bundle` =
+    `loaded_e1` = the radar model, as src.radar_model.load_radar() or src.predict.load_runs(...) returns it; `bundle` =
     src.susceptibility.load_saved_model(). Returns the summary plus the arrays the website draws
     (under "arrays": not JSON, not written to summary.json).
     `compare` = (bundle, label): a second susceptibility model scored on the same flood (for a region with a
@@ -364,7 +364,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
     hand10 = upsample(np.nan_to_num(terrain[t_names.index("hand")], nan=0.0, neginf=0.0, posinf=0.0))
     tick("resample", t0)
 
-    # 3. radar water (E1)
+    # 3. radar water
     t0 = time.perf_counter()
     water = _crop(water_mask(loaded_e1, files["s1_flood"], lock=lock), shape10)
     tick("water_flood", t0)
@@ -445,7 +445,7 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
     prof10 = {"crs": crs, "transform": t10, "width": shape10[1], "height": shape10[0]}
     prof30 = {"crs": crs, "transform": t30, "width": shape30[1], "height": shape30[0]}
     written = {
-        "water": write_mask(out_dir / f"{name}_water_e1.tif", water, prof10),
+        "water": write_mask(out_dir / f"{name}_water.tif", water, prof10),
         "flood": write_mask(out_dir / f"{name}_new_flood_water.tif", flood, prof10),
     }
     for k in SUS_MODELS:

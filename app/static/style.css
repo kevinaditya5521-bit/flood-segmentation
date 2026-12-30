@@ -293,6 +293,7 @@ details.tech .card { background: var(--bg); box-shadow: none; }
 .event-tabs button { border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; }
 .event-tabs button[aria-selected="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(30,43,60,.12); font-weight: 650; }
 .ev-title { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin-top: 10px; }
+.h2gap { margin-top: 36px; }
 .h3gap { margin-top: 44px; font-size: 1.3rem; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 32px; }
 #risk .two-col { grid-template-columns: 1.15fr 1fr; }
@@ -698,3 +699,4 @@ button.danger { color: #a3321b; border-color: #e2b6aa; }
   #print-root { border: 0; padding: 0; margin: 0; max-width: none; }
   .rep-part, .rep-news { break-inside: avoid; }
 }
+@media (max-width: 640px) { .own-pick, .own-pick select, .own-pick input { max-width: 100%; min-width: 0; } .own-pick { flex-wrap: wrap; } }

@@ -30,6 +30,8 @@ def test_other_radar_models_never_write_into_the_e1_folder():
     assert cs.default_out("kalsel_2021", "e1_unet_s1") == REPO / "outputs" / "kalsel_2021"
     assert cs.default_out("kalsel_2021", "e6_segformer_s1") == REPO / "outputs" / "kalsel_2021_e6"
     assert cs.default_out("kalsel_2021", "e7_deeplab_s1") == REPO / "outputs" / "kalsel_2021_e7"
+    assert cs.default_out("kalsel_2021", "unet_radar") == REPO / "outputs" / "web_unet" / "kalsel_2021"
+    assert cs.s1_model("unet_radar")[1] == "unet"
 
 
 def test_mask_iou_ignores_nodata():

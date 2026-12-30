@@ -11,6 +11,7 @@ import rasterio
 import torch
 from rasterio.transform import from_origin
 
+from src.radar_model import MAIN, files, load_radar  # noqa: E402
 from src import events as ev
 from src import own_area as oa
 from src.gee.export_indonesia import METERS_PER_DEGREE
@@ -175,7 +176,7 @@ def test_builtin_events_match_their_feature_stacks():
     feats = {"demak": oa.EXAMPLES / "demak_features_30m.tif", "brebes": oa.EXAMPLES / "brebes_features_30m.tif"}
     evs = {e["id"]: e for e in ev.list_events(Path("no_user_events"))}
     assert len(evs) == 6 and all(e["builtin"] for e in evs.values())
-    assert round(evs["demak_w1"]["areas"]["new_km2"], 1) == 87.9          # the case study's new flood water
+    assert round(evs["demak_w1"]["areas"]["new_km2"], 1) == 81.5          # the case study's new flood water
     for name, p in feats.items():
         with rasterio.open(p) as src:
             fb, cell = ev.bounds_of(src.profile), abs(src.transform.a)
@@ -246,17 +247,15 @@ DEMAK = REPO / "data" / "indonesia" / "demak_2024"
 
 
 @pytest.mark.skipif(not (DEMAK / "demak_2024_during_s1.tif").exists() or not torch.cuda.is_available()
-                    or not (REPO / "outputs" / "e1_unet_s1_s0" / "best.pt").exists(),
-                    reason="Demak scenes, E1 checkpoints or a GPU not on this machine")
+                    or not all(p.exists() for p in files(MAIN)),
+                    reason="Demak scenes, the U-Net or a GPU not on this machine")
 def test_demak_pair_matches_the_case_study(tmp_path):
-    from src.predict import load_runs
-
-    loaded = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], torch.device("cuda"))
+    loaded = load_radar(device=torch.device("cuda"))
     t0 = time.perf_counter()
     r = ev.run_pair(DEMAK / "demak_2024_before_s1.tif", DEMAK / "demak_2024_during_s1.tif", loaded, tmp_path)
     s = r["summary"]
     assert s["covering_area"] == "demak_2024" and s["hand_filter"] and s["permanent_water"].startswith("JRC")
-    # case study: 87.9 km² new flood water (E1 + JRC); the HAND filter then drops about 0.2 km²
-    assert s["areas"]["new_km2"] + s["areas"]["removed_by_hand_km2"] == pytest.approx(87.9, abs=0.1)
-    assert s["areas"]["new_km2"] == pytest.approx(87.9, abs=0.5)
+    # case study: 81.5 km² new flood water (U-Net + JRC); the HAND filter then drops about 0.2 km²
+    assert s["areas"]["new_km2"] + s["areas"]["removed_by_hand_km2"] == pytest.approx(81.5, abs=0.1)
+    assert s["areas"]["new_km2"] == pytest.approx(81.5, abs=0.5)
     assert time.perf_counter() - t0 < 120

@@ -4,13 +4,13 @@ A local website for presenting the project. It runs on the laptop with no intern
 
 | Section | What it shows |
 |---|---|
-| **Try the model** | Pick any of the 30 Sen1Floods11 test chips and any of E1–E5. The 3-seed ensemble runs live on the GPU, and the site shows the water probability, the prediction over radar, and an error map scored against the hand label. "Compare all" runs every model on the same chip. |
-| **Your own image** | Drop a GeoTIFF: 2 bands for S1 (VV and VH in dB), which uses E1, or 13 bands for S2, which uses E2. The site returns the water area in km² and a mask GeoTIFF to download. There's a ready-made Demak sample (radar, 9 Feb 2024). |
-| **Results** | Test IoU per experiment, with each seed shown, the thresholding baselines, and the RQ1/RQ2 conclusions. |
+| **Try the model** | Pick any of the 30 Sen1Floods11 test chips (or the 45 never-seen ones) and one of the two radar models, the new U-Net (default) or the new SegFormer. The 3-seed ensemble runs live on the GPU, and the site shows the water probability, the prediction over radar, and an error map scored against the hand label. "Compare all" runs both on the same chip. |
+| **Your own image** | Drop a radar GeoTIFF with 2 bands (Sentinel-1 VV and VH in dB). Optical images are not accepted. The site returns the water area in km² and a mask GeoTIFF to download. There's a ready-made Demak sample (radar, 9 Feb 2024). |
+| **Results** | IoU, F1, precision and recall of five methods (Otsu, the first U-Net as baseline, DeepLabV3+, SegFormer, the new U-Net) on three labelled datasets, from `configs/radar_model_scores.json`. The earlier experiments E1–E7 are in a closed section. |
 | **Flood risk** | The susceptibility model trained on Demak wave 1, scored on wave 2 and on South Kalimantan: the metrics, what raises the risk, and the risk maps in the map viewer. It needs `python -m src.susceptibility` before `build_assets`. |
 | **Case studies** | One tab per event (Demak 2024 and South, Central and West Kalimantan 2021; West is marked as a hard case for radar). Each has the water timeline against daily rain, plus a zoomable side-by-side map viewer with water, radar, optical and change layers for both waves. Also the radar-vs-optical agreement and the cloud cover. |
-| **Test a new area** | Pick a prepared area (`data/regions/<name>/region.json`). One run maps the flood with E1 (minus JRC permanent water and the pre-flood water, then a HAND > 15 m filter, km² before and after it), rates flood potential from the landscape alone (CNN, 3 seeds, main model; logistic regression as the baseline; top-20% zone outlined), scores it against the radar flood (AUC, top 20%, AP) and times every step. Results are cached in `outputs/regions/<name>/`. Needs the saved susceptibility model (below). |
-| **Flood events** ("Daftar kejadian banjir") | Water detection has two upload modes: **One scene** (as before) and **Before + during the flood** (title, two dates, two S1 scenes → E1 on both → change map with JRC and the HAND filter when a prepared area covers the scenes, shown in the "Real floods" card). A result can be saved to the event list (`data/kejadian/<id>/`: meta.json, change.tif, tab pictures; never the raw radar). Six built-in events (Demak waves 1 and 2, Cirebon, South Kalimantan, Brebes, Ngawi/Madiun) are read only. Flood-prone areas picks its training and scoring floods from this list. |
+| **Test a new area** | Pick a prepared area (`data/regions/<name>/region.json`). One run maps the flood with the new U-Net (minus JRC permanent water and the pre-flood water, then a HAND > 15 m filter, km² before and after it), rates flood potential from the landscape alone (CNN, 3 seeds, main model; logistic regression as the baseline; top-20% zone outlined), scores it against the radar flood (AUC, top 20%, AP) and times every step. Results are cached in `outputs/regions_unet/<name>/` (`outputs/regions/` holds the maps of the first U-Net). Needs the saved susceptibility model (below). |
+| **Flood events** ("Daftar kejadian banjir") | Water detection has two upload modes: **One scene** (as before) and **Before + during the flood** (title, two dates, two S1 scenes → the new U-Net on both → change map with JRC and the HAND filter when a prepared area covers the scenes, shown in the "Real floods" card). A result can be saved to the event list (`data/kejadian/<id>/`: meta.json, change.tif, tab pictures; never the raw radar). Six built-in events (Demak waves 1 and 2, Cirebon, South Kalimantan, Brebes, Ngawi/Madiun) are read only. Flood-prone areas picks its training and scoring floods from this list. |
 | **Test your own area** ("Uji daerah sendiri", under Flood-prone areas) | Upload a 14-feature stack (and flood maps) for any area, or click a ready-made example. Two paths: **New area** uses the combined 8-area model as it is; **Has a flood history** trains a history model on the area's earlier flood, on this laptop, with the Demak wave 1 recipe, and scores the combined model beside it. Format below. |
 
 ## Run it
@@ -42,11 +42,14 @@ Then open http://127.0.0.1:8000.
   the shell: `python -m src.region --region demak_2024`.
 - **Upload sample only:** `python -m app.build_assets --sample-only` writes `app/samples/` and leaves
   `app/static/assets/` untouched.
-- **`server`** loads E1 at start-up. Other models load the first time they're used, which takes a few seconds once.
+- **`server`** loads the new U-Net at start-up. SegFormer loads the first time it's used, which takes a few seconds once.
+  Both need `outputs/radar_optimal/{unet,segformer}-radar-bce_dice-weak-s{0,1,2}.pth` (`src/radar_model.py`).
+- **After a change of radar model**, run `scripts/build_web_unet.py` instead of `build_assets`: it refreshes scores, chips and
+  case studies but leaves the flood-potential maps alone, which were trained on flood maps of the first U-Net.
 - **Options:**
   - `--device cpu` forces the CPU.
   - `--port 8080` changes the port.
-  - `--warm e1_unet_s1 e2_unet_s2` preloads more models before the talk.
+  - `--warm unet_radar segformer_radar` preloads both models before the talk.
 - **API:** the reference is at `/api/docs`.
 
 ## Test your own area: input format
@@ -60,12 +63,12 @@ or see `data/own_area_examples/`):
    derives `log_upa` and `dist_river_km` with `src.susceptibility.derive_features` (the training code) and orders the
    features as the model's `model.json` lists them. At most 200 MB. Checked: band count, names and order, CRS,
    resolution, value ranges.
-2. **Flood water map**, about 10 m: 1 band of E1 change classes (`src.predict.CHANGE_CLASSES`): 0 dry, 1 water that
+2. **Flood water map**, about 10 m: 1 band of change classes (`src.predict.CHANGE_CLASSES`): 0 dry, 1 water that
    was already there (permanent, or water before), 2 new flood water, 3 water that receded, 255 NoData (as
-   `outputs/indonesia/demak_2024/demak_2024_wave1_change.tif`). It must cover the same area as the feature file
+   `outputs/web_unet/demak_2024/demak_2024_wave1_change.tif`). It must cover the same area as the feature file
    (edges within one 30 m cell). At most 300 MB. It becomes 30 m labels with the training rule (`label_rule` in
    `model.json`): a cell is flooded when at least half of its 3 × 3 pixels are class 2; cells that are mostly
-   class 1 or 3, or mostly NoData, are left out. Demak wave 1 gives 96,075 flooded cells, as in `model.json`.
+   class 1 or 3, or mostly NoData, are left out. The Demak wave 1 map of the first U-Net gives 96,075 flooded cells, as in `model.json`.
 
 | Path | Inputs | Model |
 |---|---|---|
@@ -75,7 +78,7 @@ or see `data/own_area_examples/`):
 With a test map the page shows AUC, AP and the share of flooded cells in the watch zone (top 20%; a random map holds
 20%). The files are processed on this computer (`/api/own/run`, one job at a time on the GPU, progress polled from
 `/api/own/job/<id>`); uploads and the trained history model are deleted when the job ends. The examples need
-`python scripts/make_own_area_examples.py` once (runs E1 on three areas, about a minute on the GPU); their results
+`python scripts/make_own_area_examples.py` once (runs the new U-Net on the example areas, about a minute on the GPU); their results
 are cached in `outputs/own_area/examples/`.
 
 ## Files

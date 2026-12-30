@@ -49,10 +49,13 @@ jadi jangan ekstrak ke subfolder baru.
 
 | Zip | Ukuran | Isi | Perlu? |
 |---|---|---|---|
-| `paket1_model_deteksi_air.zip` | ±1,4 GB | 21 checkpoint E1–E7 (`outputs/e*/best.pt`), `outputs/results.csv` | wajib: "Coba model" |
+| `paket1_model_deteksi_air.zip` | ±1,4 GB | 21 checkpoint E1–E7 (`outputs/e*/best.pt`), `outputs/results.csv` | hanya untuk mengulang percobaan lama; web tidak lagi memakainya |
 | `paket2_model_rawan_banjir_dan_cache.zip` | ±2,2 GB | model kerentanan, model riwayat per daerah, cache "Uji daerah baru" (`outputs/regions`), `data/regions/*/region.json` | wajib: "Uji daerah baru" |
 | `paket4_contoh_dan_kejadian.zip` | ±0,3 GB | file contoh "Uji daerah sendiri", peta kejadian bawaan, potongan radar contoh, hasil contoh yang tersimpan | wajib: tombol contoh dan "Kejadian tersimpan" |
 | `paket3_opsional_citra_region.zip` | ±5,9 GB | citra GeoTIFF semua region (`data/regions/*/*.tif`) | tidak diunggah; minta ke Kevin hanya kalau mau menghitung ulang region (tombol hitung ulang / mengubah pipeline region) |
+
+**Belum ada di ketiga zip itu (Desember 2026):** model web yang baru, yaitu 6 file `outputs/radar_optimal/{unet,segformer}-radar-bce_dice-weak-s{0,1,2}.pth`
+(±690 MB), dan peta barunya di `outputs/web_unet/` dan `outputs/regions_unet/`. Minta ke Kevin.
 
 ```powershell
 tar -xf paket1_model_deteksi_air.zip
@@ -75,7 +78,7 @@ Yang pertama ±600 MB (chip uji "Coba model"), yang terakhir ±170 MB (chip "Bel
 ```powershell
 python scripts/check_env.py
 pytest -q
-python -m app.server --warm e1_unet_s1 e2_unet_s2 e5_segformer
+python -m app.server --warm unet_radar segformer_radar
 ```
 
 Buka http://127.0.0.1:8000. Model berjalan di laptopmu sendiri; pengunjung web tidak perlu mengunduh apa pun.
@@ -87,7 +90,7 @@ yang sudah ada di git.
 
 | Gejala | Penyebab |
 |---|---|
-| Web terbuka, tapi modelnya tidak bisa dijalankan | zip diekstrak ke subfolder; harus ada `outputs/e1_unet_s1_s0/best.pt` langsung di folder repo |
+| Web terbuka, tapi modelnya tidak bisa dijalankan | zip diekstrak ke subfolder; harus ada `outputs/radar_optimal/unet-radar-bce_dice-weak-s0.pth` langsung di folder repo |
 | "Uji daerah sendiri" tidak ada di web | masih di branch `main`; jalankan `git checkout redesign-web` |
 | Tombol contoh atau kejadian bawaan tidak muncul | `paket4` belum diekstrak |
 | "Jalankan ulang (tanpa cache)" pada region gagal | butuh citra region (`paket3`), yang tidak diunggah |

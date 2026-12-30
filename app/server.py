@@ -4,8 +4,8 @@
     python -m app.server --port 8080 --device cpu
 
 Static pages come from app/static (build their data with `python -m app.build_assets`).
-The /api routes run the trained seed ensembles from outputs/<exp>_s<seed>/ on the GPU if
-there is one. Everything is local: no CDN, no external requests, so it works offline.
+The /api routes run the two radar models of src/radar_model.py (outputs/radar_optimal/) on the GPU if
+there is one: the U-Net makes every flood map and km2, the SegFormer can be picked in "Try the model". Everything is local: no CDN, no external requests, so it works offline.
 """
 
 from __future__ import annotations
@@ -28,10 +28,11 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.build_assets import ASSETS, EXPERIMENTS, REPO, SAMPLES, run_dirs
+from app.build_assets import ASSETS, LIVE, REPO, SAMPLES
 from app.render import data_url, error_map, label_map, prob_map, sar_grey, thin, water_map, water_overlay
-from src.data.io import S1_BANDS, S2_BANDS, load_split, read_label
-from src.predict import MASK_NODATA, _read_s1, area_km2, load_inputs, load_runs, predict_array, write_mask
+from src.data.io import S1_BANDS, load_split, read_label
+from src.predict import MASK_NODATA, _read_s1, area_km2, load_inputs, predict_array, write_mask
+from src.radar_model import MAIN, files as model_files, load_radar
 from src.utils.device import amp_enabled
 from src.viz.plots import s2_rgb
 
@@ -41,9 +42,8 @@ UNSEEN_ROOT = REPO / "data" / "unseen"     # Phase 12: Bolivia + leftover chips 
 MAX_UPLOAD_PX = 6000          # longest side of an uploaded raster
 MAX_UPLOAD_MB = 400
 DISPLAY_PX = 1400             # uploaded results are thinned to this for the browser
-THRESHOLD = 0.5
 
-app = FastAPI(title="FloodLens: flood mapping with Sentinel-1/2", docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="FloodLens: flood mapping with Sentinel-1 radar", docs_url="/api/docs", redoc_url=None)
 _state = {"device": None}
 _model_lock = threading.Lock()
 _downloads: OrderedDict[str, tuple[bytes, str]] = OrderedDict()   # token -> (GeoTIFF bytes, filename)
@@ -61,13 +61,13 @@ def device() -> torch.device:
 
 @lru_cache(maxsize=None)
 def get_models(exp: str):
-    """(models, cfg, device) for an experiment's seed ensemble; loaded once, then cached."""
-    if exp not in EXPERIMENTS:
-        raise HTTPException(404, f"unknown experiment {exp!r}")
-    dirs = [d for d in run_dirs(exp) if (d / "best.pt").exists()]
-    if not dirs:
-        raise HTTPException(503, f"no trained runs for {exp} under outputs/ on this machine")
-    return load_runs(dirs, device())
+    """(models, cfg, device) for a model's seed ensemble; loaded once, then cached."""
+    if exp not in LIVE:
+        raise HTTPException(404, f"unknown model {exp!r}")
+    try:
+        return load_radar(exp, device())
+    except FileNotFoundError as e:
+        raise HTTPException(503, str(e)) from None
 
 
 @lru_cache(maxsize=1)
@@ -98,16 +98,16 @@ def get_chip(chip_id: str):
     return chip
 
 
-def _run(exp: str, s1=None, s2=None):
+def _run(exp: str, s1):
     models, cfg, dev = get_models(exp)
-    image, invalid, profile = load_inputs(cfg, s1, s2)
+    image, invalid, profile = load_inputs(cfg, s1)
     t0 = time.perf_counter()
     with _model_lock:   # one GPU job at a time
         prob = predict_array(models, image, dev, batch_size=4, use_amp=amp_enabled(dev, cfg["train"].get("amp", "auto")))
         if dev.type == "cuda":
             torch.cuda.synchronize()
     ms = (time.perf_counter() - t0) * 1000
-    mask = (prob > THRESHOLD).astype(np.uint8)
+    mask = (prob > cfg["threshold"]).astype(np.uint8)
     mask[invalid] = MASK_NODATA
     return prob, mask, invalid, profile, ms, len(models)
 
@@ -131,7 +131,7 @@ def _scores(mask: np.ndarray, label: np.ndarray) -> dict:
 @app.get("/api/status")
 def status():
     dev = device()
-    avail = {e: all((d / "best.pt").exists() for d in run_dirs(e)) for e in EXPERIMENTS}
+    avail = {e: all(p.exists() for p in model_files(e)) for e in LIVE}
     return {"device": str(dev), "gpu": torch.cuda.get_device_name(0) if dev.type == "cuda" else None,
             "experiments": avail, "loaded": sorted(_loaded), "assets_built": (ASSETS / "results.json").exists()}
 
@@ -182,18 +182,15 @@ def chip_thumb(chip_id: str):
 
 class ChipRequest(BaseModel):
     chip_id: str
-    exp: str = "e1_unet_s1"
+    exp: str = MAIN
 
 
 @app.post("/api/predict/chip")
 def predict_chip(req: ChipRequest):
     chip = get_chip(req.chip_id)
-    models, cfg, _ = get_models(req.exp)
+    get_models(req.exp)
     _loaded.add(req.exp)
-    needs_s2 = cfg["data"]["inputs"] in ("s2", "s1s2")
-    if needs_s2 and chip.s2 is None:
-        raise HTTPException(400, f"{chip.chip_id} has no Sentinel-2 image; pick an S1-only model")
-    prob, mask, invalid, profile, ms, n = _run(req.exp, chip.s1, chip.s2 if needs_s2 else None)
+    prob, mask, invalid, profile, ms, n = _run(req.exp, chip.s1)
     label = read_label(chip.label)
     s1, _ = _read_s1(chip.s1)
     return {
@@ -210,8 +207,8 @@ def predict_chip(req: ChipRequest):
 
 
 @app.post("/api/predict/upload")
-async def predict_upload(file: UploadFile = File(...), exp: str = Form("auto")):
-    """Predict on an uploaded GeoTIFF: 2 bands = S1 (VV, VH in dB), 13 bands = S2 L1C."""
+async def predict_upload(file: UploadFile = File(...), exp: str = Form(MAIN)):
+    """Water on an uploaded Sentinel-1 GeoTIFF: 2 bands, VV and VH in dB."""
     if not (file.filename or "").lower().endswith((".tif", ".tiff")):
         raise HTTPException(400, "upload a GeoTIFF (.tif)")
     with tempfile.TemporaryDirectory() as tmp:
@@ -230,26 +227,13 @@ async def predict_upload(file: UploadFile = File(...), exp: str = Form("auto")):
             raise HTTPException(400, f"not a readable GeoTIFF: {e}") from None
         if max(shape) > MAX_UPLOAD_PX:
             raise HTTPException(413, f"raster is {shape[1]}×{shape[0]} px; the limit is {MAX_UPLOAD_PX} px per side")
-        if count == len(S1_BANDS):
-            kind, s1, s2 = "s1", path, None
-        elif count == len(S2_BANDS):
-            kind, s1, s2 = "s2", None, path
-        else:
-            raise HTTPException(400, f"expected 2 bands (S1 VV, VH in dB) or 13 bands (S2), got {count}")
-        if exp == "auto":
-            exp = "e1_unet_s1" if kind == "s1" else "e2_unet_s2"
-        if EXPERIMENTS.get(exp, {}).get("inputs") != kind:
-            raise HTTPException(400, f"{exp} does not take {kind.upper()}-only input; use "
-                                     f"{'e1_unet_s1' if kind == 's1' else 'e2_unet_s2'}")
+        if count != len(S1_BANDS):
+            raise HTTPException(400, f"expected 2 radar bands (Sentinel-1 VV, VH in dB), got {count}")
+        get_models(exp)
         _loaded.add(exp)
-        prob, mask, invalid, profile, ms, n = _run(exp, s1, s2)
-        if kind == "s1":
-            raw, _ = _read_s1(path)
-            backdrop = sar_grey(thin(raw[S1_BANDS.index("VH")], DISPLAY_PX))
-        else:
-            with rasterio.open(path) as src:
-                k = max(1, int(np.ceil(max(shape) / DISPLAY_PX)))
-                backdrop = (s2_rgb(src.read()[:, ::k, ::k]) * 255).astype(np.uint8)
+        prob, mask, invalid, profile, ms, n = _run(exp, path)
+        raw, _ = _read_s1(path)
+        backdrop = sar_grey(thin(raw[S1_BANDS.index("VH")], DISPLAY_PX))
         out_tif = Path(tmp) / "mask.tif"
         write_mask(out_tif, mask, profile)
         token = uuid.uuid4().hex
@@ -259,7 +243,7 @@ async def predict_upload(file: UploadFile = File(...), exp: str = Form("auto")):
     transform = profile["transform"]
     geo = crs is not None
     return {
-        "filename": file.filename, "kind": kind, "exp": exp, "n_models": n, "runtime_ms": ms,
+        "filename": file.filename, "kind": "s1", "exp": exp, "n_models": n, "runtime_ms": ms,
         "device": str(device()), "shape": list(shape), "crs": str(crs) if geo else None,
         "water_km2": area_km2(mask == 1, transform, crs) if geo else None,
         "valid_km2": area_km2(mask != MASK_NODATA, transform, crs) if geo else None,
@@ -294,7 +278,7 @@ def samples():
 
 # --------------------------------------------------------------------------- test a new area (src/region.py)
 
-REGION_CACHE_VERSION = 4   # bump when the response format or the pipeline changes
+REGION_CACHE_VERSION = 5   # bump when the response format or the pipeline changes
 
 
 @lru_cache(maxsize=4)
@@ -407,9 +391,9 @@ def region_run(req: RegionRequest):
             return out
     load = {}
     t0 = time.perf_counter()
-    loaded = get_models("e1_unet_s1")
-    _loaded.add("e1_unet_s1")
-    load["load_e1"] = time.perf_counter() - t0
+    loaded = get_models(MAIN)
+    _loaded.add(MAIN)
+    load["load_water"] = time.perf_counter() - t0
     t0 = time.perf_counter()
     try:
         h = rg.history_model(meta)
@@ -466,7 +450,7 @@ def region_download(name: str):
 
 # --------------------------------------------------------------------------- test your own area (src/own_area.py)
 
-OWN_CACHE_VERSION = 1
+OWN_CACHE_VERSION = 2
 # Ready-made examples (scripts/make_own_area_examples.py -> data/own_area_examples/). Expected scores: Demak
 # history Ensemble AUC 0.880 on 16 Mar (docs/findings.md Phase 7e); Brebes 0.854, Ngawi/Madiun 2025 0.913 with the
 # combined model (final test).
@@ -480,7 +464,7 @@ OWN_EXAMPLES = {
 # 14-feature stacks the user can pick instead of uploading one (the examples' stacks)
 OWN_FEATURES = {"demak_features_30m.tif": "Demak (example)", "brebes_features_30m.tif": "Brebes (example)",
                 "ngawi_features_30m.tif": "Ngawi/Madiun (example)"}
-OWN_DOWNLOADS = ("demak_features_30m.tif", "demak_wave1_change_10m.tif", "demak_16mar_change_10m.tif")
+OWN_DOWNLOADS = ("demak_features_30m.tif", "demak_wave1_change_unet_10m.tif", "demak_16mar_change_unet_10m.tif")
 OWN_STAGE_PCT = {   # (start, end) of each stage on the progress bar
     "new": {"validate": (0, 30), "predict": (30, 70), "score": (70, 100)},
     "history": {"validate": (0, 3), "logreg": (3, 10), "cnn seed 0": (10, 40), "cnn seed 1": (40, 65),
@@ -858,8 +842,8 @@ def _pair_job(job: dict, paths: dict, title: str, dates: tuple, workdir: Path, p
         evs.check_title(title)
         evs.check_dates(*dates)
         job.update(state="waiting", stage="waiting")
-        loaded = get_models("e1_unet_s1")
-        _loaded.add("e1_unet_s1")
+        loaded = get_models(MAIN)
+        _loaded.add(MAIN)
         with _model_lock:   # one GPU job at a time
             job.update(state="running", started=time.time())
             res = evs.run_pair(paths["before"], paths["during"], loaded, pending_dir, progress)
@@ -890,7 +874,7 @@ def _pair_job(job: dict, paths: dict, title: str, dates: tuple, workdir: Path, p
 @app.post("/api/pair/run")
 async def pair_run(title: str = Form(""), before_date: str = Form(""), during_date: str = Form(""),
                    before: UploadFile | None = File(None), during: UploadFile | None = File(None)):
-    """Radar before + radar during -> E1 change map (poll /api/own/job/<id>; then /api/events/save)."""
+    """Radar before + radar during -> change map (poll /api/own/job/<id>; then /api/events/save)."""
     import shutil
 
     from src import events as evs
@@ -950,7 +934,7 @@ def main() -> None:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--device", default=None, help="cuda or cpu (default: cuda if available)")
-    ap.add_argument("--warm", nargs="*", default=["e1_unet_s1"], help="experiments to load at start-up")
+    ap.add_argument("--warm", nargs="*", default=[MAIN], help="models to load at start-up")
     args = ap.parse_args()
     if args.device:
         _state["device"] = torch.device(args.device)

@@ -44,16 +44,16 @@
   "after": "After"
  },
  "notes": {
-  "wave1": "New water follows the Wulan river meanders and spreads onto the plain to the south-east and south-west. By 21 Feb, 42 km\u00b2 was still wet compared with January.",
-  "wave2": "About 186 mm of rain had already flooded the plain before this breach, so only what the breach added counts as new here. Measured against January, 286 km\u00b2 was still wet 11 days after it.",
-  "agreement": "On land only, the radar and optical models agree with IoU 0.40\u20130.54, about the radar model's own test score (0.52), while total water shares match closely (5.5% vs 5.1% in February, 8.8% vs 8.8% in April)."
+  "wave1": "New water follows the Wulan river meanders and spreads onto the plain to the south-east and south-west. By 21 Feb, 53 km\u00b2 was still wet compared with January.",
+  "wave2": "About 186 mm of rain had already flooded the plain before this breach, so only what the breach added counts as new here. Measured against January, 316 km\u00b2 was still wet 11 days after it.",
+  "agreement": "On land only, the radar and optical models agree with IoU 0.42\u20130.55, while total water shares match closely in February (9.6% vs 9.7%) and less so in April (15.7% vs 13.5%)."
  },
  "water_table": [
   {
    "phase": "before",
    "date": "2024-01-28",
-   "water_km2": 480.79742880039606,
-   "water_outside_permanent_km2": 165.04403892486312,
+   "water_km2": 474.0382588486006,
+   "water_outside_permanent_km2": 159.3374553673582,
    "nodata_frac": 0.0,
    "local_time": "28 Jan 05:17 WIB",
    "new_vs_before_km2": 0.0,
@@ -64,11 +64,11 @@
   {
    "phase": "during",
    "date": "2024-02-09",
-   "water_km2": 502.9145105535964,
-   "water_outside_permanent_km2": 187.33121223035025,
+   "water_km2": 487.1490262966402,
+   "water_outside_permanent_km2": 171.99597898518974,
    "nodata_frac": 0.0,
    "local_time": "09 Feb 05:17 WIB",
-   "new_vs_before_km2": 87.89411459826347,
+   "new_vs_before_km2": 81.45372894359976,
    "rain_7d_mm": 169.35000000000002,
    "label": "During wave 1",
    "acq_time_utc": "2024-02-08T22:17"
@@ -76,11 +76,11 @@
   {
    "phase": "receding",
    "date": "2024-02-21",
-   "water_km2": 437.0557767912773,
-   "water_outside_permanent_km2": 122.95700914550056,
+   "water_km2": 441.6427855466496,
+   "water_outside_permanent_km2": 128.07373686089696,
    "nodata_frac": 0.0,
    "local_time": "21 Feb 05:17 WIB",
-   "new_vs_before_km2": 42.223336127092566,
+   "new_vs_before_km2": 52.91919043422974,
    "rain_7d_mm": 36.27,
    "label": "dry, before wave 2",
    "acq_time_utc": "2024-02-20T22:17"
@@ -88,11 +88,11 @@
   {
    "phase": "before2",
    "date": "2024-03-16",
-   "water_km2": 848.5789398988339,
-   "water_outside_permanent_km2": 532.9617437612474,
+   "water_km2": 832.6447608745492,
+   "water_outside_permanent_km2": 517.592559929159,
    "nodata_frac": 0.0,
    "local_time": "16 Mar 05:17 WIB",
-   "new_vs_before_km2": 430.75264419108,
+   "new_vs_before_km2": 424.7550501118233,
    "rain_7d_mm": 185.8,
    "label": "wave 2: rain flood, day before breach 2",
    "acq_time_utc": "2024-03-15T22:17"
@@ -100,11 +100,11 @@
   {
    "phase": "during2",
    "date": "2024-03-28",
-   "water_km2": 686.2990128675318,
-   "water_outside_permanent_km2": 370.5588972989252,
+   "water_km2": 706.9100066061322,
+   "water_outside_permanent_km2": 392.211675200965,
    "nodata_frac": 0.0,
    "local_time": "28 Mar 05:17 WIB",
-   "new_vs_before_km2": 286.02612264071263,
+   "new_vs_before_km2": 316.1348593487519,
    "rain_7d_mm": 16.63,
    "label": "wave 2: 11 days after breach 2",
    "acq_time_utc": "2024-03-27T22:17"
@@ -112,11 +112,11 @@
   {
    "phase": "after",
    "date": "2024-04-21",
-   "water_km2": 649.680245399641,
-   "water_outside_permanent_km2": 334.2910741359059,
+   "water_km2": 690.3194362032652,
+   "water_outside_permanent_km2": 375.80632985374046,
    "nodata_frac": 0.0,
    "local_time": "21 Apr 05:17 WIB",
-   "new_vs_before_km2": 251.6669434672144,
+   "new_vs_before_km2": 299.8192442199891,
    "rain_7d_mm": 53.38,
    "label": "After",
    "acq_time_utc": "2024-04-20T22:17"
@@ -557,101 +557,193 @@
    "optical date": "2024-02-12",
    "radar date": "2024-02-09",
    "reference": "S2 model (E2)",
-   "iou": 0.8060317116,
-   "precision": 0.8814826796,
-   "recall": 0.904000779,
+   "scope": "whole box",
+   "iou": 0.8254859119,
+   "precision": 0.9055261201,
+   "recall": 0.9032792621,
    "valid_frac": 0.647804192,
-   "scope": "whole box"
+   "radar_water_frac": 0.2570357227,
+   "ref_water_frac": 0.2576750851
+  },
+  {
+   "optical date": "2024-02-12",
+   "radar date": "2024-02-09",
+   "reference": "S2 model (E2)",
+   "scope": "land only",
+   "iou": 0.5457435787,
+   "precision": 0.7100391826,
+   "recall": 0.7022524212,
+   "valid_frac": 0.5307665308,
+   "radar_water_frac": 0.0956125946,
+   "ref_water_frac": 0.0966727725
   },
   {
    "optical date": "2024-02-12",
    "radar date": "2024-02-09",
    "reference": "NDWI > 0",
-   "iou": 0.7547432497,
-   "precision": 0.8564099557,
-   "recall": 0.8640885467,
+   "scope": "whole box",
+   "iou": 0.7770280032,
+   "precision": 0.8828161246,
+   "recall": 0.8663888154,
    "valid_frac": 0.6478043912,
-   "scope": "whole box"
+   "radar_water_frac": 0.2570357052,
+   "ref_water_frac": 0.2619092734
+  },
+  {
+   "optical date": "2024-02-12",
+   "radar date": "2024-02-09",
+   "reference": "NDWI > 0",
+   "scope": "land only",
+   "iou": 0.4483932787,
+   "precision": 0.6436448994,
+   "recall": 0.5964688918,
+   "valid_frac": 0.53076673,
+   "radar_water_frac": 0.0956126338,
+   "ref_water_frac": 0.1031748427
   },
   {
    "optical date": "2024-02-27",
    "radar date": "2024-02-21",
    "reference": "S2 model (E2)",
-   "iou": 0.8116455451,
-   "precision": 0.8973852809,
-   "recall": 0.8946813738,
+   "scope": "whole box",
+   "iou": 0.8186127864,
+   "precision": 0.9036208,
+   "recall": 0.8969254447,
    "valid_frac": 0.4676308461,
-   "scope": "whole box"
+   "radar_water_frac": 0.2469797653,
+   "ref_water_frac": 0.248823416
+  },
+  {
+   "optical date": "2024-02-27",
+   "radar date": "2024-02-21",
+   "reference": "S2 model (E2)",
+   "scope": "land only",
+   "iou": 0.4929809289,
+   "precision": 0.672321718,
+   "recall": 0.6488901577,
+   "valid_frac": 0.3798327098,
+   "radar_water_frac": 0.0776602164,
+   "ref_water_frac": 0.0804645432
   },
   {
    "optical date": "2024-02-27",
    "radar date": "2024-02-21",
    "reference": "NDWI > 0",
-   "iou": 0.7726860303,
-   "precision": 0.869503116,
-   "recall": 0.8740459676,
+   "scope": "whole box",
+   "iou": 0.7850190295,
+   "precision": 0.8792157563,
+   "recall": 0.8799120502,
    "valid_frac": 0.4676309656,
-   "scope": "whole box"
+   "radar_water_frac": 0.2469797873,
+   "ref_water_frac": 0.2467843468
   },
   {
-   "optical date": "2024-03-23",
-   "radar date": "2024-03-16",
-   "reference": "S2 model (E2)",
-   "iou": 0.6951953549,
-   "precision": 0.780787098,
-   "recall": 0.8637922866,
-   "valid_frac": 0.8618658093,
-   "scope": "whole box"
-  },
-  {
-   "optical date": "2024-03-23",
-   "radar date": "2024-03-16",
+   "optical date": "2024-02-27",
+   "radar date": "2024-02-21",
    "reference": "NDWI > 0",
-   "iou": 0.6501896692,
-   "precision": 0.731715091,
-   "recall": 0.8537080714,
-   "valid_frac": 0.8618658093,
-   "scope": "whole box"
+   "scope": "land only",
+   "iou": 0.3983690103,
+   "precision": 0.5743368449,
+   "recall": 0.5652601593,
+   "valid_frac": 0.3798327895,
+   "radar_water_frac": 0.0776602001,
+   "ref_water_frac": 0.0789072316
   },
   {
    "optical date": "2024-03-23",
    "radar date": "2024-03-28",
    "reference": "S2 model (E2)",
-   "iou": 0.6802619585,
-   "precision": 0.8550711121,
-   "recall": 0.7689181388,
+   "scope": "whole box",
+   "iou": 0.6870678233,
+   "precision": 0.8492673874,
+   "recall": 0.7824879648,
    "valid_frac": 0.8618658093,
-   "scope": "whole box"
+   "radar_water_frac": 0.3128362064,
+   "ref_water_frac": 0.3395344077
+  },
+  {
+   "optical date": "2024-03-23",
+   "radar date": "2024-03-28",
+   "reference": "S2 model (E2)",
+   "scope": "land only",
+   "iou": 0.4994482182,
+   "precision": 0.7173395346,
+   "recall": 0.6218249724,
+   "valid_frac": 0.7336751646,
+   "radar_water_frac": 0.1950771966,
+   "ref_water_frac": 0.2250417587
   },
   {
    "optical date": "2024-03-23",
    "radar date": "2024-03-28",
    "reference": "NDWI > 0",
-   "iou": 0.6494156423,
-   "precision": 0.8088928791,
-   "recall": 0.7671133945,
+   "scope": "whole box",
+   "iou": 0.6573754086,
+   "precision": 0.8048323177,
+   "recall": 0.7820406148,
    "valid_frac": 0.8618658093,
-   "scope": "whole box"
+   "radar_water_frac": 0.3128362064,
+   "ref_water_frac": 0.3219534692
+  },
+  {
+   "optical date": "2024-03-23",
+   "radar date": "2024-03-28",
+   "reference": "NDWI > 0",
+   "scope": "land only",
+   "iou": 0.4526875271,
+   "precision": 0.6417885603,
+   "recall": 0.6057361852,
+   "valid_frac": 0.7336751646,
+   "radar_water_frac": 0.1950771966,
+   "ref_water_frac": 0.2066878555
   },
   {
    "optical date": "2024-04-22",
    "radar date": "2024-04-21",
    "reference": "S2 model (E2)",
-   "iou": 0.6027910624,
-   "precision": 0.7508285207,
-   "recall": 0.7535297705,
+   "scope": "whole box",
+   "iou": 0.6022239724,
+   "precision": 0.7192583223,
+   "recall": 0.7872833523,
    "valid_frac": 0.7163323254,
-   "scope": "whole box"
+   "radar_water_frac": 0.2332592863,
+   "ref_water_frac": 0.2131045734
+  },
+  {
+   "optical date": "2024-04-22",
+   "radar date": "2024-04-21",
+   "reference": "S2 model (E2)",
+   "scope": "land only",
+   "iou": 0.4160112264,
+   "precision": 0.546545266,
+   "recall": 0.6352809631,
+   "valid_frac": 0.6508237019,
+   "radar_water_frac": 0.1570550217,
+   "ref_water_frac": 0.1351176623
   },
   {
    "optical date": "2024-04-22",
    "radar date": "2024-04-21",
    "reference": "NDWI > 0",
-   "iou": 0.5394617113,
-   "precision": 0.5988043401,
-   "recall": 0.8448050102,
+   "scope": "whole box",
+   "iou": 0.5024693167,
+   "precision": 0.5517721128,
+   "recall": 0.8490197769,
    "valid_frac": 0.7163324449,
-   "scope": "whole box"
+   "radar_water_frac": 0.2332592474,
+   "ref_water_frac": 0.1515935803
+  },
+  {
+   "optical date": "2024-04-22",
+   "radar date": "2024-04-21",
+   "reference": "NDWI > 0",
+   "scope": "land only",
+   "iou": 0.2352754522,
+   "precision": 0.2722385709,
+   "recall": 0.6340798707,
+   "valid_frac": 0.6508238214,
+   "radar_water_frac": 0.1570549928,
+   "ref_water_frac": 0.0674306642
   }
  ],
  "optical": [
@@ -682,6 +774,12 @@
    "phase": "before",
    "kind": "water",
    "file": "assets/demak_2024/water_before.png"
+  },
+  {
+   "id": "sar_before",
+   "phase": "before",
+   "kind": "sar",
+   "file": "assets/demak_2024/sar_before.jpg"
   },
   {
    "id": "water_during",
@@ -744,6 +842,12 @@
    "file": "assets/demak_2024/sar_during2.jpg"
   },
   {
+   "id": "rgb_during2",
+   "phase": "during2",
+   "kind": "optical",
+   "file": "assets/demak_2024/rgb_during2.jpg"
+  },
+  {
    "id": "water_after",
    "phase": "after",
    "kind": "water",
@@ -769,11 +873,11 @@
    "from": "before",
    "to": "during",
    "file": "assets/demak_2024/change_wave1.png",
-   "note": "New water follows the Wulan river meanders and spreads onto the plain to the south-east and south-west. By 21 Feb, 42 km\u00b2 was still wet compared with January.",
+   "note": "New water follows the Wulan river meanders and spreads onto the plain to the south-east and south-west. By 21 Feb, 53 km\u00b2 was still wet compared with January.",
    "areas_km2": {
-    "permanent / already water": 415.02039595533296,
-    "new flood water": 87.89411459826349,
-    "water receded": 66.59727121136791
+    "permanent / already water": 405.6952973530404,
+    "new flood water": 81.45372894359976,
+    "water receded": 69.66673073105324
    },
    "nodata_km2": 0.0
   },
@@ -783,18 +887,34 @@
    "from": "before2",
    "to": "during2",
    "file": "assets/demak_2024/change_wave2.png",
-   "note": "About 186 mm of rain had already flooded the plain before this breach, so only what the breach added counts as new here. Measured against January, 286 km\u00b2 was still wet 11 days after it.",
+   "note": "About 186 mm of rain had already flooded the plain before this breach, so only what the breach added counts as new here. Measured against January, 316 km\u00b2 was still wet 11 days after it.",
    "areas_km2": {
-    "permanent / already water": 612.346964710227,
-    "new flood water": 73.95204815730456,
-    "water receded": 237.2083949074944
+    "permanent / already water": 628.4862830163954,
+    "new flood water": 78.42372358973682,
+    "water receded": 205.14399322793096
    },
    "nodata_km2": 0.0
   }
  ],
- "missing_inputs": [
-  "demak_2024_before_s1.tif"
+ "missing_inputs": [],
+ "map_presets": [
+  [
+   "Wave 1: before vs during",
+   "water_before",
+   "water_during"
+  ],
+  [
+   "Wave 2: before vs during",
+   "water_receding",
+   "water_before2"
+  ],
+  [
+   "Wave 2: rain flood vs after breach",
+   "water_before2",
+   "water_during2"
+  ]
  ],
+ "map_presets_note": "Wave 2 started with heavy rain before the breach: by 16 Mar the plain was already flooded. By 28 Mar the rain water had drained in the west, while water from the breach stayed in the east.",
  "susceptibility": {
   "layers": [
    {
@@ -1135,23 +1255,5 @@
     "std": 0.013223089
    }
   ]
- },
- "map_presets": [
-  [
-   "Wave 1: before vs during",
-   "water_before",
-   "water_during"
-  ],
-  [
-   "Wave 2: before vs during",
-   "water_receding",
-   "water_before2"
-  ],
-  [
-   "Wave 2: rain flood vs after breach",
-   "water_before2",
-   "water_during2"
-  ]
- ],
- "map_presets_note": "Wave 2 started with heavy rain before the breach: by 16 Mar the plain was already flooded. By 28 Mar the rain water had drained in the west, while water from the breach stayed in the east."
+ }
 }

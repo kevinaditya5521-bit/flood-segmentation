@@ -14,7 +14,7 @@ Unduh dari Google Drive:
 
 | File di Drive | Ukuran | Isi | Dipakai untuk |
 |---|---|---|---|
-| `paket1_model_deteksi_air.zip` | 1,5 GB | 21 checkpoint E1–E7 | semua deteksi air |
+| `paket1_model_deteksi_air.zip` | 1,5 GB | 21 checkpoint E1–E7 | percobaan lama (web kini memakai U-Net dan SegFormer baru di `outputs/radar_optimal/`, belum ada di Drive) |
 | `paket2_model_rawan_banjir_dan_cache.zip` | 2,4 GB | model rawan banjir dan hasil region yang tersimpan | Daerah rawan banjir |
 | `paket4_contoh_dan_kejadian.zip` | 0,3 GB | file contoh, kejadian bawaan, potongan radar contoh | tombol contoh, Kejadian tersimpan |
 

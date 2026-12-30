@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parents[1]
 ASSETS = REPO / "app" / "static" / "assets"
 SAMPLES = REPO / "app" / "samples"
 
-# The experiments the site can run live; seeds are ensembled.
+# Earlier experiments, shown as results only (30 test chips); seeds are ensembled.
 EXPERIMENTS = {
     "e1_unet_s1": {"label": "E1 U-Net · S1 (radar)", "arch": "U-Net (ResNet-34)", "inputs": "s1"},
     "e2_unet_s2": {"label": "E2 U-Net · S2 (optical)", "arch": "U-Net (ResNet-34)", "inputs": "s2"},
@@ -40,6 +40,12 @@ EXPERIMENTS = {
     "e6_segformer_s1": {"label": "E6 SegFormer-B0 · S1 (radar only)", "arch": "SegFormer-B0", "inputs": "s1"},
     "e7_deeplab_s1": {"label": "E7 DeepLabV3+ · S1 (radar only)", "arch": "DeepLabV3+ (ResNet-34)", "inputs": "s1"},
 }
+# The models a visitor can run (src/radar_model.py): radar only. The first one makes every flood map and km2.
+LIVE = {
+    "unet_radar": {"label": "New U-Net", "arch": "U-Net (ResNet-50)", "inputs": "s1"},
+    "segformer_radar": {"label": "New SegFormer", "arch": "SegFormer (MiT-B2)", "inputs": "s1"},
+}
+SCORES = REPO / "configs" / "radar_model_scores.json"
 SEEDS = (42, 0, 1)
 BASELINES = {
     "baseline_otsu_vh_global_med9": "Otsu on VH + 9×9 median",
@@ -101,7 +107,8 @@ def build_results(results_csv: Path) -> dict:
         t = df[(df["exp"] == exp) & (df["split"] == "test")]
         if not t.empty:
             base.append({"id": exp, "label": label, "test_iou": _f(t["iou"].iloc[0])})
-    return {"experiments": exps, "baselines": base}
+    return {"experiments": exps, "baselines": base, "live": [{"id": k, **v} for k, v in LIVE.items()],
+            "scores": json.loads(SCORES.read_text(encoding="utf-8"))}
 
 
 def build_chips(data_root: Path) -> list[dict]:
@@ -134,7 +141,8 @@ def _iso(d):
     return d.isoformat() if hasattr(d, "isoformat") else str(d)
 
 
-def build_event(name: str, out_dir: Path, scenes: Path, case_dir: Path, assets: Path) -> dict | None:
+def build_event(name: str, out_dir: Path, scenes: Path, case_dir: Path, assets: Path,
+                suffix: str = "unet") -> dict | None:
     """One case study's JSON + map layers (assets/<event>/), from its config and pipeline outputs."""
     from src.gee.export_indonesia import get_event
 
@@ -164,7 +172,7 @@ def build_event(name: str, out_dir: Path, scenes: Path, case_dir: Path, assets: 
         perm, _, _ = _read_mask(jrc_path)
     layers, missing = [], []
     for ph in phases:
-        m_path = out_dir / f"{name}_{ph}_e1_s1_mask.tif"
+        m_path = out_dir / f"{name}_{ph}_{suffix}_mask.tif"
         if m_path.exists():
             m, _, _ = _read_mask(m_path)
             _write_png(lay / f"water_{ph}.png", thin(water_map(m, perm), LAYER_PX))
@@ -298,7 +306,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--results", default=REPO / "outputs" / "results.csv", type=Path)
     ap.add_argument("--data-root", default=REPO / "data" / "work", type=Path)
-    ap.add_argument("--demak-out", default=REPO / "outputs" / "demak_2024", type=Path)
+    ap.add_argument("--demak-out", default=REPO / "outputs" / "web_unet" / "demak_2024", type=Path)
     ap.add_argument("--scenes", default=REPO / "data" / "indonesia" / EVENT, type=Path)
     ap.add_argument("--case-dir", default=REPO / "docs" / "case_study", type=Path)
     ap.add_argument("--susceptibility", default=REPO / "outputs" / "demak_2024" / "susceptibility", type=Path)
@@ -315,7 +323,7 @@ def main() -> None:
     _write_json(ASSETS / "chips.json", chips)
     events = []
     for name in EVENTS:
-        out_dir = args.demak_out if name == EVENT else REPO / "outputs" / name
+        out_dir = args.demak_out if name == EVENT else REPO / "outputs" / "web_unet" / name
         scenes = args.scenes if name == EVENT else REPO / "data" / "indonesia" / name
         ev = build_event(name, out_dir, scenes, args.case_dir, ASSETS)
         if ev is None:
@@ -324,7 +332,7 @@ def main() -> None:
         if name == EVENT:
             ev["susceptibility"] = build_susceptibility(args.susceptibility, ASSETS, name)
         else:
-            ev["transfer"] = build_transfer(out_dir / "susceptibility_transfer", ASSETS, name)
+            ev["transfer"] = build_transfer(REPO / "outputs" / name / "susceptibility_transfer", ASSETS, name)
         _write_json(ASSETS / f"{name}.json", ev)
         events.append({"event": name, "short": ev["short"], "title": ev["title"]})
         sus = ev.get("susceptibility") or ev.get("transfer")

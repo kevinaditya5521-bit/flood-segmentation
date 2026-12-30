@@ -1,0 +1,2 @@
+{"note": "VV and VH in dB: what the Sentinel-1 MoCo encoder was trained with; MEAN and STD in training/radar_optimal/radar_opt.py",
+ "s1": {"bands": ["VV", "VH"], "mean": [-12.59, -20.26], "std": [5.26, 5.91]}}

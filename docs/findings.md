@@ -1675,3 +1675,28 @@ Mean over events, each event counted once; the interval is a bootstrap over even
 - Real speckle gives a different picture from the artificial speckle of Phase 19 (E1 ahead by 0.082 there), so that check overstated E1's lead.
 - Over all labelled sets the new U-Net is above E1 on Sen1Floods11 (128 chips, 0.695 against 0.624) and on MMFlood (0.335 against 0.292), and level here. It is also far less upset by a speckle filter.
 - It has not been scored on the Indonesian labels, by the owner's decision; there is no measured gain for Indonesia.
+
+## Phase 21: the website uses the new U-Net, with SegFormer as second model (radar only)
+
+**This is the owner's decision, not the outcome of the rule.** The rule fixed in Phase 20 kept E1, because the new U-Net and E1 are level on the unfiltered Kuro Siwo images. The owner chose the new U-Net for its results over all three labelled datasets: highest mean IoU on Sen1Floods11 (128 chips) and MMFlood, level with E1 on Kuro Siwo, with fewer false alarms.
+
+- **Models on the site** (`src/radar_model.py`): the new U-Net (default) and the new SegFormer for chips and uploaded images; only the new U-Net for the case studies, prepared areas and saved events, so each km² has one version. Thresholds from validation: 0.42 and 0.56. The adapter gives the Kaggle scores back on the 128 chips (0.695 and 0.683).
+- **Optical and fused models are no longer offered**, and uploads must have two radar bands. Their results stay in "Earlier experiments". No checkpoint or old map was deleted.
+- All 30 test chips and 45 never-seen chips on the site are among the 128 test chips of the new models, so none was trained on.
+
+New flood water, km² (same scenes, same JRC rule). Agreement is the IoU between the two flood maps, not accuracy: there is no answer key here.
+
+| Event | E1 | New U-Net | Agreement |
+|---|---|---|---|
+| Demak, 9 Feb 2024 | 87.9 | 81.5 | 0.64 |
+| Cirebon, 18 Jan 2025 | 189.1 | 192.2 | 0.60 |
+| South Kalimantan, 21 Jan 2021 | 264.7 | 295.3 | 0.40 |
+| Central Kalimantan, 22 Nov 2021 | 105.8 | 121.8 | |
+| West Kalimantan, 3 Nov 2021 | 52.6 | 57.3 | |
+
+- The totals are close, but the maps differ in detail, most in South Kalimantan. The km² should be read as estimates that depend on the model.
+- On the Demak dates with an optical image, agreement with the optical model on land is 0.42 to 0.55, about as before (0.40 to 0.54).
+- **Dates dropped:** South Kalimantan 25 Feb 2021 and West Kalimantan 14 Nov 2021. Their radar scenes are not on this computer, so they only have E1 maps; two models are not mixed in one timeline.
+- **Flood potential is not retrained.** Those models learned from E1 flood maps, and the published AUCs were measured on E1 maps. Scored on the new maps, the Ensemble AUC of the 18 areas changes by at most 0.022 (Pati 2023 -0.022, Subang 2021 -0.021, South Kalimantan -0.016, Cirebon +0.017; Demak 16 Mar 0.880 to 0.879). The page says so. The flood area moves more in some places: Subang 2021 183.6 to 142.9 km², Ngawi/Madiun 2025 47.1 to 28.7 km².
+- **Flood reports:** the three GPT-5 mini texts carry the old km², so the figure check rejects them and the site shows its fixed sentences with the new numbers. The prompts in `docs/laporan_sap/siap_tempel/` are updated and can be run again in SAP.
+- Old and new maps side by side: `scripts/compare_old_new_maps.py`. Site data: `scripts/build_web_unet.py`.

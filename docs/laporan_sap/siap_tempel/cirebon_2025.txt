@@ -5,11 +5,11 @@ Daerah: Cirebon, Jawa Barat
 Tanggal citra sebelum banjir: 25 Desember 2024
 Tanggal citra saat banjir: 18 Januari 2025
 Jarak kedua citra: 24 hari
-Air sebelum banjir: 1.583,7 km²
-Air saat banjir: 1.758,9 km²
-Air banjir baru: 189,2 km²
-Air lama yang surut: 14,5 km²
-Bagian peta yang tergenang air baru: 7,6%
+Air sebelum banjir: 1.618,1 km²
+Air saat banjir: 1.792,9 km²
+Air banjir baru: 192,2 km²
+Air lama yang surut: 18,0 km²
+Bagian peta yang tergenang air baru: 7,7%
 Keterbatasan:
 - Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.
 - Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.

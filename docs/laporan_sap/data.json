@@ -5,7 +5,7 @@
   "before_date": "2024-01-28",
   "during_date": "2024-02-09",
   "days": 12,
-  "share": 3.5,
+  "share": 3.3,
   "limits": [
    "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
    "Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.",
@@ -15,10 +15,10 @@
    "Penyebab banjir tidak dapat diketahui dari citra satelit."
   ],
   "km2": {
-   "before": 480.8,
-   "during": 502.9,
-   "new": 87.9,
-   "receded": 66.6
+   "before": 474.0,
+   "during": 487.1,
+   "new": 81.5,
+   "receded": 69.7
   },
   "context": {
    "context": "Tanggul Sungai Wulan jebol pada 8 Februari 2024 setelah hujan lebat.",
@@ -31,7 +31,7 @@
   "before_date": "2024-12-25",
   "during_date": "2025-01-18",
   "days": 24,
-  "share": 7.6,
+  "share": 7.7,
   "limits": [
    "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
    "Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.",
@@ -41,10 +41,10 @@
    "Penyebab banjir tidak dapat diketahui dari citra satelit."
   ],
   "km2": {
-   "before": 1583.7,
-   "during": 1758.9,
-   "new": 189.2,
-   "receded": 14.5
+   "before": 1618.1,
+   "during": 1792.9,
+   "new": 192.2,
+   "receded": 18.0
   },
   "context": {
    "context": "Sungai meluap di Kota dan Kabupaten Cirebon pada 17 Januari 2025.",
@@ -57,7 +57,7 @@
   "before_date": "2021-01-09",
   "during_date": "2021-01-21",
   "days": 12,
-  "share": 10.6,
+  "share": 11.8,
   "limits": [
    "Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.",
    "Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.",
@@ -67,10 +67,10 @@
    "Penyebab banjir tidak dapat diketahui dari citra satelit."
   ],
   "km2": {
-   "before": 640.0,
-   "during": 892.8,
-   "new": 264.7,
-   "receded": 12.1
+   "before": 656.3,
+   "during": 935.4,
+   "new": 295.3,
+   "receded": 16.8
   },
   "context": {
    "context": "Hujan lebat berhari-hari membuat Sungai Martapura dan Riam Kiwa meluap pada Januari 2021.",

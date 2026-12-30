@@ -35,7 +35,7 @@
   ],
   "crop_share_of_box": 0.0494,
   "images": {
-   "radar_before": "assets/whole_area/demak_2024_radar_before.jpg",
+   "radar_before": "assets/demak_2024/sar_before.jpg",
    "radar": "assets/demak_2024/sar_during.jpg",
    "before": "assets/whole_area/demak_2024_before.png",
    "during": "assets/whole_area/demak_2024_during.png",
@@ -44,11 +44,11 @@
    "locator": "assets/whole_area/demak_2024_locator.png",
    "case_change": "assets/demak_2024/change_wave1.png"
   },
-  "before_water_km2": 480.79742880039606,
-  "all_water_km2": 502.9145105535964,
-  "new_flood_km2": 87.89411459826349,
-  "already_water_km2": 415.02039595533296,
-  "receded_km2": 66.59727121136791,
+  "before_water_km2": 474.0382588486006,
+  "all_water_km2": 487.1490262966402,
+  "new_flood_km2": 81.45372894359976,
+  "already_water_km2": 405.6952973530404,
+  "receded_km2": 69.66673073105324,
   "colors": {
    "water": "#2F65A3",
    "already": "#C1CCD5",
@@ -60,8 +60,8 @@
   "region": "demak_2024_16mar",
   "region_note": "wave1_is_training",
   "mask_source": {
-   "before": "outputs/indonesia/demak_2024/demak_2024_before_e1_s1_mask.tif",
-   "during": "outputs/indonesia/demak_2024/demak_2024_during_e1_s1_mask.tif"
+   "before": "outputs/web_unet/demak_2024/demak_2024_before_unet_mask.tif",
+   "during": "outputs/web_unet/demak_2024/demak_2024_during_unet_mask.tif"
   }
  },
  {
@@ -109,11 +109,11 @@
    "locator": "assets/whole_area/cirebon_2025_locator.png",
    "case_change": "assets/cirebon_2025/change_january.png"
   },
-  "before_water_km2": 1583.6792198272183,
-  "all_water_km2": 1758.8586000588052,
-  "new_flood_km2": 189.16167385242974,
-  "already_water_km2": 1569.1667547104148,
-  "receded_km2": 14.548005961630535,
+  "before_water_km2": 1618.071465038056,
+  "all_water_km2": 1792.8560241241355,
+  "new_flood_km2": 192.23855759067933,
+  "already_water_km2": 1600.448930791832,
+  "receded_km2": 17.965060587318053,
   "colors": {
    "water": "#2F65A3",
    "already": "#C1CCD5",
@@ -125,8 +125,8 @@
   "region": "cirebon",
   "region_note": null,
   "mask_source": {
-   "before": "outputs/regions/cirebon/cirebon_before_water_e1.tif",
-   "during": "outputs/regions/cirebon/cirebon_water_e1.tif"
+   "before": "outputs/web_unet/cirebon_2025/cirebon_2025_before_jan_unet_mask.tif",
+   "during": "outputs/web_unet/cirebon_2025/cirebon_2025_jan_unet_mask.tif"
   }
  },
  {
@@ -174,11 +174,11 @@
    "locator": "assets/whole_area/kalsel_2021_locator.png",
    "case_change": "assets/kalsel_2021/change_flood.png"
   },
-  "before_water_km2": 640.0310666634023,
-  "all_water_km2": 892.824231052892,
-  "new_flood_km2": 264.7229589453687,
-  "already_water_km2": 627.9519042075425,
-  "receded_km2": 12.146540408253781,
+  "before_water_km2": 656.2967985406384,
+  "all_water_km2": 935.4490249325704,
+  "new_flood_km2": 295.3157631277552,
+  "already_water_km2": 639.9825994108083,
+  "receded_km2": 16.843030800355706,
   "colors": {
    "water": "#2F65A3",
    "already": "#C1CCD5",
@@ -190,8 +190,8 @@
   "region": "kalsel_2021",
   "region_note": null,
   "mask_source": {
-   "before": "outputs/kalsel_2021/kalsel_2021_before_e1_s1_mask.tif",
-   "during": "outputs/kalsel_2021/kalsel_2021_during_e1_s1_mask.tif"
+   "before": "outputs/web_unet/kalsel_2021/kalsel_2021_before_unet_mask.tif",
+   "during": "outputs/web_unet/kalsel_2021/kalsel_2021_during_unet_mask.tif"
   }
  }
 ]

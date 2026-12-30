@@ -33,14 +33,14 @@
   "after": "After"
  },
  "notes": {
-  "flood": "New water fills a broad band of the Kahayan floodplain and more to the north-east. By 4 Dec about half (53 km\u00b2) remained. A cleaner case than Demak, with little rain-ponding on the plain."
+  "flood": "New water fills a broad band of the Kahayan floodplain and more to the north-east. By 4 Dec about half (62 km\u00b2) remained. A cleaner case than Demak, with little rain-ponding on the plain."
  },
  "water_table": [
   {
    "phase": "before",
    "date": "2021-10-17",
-   "water_km2": 54.162197190940255,
-   "water_outside_permanent_km2": 41.24469852971336,
+   "water_km2": 66.66585297658625,
+   "water_outside_permanent_km2": 53.84436243171843,
    "nodata_frac": 0.0002265728024987,
    "local_time": "17 Oct 05:08 WIB",
    "new_vs_before_km2": 0.0,
@@ -51,11 +51,11 @@
   {
    "phase": "early",
    "date": "2021-11-10",
-   "water_km2": 84.17291626308955,
-   "water_outside_permanent_km2": 71.25152992008697,
+   "water_km2": 105.40635565279273,
+   "water_outside_permanent_km2": 92.58516433259736,
    "nodata_frac": 0.0002239831713817,
    "local_time": "10 Nov 05:08 WIB",
-   "new_vs_before_km2": 33.665589700246024,
+   "new_vs_before_km2": 42.65736356905113,
    "rain_7d_mm": 69.38,
    "label": "Early",
    "acq_time_utc": "2021-11-09T22:08"
@@ -63,11 +63,11 @@
   {
    "phase": "during",
    "date": "2021-11-22",
-   "water_km2": 159.14330951179906,
-   "water_outside_permanent_km2": 146.2180350585788,
+   "water_km2": 187.0674748357256,
+   "water_outside_permanent_km2": 174.2307308759301,
    "nodata_frac": 0.0002219114664881,
    "local_time": "22 Nov 05:08 WIB",
-   "new_vs_before_km2": 105.81076256266076,
+   "new_vs_before_km2": 121.825470449826,
    "rain_7d_mm": 47.28,
    "label": "During",
    "acq_time_utc": "2021-11-21T22:08"
@@ -75,11 +75,11 @@
   {
    "phase": "receding",
    "date": "2021-12-04",
-   "water_km2": 104.36871542501574,
-   "water_outside_permanent_km2": 91.45969169312534,
+   "water_km2": 125.56801865347052,
+   "water_outside_permanent_km2": 112.7503178335422,
    "nodata_frac": 0.0002306365313285,
    "local_time": "04 Dec 05:07 WIB",
-   "new_vs_before_km2": 53.15600301667549,
+   "new_vs_before_km2": 62.18537018327196,
    "rain_7d_mm": 74.35,
    "label": "Receding",
    "acq_time_utc": "2021-12-03T22:07"
@@ -87,11 +87,11 @@
   {
    "phase": "after",
    "date": "2021-12-28",
-   "water_km2": 103.2968045191763,
-   "water_outside_permanent_km2": 90.37382297552834,
+   "water_km2": 121.8682800965491,
+   "water_outside_permanent_km2": 109.0398107308905,
    "nodata_frac": 0.0002174094923924,
    "local_time": "28 Dec 05:07 WIB",
-   "new_vs_before_km2": 52.35876159111947,
+   "new_vs_before_km2": 59.690570750706016,
    "rain_7d_mm": 79.24000000000001,
    "label": "After",
    "acq_time_utc": "2021-12-27T22:07"
@@ -489,35 +489,35 @@
    "radar date": "2021-11-10",
    "reference": "S2 model (E2)",
    "scope": "whole box",
-   "iou": 0.5655039915,
-   "precision": 0.6503650332,
-   "recall": 0.8125218886,
+   "iou": 0.530734292,
+   "precision": 0.5682400221,
+   "recall": 0.8893930566,
    "valid_frac": 0.8181693698,
-   "radar_water_frac": 0.0397792515,
-   "ref_water_frac": 0.0318404151
+   "radar_water_frac": 0.0498360134,
+   "ref_water_frac": 0.0318406099
   },
   {
    "optical date": "2021-11-06",
    "radar date": "2021-11-10",
    "reference": "S2 model (E2)",
    "scope": "land only",
-   "iou": 0.5038512962,
-   "precision": 0.5931068203,
-   "recall": 0.7700152121,
+   "iou": 0.4751824802,
+   "precision": 0.512947119,
+   "recall": 0.865848849,
    "valid_frac": 0.8131558042,
-   "radar_water_frac": 0.0338697751,
-   "ref_water_frac": 0.0260883088
+   "radar_water_frac": 0.0440370966,
+   "ref_water_frac": 0.0260885048
   },
   {
    "optical date": "2021-11-06",
    "radar date": "2021-11-10",
    "reference": "NDWI > 0",
    "scope": "whole box",
-   "iou": 0.5205868648,
-   "precision": 0.5908029261,
-   "recall": 0.8141351983,
+   "iou": 0.4869065394,
+   "precision": 0.5171426924,
+   "recall": 0.8927934037,
    "valid_frac": 0.8181693698,
-   "radar_water_frac": 0.0397792515,
+   "radar_water_frac": 0.0498360134,
    "ref_water_frac": 0.0288670705
   },
   {
@@ -525,11 +525,11 @@
    "radar date": "2021-11-10",
    "reference": "NDWI > 0",
    "scope": "land only",
-   "iou": 0.4593006134,
-   "precision": 0.5324493846,
-   "recall": 0.7697574523,
+   "iou": 0.4316054753,
+   "precision": 0.461875146,
+   "recall": 0.8681735101,
    "valid_frac": 0.8131558042,
-   "radar_water_frac": 0.0338697751,
+   "radar_water_frac": 0.0440370966,
    "ref_water_frac": 0.0234280823
   },
   {
@@ -537,35 +537,35 @@
    "radar date": "2021-11-22",
    "reference": "S2 model (E2)",
    "scope": "whole box",
-   "iou": 0.2791981214,
-   "precision": 0.2872599965,
-   "recall": 0.9086621353,
+   "iou": 0.2677449306,
+   "precision": 0.2701310537,
+   "recall": 0.9680625321,
    "valid_frac": 0.2625493524,
-   "radar_water_frac": 0.057907152,
-   "ref_water_frac": 0.0183064834
+   "radar_water_frac": 0.065605617,
+   "ref_water_frac": 0.0183067869
   },
   {
    "optical date": "2021-11-21",
    "radar date": "2021-11-22",
    "reference": "S2 model (E2)",
    "scope": "land only",
-   "iou": 0.271724608,
-   "precision": 0.2801414552,
-   "recall": 0.9004373204,
+   "iou": 0.2603168261,
+   "precision": 0.2627681578,
+   "recall": 0.9654032076,
    "valid_frac": 0.2615176832,
-   "radar_water_frac": 0.0541932506,
-   "ref_water_frac": 0.0168604474
+   "radar_water_frac": 0.0619453941,
+   "ref_water_frac": 0.0168605997
   },
   {
    "optical date": "2021-11-21",
    "radar date": "2021-11-22",
    "reference": "NDWI > 0",
    "scope": "whole box",
-   "iou": 0.3142412533,
-   "precision": 0.3286164634,
-   "recall": 0.8778034439,
+   "iou": 0.3123956156,
+   "precision": 0.3166891026,
+   "recall": 0.9584068319,
    "valid_frac": 0.2625493524,
-   "radar_water_frac": 0.057907152,
+   "radar_water_frac": 0.065605617,
    "ref_water_frac": 0.0216782511
   },
   {
@@ -573,11 +573,11 @@
    "radar date": "2021-11-22",
    "reference": "NDWI > 0",
    "scope": "land only",
-   "iou": 0.3128244017,
-   "precision": 0.3281749412,
-   "recall": 0.8699235458,
+   "iou": 0.3109522563,
+   "precision": 0.3154786937,
+   "recall": 0.9558935305,
    "valid_frac": 0.2615176832,
-   "radar_water_frac": 0.0541932506,
+   "radar_water_frac": 0.0619453941,
    "ref_water_frac": 0.0204441723
   }
  ],
@@ -674,11 +674,11 @@
    "from": "before",
    "to": "during",
    "file": "assets/kalteng_2021/change_flood.png",
-   "note": "New water fills a broad band of the Kahayan floodplain and more to the north-east. By 4 Dec about half (53 km\u00b2) remained. A cleaner case than Demak, with little rain-ponding on the plain.",
+   "note": "New water fills a broad band of the Kahayan floodplain and more to the north-east. By 4 Dec about half (62 km\u00b2) remained. A cleaner case than Demak, with little rain-ponding on the plain.",
    "areas_km2": {
-    "permanent / already water": 53.326167698955004,
-    "new flood water": 105.81076256266076,
-    "water receded": 0.8458992757366599
+    "permanent / already water": 65.23323291584467,
+    "new flood water": 121.82547044982599,
+    "water receded": 1.4729970855192953
    },
    "nodata_km2": 1.0855853393834736
   }

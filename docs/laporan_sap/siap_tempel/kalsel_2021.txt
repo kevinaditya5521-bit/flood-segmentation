@@ -5,11 +5,11 @@ Daerah: Kalimantan Selatan
 Tanggal citra sebelum banjir: 9 Januari 2021
 Tanggal citra saat banjir: 21 Januari 2021
 Jarak kedua citra: 12 hari
-Air sebelum banjir: 640,0 km²
-Air saat banjir: 892,8 km²
-Air banjir baru: 264,7 km²
-Air lama yang surut: 12,1 km²
-Bagian peta yang tergenang air baru: 10,6%
+Air sebelum banjir: 656,3 km²
+Air saat banjir: 935,4 km²
+Air banjir baru: 295,3 km²
+Air lama yang surut: 16,8 km²
+Bagian peta yang tergenang air baru: 11,8%
 Keterbatasan:
 - Angka adalah perkiraan dari citra radar satelit, belum dicek di lapangan.
 - Citra hanya menunjukkan keadaan pada tanggal pengambilannya, sehingga puncak banjir bisa terlewat.

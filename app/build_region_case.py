@@ -32,7 +32,7 @@ CIREBON_CASE = {
     "summary": "Two floods in the same box, eleven months apart. In January 2025 (17-18 Jan) rivers overflowed in "
                "Kota and Kabupaten Cirebon, which BPBD Kota called the worst flood in five years. In December 2025 "
                "(13-15 Dec) 22 villages in 10 districts flooded, including Arjawinangun, Panguragan and Gunung Jati. "
-               "Each flood is compared with its own dry scene before it, with the radar model (E1).",
+               "Each flood is compared with its own dry scene before it, with the radar model.",
     "description": "Box [108.35, -6.80, 108.80, -6.35]: Kota Cirebon and the north of the regency. January: "
                    "Sentinel-1A ascending track 25 (18:07 local time); December: descending track 149 (05:25).",
     "bbox": [108.35, -6.80, 108.80, -6.35],
@@ -88,8 +88,10 @@ def change_from_masks(before: np.ndarray, water: np.ndarray, permanent: np.ndarr
     return out
 
 
-def build_region_case(spec: dict, loaded_e1, assets: Path = ASSETS, log=print) -> dict:
-    """Write assets/<event>.json and its layers; add the event to assets/events.json if it is missing."""
+def build_region_case(spec: dict, loaded_e1, assets: Path = ASSETS, log=print, masks_dir: Path | None = None) -> dict:
+    """Write assets/<event>.json and its layers; add the event to assets/events.json if it is missing.
+
+    masks_dir: folder with <event>_<phase>_unet_mask.tif files to use instead of running the model."""
     name = spec["event"]
     lay, rel = Path(assets) / name, f"assets/{name}"
     lay.mkdir(parents=True, exist_ok=True)
@@ -102,7 +104,11 @@ def build_region_case(spec: dict, loaded_e1, assets: Path = ASSETS, log=print) -
     for ph, (s1, date, label) in spec["phases"].items():
         prof = rg.validate_s1(s1)
         transform, crs = prof["transform"], prof["crs"]
-        m = rg.water_mask(loaded_e1, s1)
+        if masks_dir is not None:
+            with rasterio.open(Path(masks_dir) / f"{name}_{ph}_unet_mask.tif") as src:
+                m = src.read(1)
+        else:
+            m = rg.water_mask(loaded_e1, s1)
         if m.shape != permanent.shape or hand10.shape != m.shape:
             raise ValueError(f"{Path(s1).name}: grid {m.shape} differs from the permanent-water / HAND grid")
         masks[ph] = m
@@ -141,7 +147,7 @@ def build_region_case(spec: dict, loaded_e1, assets: Path = ASSETS, log=print) -
         "notes": {}, "water_table": rows, "rainfall": [], "agreement": [], "optical": [], "layers": layers,
         "changes": changes, "missing_inputs": [], "map_presets": spec["map_presets"],
         "notes_box": spec["notes_box"], "show_year": True, "hide_timeline": True, "hide_optical": True,
-        "rule": "New flood water as in Test a new area: E1 water minus JRC permanent water, minus the water of the "
+        "rule": "New flood water as in Test a new area: radar water minus JRC permanent water, minus the water of the "
                 "flood's own pre-flood scene, minus water with HAND > 15 m.",
     }
     (Path(assets) / f"{name}.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
@@ -159,11 +165,10 @@ def main() -> None:
     args = ap.parse_args()
     import torch
 
-    from src.predict import load_runs
+    from src.radar_model import load_radar
 
     device = torch.device(args.device) if args.device else None
-    e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], device)
-    out = build_region_case(CIREBON_CASE, e1)
+    out = build_region_case(CIREBON_CASE, load_radar(device=device))
     print("wrote", ASSETS / f"{out['event']}.json", f"({len(out['layers'])} layers, {len(out['changes'])} change maps)")
 
 
