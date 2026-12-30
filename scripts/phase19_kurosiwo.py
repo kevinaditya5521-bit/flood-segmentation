@@ -2,6 +2,7 @@
 
     python scripts/phase19_kurosiwo.py plan     # event list and tiles from the index -> configs/tiers/kurosiwo.json
     python scripts/phase19_kurosiwo.py fetch    # only those tiles, with range requests -> data/kurosiwo/*.npz
+    python scripts/phase19_kurosiwo.py speckle  # the same with speckle put back (see run)
     python scripts/phase19_kurosiwo.py run      # -> outputs/radar_optimal/kurosiwo*.csv and figures
 
 Rules, committed before any score:
@@ -163,6 +164,8 @@ def sample(pos: int, key: str) -> dict:
             break
     else:
         raise RuntimeError(f"no sample header near {url} {k}")
+    if off + 2 * (512 + 201216) > len(a):                   # the drift cut the second array: read again from the header
+        a, est, off = http(url, (est + off, est + off + 404_000)), est + off, 0
     got = {n.split(".", 1)[1]: d for n, _, d in members(a, off)}
     at = est + off + 7 * (512 + 201216)                     # the seven arrays before info.json
     got.update({n.split(".", 1)[1]: d for n, _, d in members(http(url, (at, at + 408_000)))})
@@ -203,7 +206,9 @@ def resize(a: np.ndarray, shape: tuple[int, int], how: str) -> np.ndarray:
     return out
 
 
-def run() -> None:
+def run(looks: float | None = None) -> None:
+    """looks: put speckle back (gamma noise with that many looks). Added after the first run, because Kuro Siwo is
+    speckle-filtered while Sen1Floods11 and the Earth Engine images are not, and E1 calls smooth land water."""
     import pandas as pd
     from rasterio.transform import from_origin
 
@@ -222,7 +227,10 @@ def run() -> None:
         s1, y = z["s1"], z["y"]
         cos = math.cos(math.radians(ev["lat"]))
         shape = (round(s1.shape[1] * cos), round(s1.shape[2] * cos))
-        db = mm.to_db(resize(s1, shape, "average"))
+        lin = resize(s1, shape, "average")
+        if looks:
+            lin = lin * np.random.default_rng(ev["act"]).gamma(looks, 1 / looks, lin.shape).astype(np.float32)
+        db = mm.to_db(lin)
         prof = {"driver": "GTiff", "height": shape[0], "width": shape[1], "crs": "EPSG:3857", "transform": from_origin(0, 0, 10, 10)}
         path = D / f"{ev['act']}_db.tif"
         mm.write_db(db, prof, path)
@@ -238,12 +246,15 @@ def run() -> None:
                 "flood_recall": float((p[fl] == 1).mean()), "tp": a["tp"], "fp": a["fp"], "fn": a["fn"],
                 "label_km2": float(truth.sum() * 1e-4 * cos ** 2), "pred_km2": float(((p == 1) & valid).sum() * 1e-4 * cos ** 2)})
         vh = np.where(np.isfinite(s1[1]), 10 * np.log10(np.where(s1[1] > 0, s1[1], 1)), np.nan)
-        mm.figure(f"{ev['act']} ({ev['country']})", vh, preds["U-Net (new)"], truth, (y == 1).astype(np.uint8), valid,
-                  REPO / "outputs/figures/kurosiwo" / f"{ev['act']}_{ev['country']}.png", title="U-Net (new) prediction (blue = water)")
+        if not looks:
+            mm.figure(f"{ev['act']} ({ev['country']})", vh, preds["U-Net (new)"], truth, (y == 1).astype(np.uint8), valid,
+                      REPO / "outputs/figures/kurosiwo" / f"{ev['act']}_{ev['country']}.png", title="U-Net (new) prediction (blue = water)",
+                      label="Expert label (blue = water)")
         print(ev["act"], ev["country"], {r["model"]: round(r["iou"], 3) for r in rows[-len(preds):]}, f"{time.time() - t0:.0f} s", flush=True)
     df = pd.DataFrame(rows)
-    df.to_csv(REPO / "outputs/radar_optimal/kurosiwo.csv", index=False)
-    summary(df).to_csv(REPO / "outputs/radar_optimal/kurosiwo_summary.csv", index=False)
+    name = "kurosiwo_speckle" if looks else "kurosiwo"
+    df.to_csv(REPO / f"outputs/radar_optimal/{name}.csv", index=False)
+    summary(df).to_csv(REPO / f"outputs/radar_optimal/{name}_summary.csv", index=False)
     print(summary(df).round(3).to_string(index=False))
 
 
@@ -265,4 +276,4 @@ def summary(df, ours: str = "U-Net (new)"):
 
 
 if __name__ == "__main__":
-    {"plan": plan, "fetch": get_all, "run": run}[sys.argv[1]]()
+    {"plan": plan, "fetch": get_all, "run": run, "speckle": lambda: run(4.4)}[sys.argv[1]]()

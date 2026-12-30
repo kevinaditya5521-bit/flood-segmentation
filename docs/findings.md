@@ -1619,3 +1619,40 @@ Mean over events, each event counted once; the interval is a bootstrap over even
 - The events are mostly European, with none in Southeast Asia. This set chose the model, so its score is no longer a neutral one; that needs a dataset not used so far (Kuro Siwo, planned).
 - SegFormer stays the winner of the validation rule in Phase 16. The website still runs E1; nothing was swapped.
 - Two of the 26 scenes (Togo 0-7, Guyana 0-7) had already been scored for E1, Otsu and SegFormer in Phases 10 and 17, before the rule was fixed; the two other new models had not been scored on any MMFlood scene.
+
+## Phase 19: the radar models on 27 Kuro Siwo events
+
+`scripts/phase19_kurosiwo.py`. Kuro Siwo (CC BY 4.0) has Sentinel-1 images with expert labels of permanent and flood water, drawn on the same image. No training. The event list (`configs/tiers/kurosiwo.json`) and the rules were committed before scoring: every event of the 43 except 13 that match a flood in Sen1Floods11 or in the 26 MMFlood events, and 3 with under 2 km² of flood; one window of up to 6 × 6 tiles per event, the one with the most flood; target all water. The U-Net chosen in Phase 18 was to stay the chosen model whatever came out.
+
+**As provided** (speckle-filtered by the authors, Lee Sigma 3 × 3):
+
+| Model | IoU [95%] | F1 | Precision | Recall | U-Net (new) minus this [95%] |
+|---|---|---|---|---|---|
+| DeepLabV3+ (new) | 0.787 [0.707, 0.851] | 0.863 | 0.891 | 0.877 | -0.026 [-0.043, -0.010] |
+| SegFormer (new) | 0.766 [0.690, 0.833] | 0.853 | 0.952 | 0.798 | -0.005 [-0.066, +0.048] |
+| U-Net (new) | 0.761 [0.681, 0.830] | 0.846 | 0.894 | 0.845 |  |
+| Otsu | 0.715 [0.620, 0.797] | 0.803 | 0.799 | 0.891 | +0.046 [+0.017, +0.077] |
+| E1 (old U-Net) | 0.472 [0.360, 0.586] | 0.583 | 0.473 | 0.994 | +0.289 [+0.213, +0.364] |
+
+- All three new models are far above E1, but this gap is mostly the filter. E1 marks nearly all land as water (recall 0.994, precision 0.473). It was trained on unfiltered images and reads smooth land as water. Checked on three events: with speckle put back, its water share falls from 96% to 4% (Spain), 94% to 60% (Australia) and 78% to 43% (USA).
+- DeepLabV3+ is above the chosen U-Net here; the interval excludes zero. Against SegFormer the U-Net is level.
+
+**With speckle put back** (gamma noise, 4.4 looks, all models; added after seeing the first result, so a check and not the planned test):
+
+| Model | IoU [95%] | F1 | Precision | Recall | U-Net (new) minus this [95%] |
+|---|---|---|---|---|---|
+| E1 (old U-Net) | 0.728 [0.640, 0.804] | 0.821 | 0.934 | 0.773 | -0.082 [-0.131, -0.033] |
+| SegFormer (new) | 0.699 [0.600, 0.787] | 0.792 | 0.961 | 0.723 | -0.053 [-0.104, -0.003] |
+| U-Net (new) | 0.646 [0.550, 0.743] | 0.751 | 0.952 | 0.674 |  |
+| DeepLabV3+ (new) | 0.626 [0.520, 0.731] | 0.727 | 0.956 | 0.651 | +0.020 [-0.002, +0.045] |
+| Otsu | 0.611 [0.502, 0.713] | 0.715 | 0.677 | 0.893 | +0.035 [-0.030, +0.104] |
+
+- The order turns round: E1 is first, and the interval for U-Net minus E1 is below zero. The new models miss more water when the image is grainy.
+- The noise is artificial and lies on top of an already filtered image, so neither table shows exactly what the models would do on Earth Engine images, which are unfiltered. MMFlood, which is real and unfiltered, had the U-Net above E1 (+0.043).
+
+**What can be said.**
+- The new models beat Otsu on the images as provided; with speckle the U-Net's lead over Otsu is not certain.
+- That the new U-Net is better than E1 is **not established**: it depends on the image processing. The website keeps E1.
+- The windows are the most flooded part of each event (some are over 90% water), so these IoU values are higher than over a whole scene and should not be set beside the MMFlood ones. Otsu needs both land and water in view and is at a disadvantage in the fullest windows.
+- The USA 2017 event belongs to the same storms as MMFlood EMSR203 but lies about 370 km from the scene used there; it passed the rule and was kept.
+- A fair test of E1 against the new models: the same dates, places and expert labels with the unfiltered images from Earth Engine.
