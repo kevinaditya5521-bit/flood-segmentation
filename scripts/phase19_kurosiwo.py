@@ -206,9 +206,10 @@ def resize(a: np.ndarray, shape: tuple[int, int], how: str) -> np.ndarray:
     return out
 
 
-def run(looks: float | None = None) -> None:
+def run(looks: float | None = None, db_of: dict | None = None, name: str = "kurosiwo") -> None:
     """looks: put speckle back (gamma noise with that many looks). Added after the first run, because Kuro Siwo is
-    speckle-filtered while Sen1Floods11 and the Earth Engine images are not, and E1 calls smooth land water."""
+    speckle-filtered while Sen1Floods11 and the Earth Engine images are not, and E1 calls smooth land water.
+    db_of: other radar images (dB, on the same 10 m grid) by event; events not in it are left out (Phase 20)."""
     import pandas as pd
     from rasterio.transform import from_origin
 
@@ -223,6 +224,8 @@ def run(looks: float | None = None) -> None:
     e1 = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], None)
     rows = []
     for ev in events():
+        if db_of is not None and ev["act"] not in db_of:
+            continue
         t0, z = time.time(), np.load(D / f"{ev['act']}.npz")
         s1, y = z["s1"], z["y"]
         cos = math.cos(math.radians(ev["lat"]))
@@ -230,7 +233,8 @@ def run(looks: float | None = None) -> None:
         lin = resize(s1, shape, "average")
         if looks:
             lin = lin * np.random.default_rng(ev["act"]).gamma(looks, 1 / looks, lin.shape).astype(np.float32)
-        db = mm.to_db(lin)
+        db = mm.to_db(lin) if db_of is None else db_of[ev["act"]]
+        assert db.shape[1:] == shape
         prof = {"driver": "GTiff", "height": shape[0], "width": shape[1], "crs": "EPSG:3857", "transform": from_origin(0, 0, 10, 10)}
         path = D / f"{ev['act']}_db.tif"
         mm.write_db(db, prof, path)
@@ -238,21 +242,22 @@ def run(looks: float | None = None) -> None:
         path.unlink()
         preds.update({k: new_mask(nets, thr, db) for k, (nets, thr) in new.items()})
         truth, valid = np.isin(y, (1, 2)).astype(np.uint8), y != 255
+        valid &= resize(np.isfinite(db).all(axis=0).astype(np.float32), y.shape, "nearest")[0] == 1
         for k, p in preds.items():
             preds[k] = p = resize((p == 1).astype(np.float32), y.shape, "nearest")[0]
-            a, fl = mm.score(p, truth, valid), y == 2
+            a, fl = mm.score(p, truth, valid), (y == 2) & valid
             rows.append({k2: ev[k2] for k2 in ("act", "country", "date", "climate", "official_test")} | {
                 "model": k, "iou": a["iou"], "f1": f1(a["precision"], a["recall"]), "precision": a["precision"] or 0.0, "recall": a["recall"],
                 "flood_recall": float((p[fl] == 1).mean()), "tp": a["tp"], "fp": a["fp"], "fn": a["fn"],
-                "label_km2": float(truth.sum() * 1e-4 * cos ** 2), "pred_km2": float(((p == 1) & valid).sum() * 1e-4 * cos ** 2)})
+                "label_km2": float((truth[valid] == 1).sum() * 1e-4 * cos ** 2), "pred_km2": float(((p == 1) & valid).sum() * 1e-4 * cos ** 2)})
         vh = np.where(np.isfinite(s1[1]), 10 * np.log10(np.where(s1[1] > 0, s1[1], 1)), np.nan)
-        if not looks:
+        if not looks and db_of is None:
             mm.figure(f"{ev['act']} ({ev['country']})", vh, preds["U-Net (new)"], truth, (y == 1).astype(np.uint8), valid,
                       REPO / "outputs/figures/kurosiwo" / f"{ev['act']}_{ev['country']}.png", title="U-Net (new) prediction (blue = water)",
                       label="Expert label (blue = water)")
         print(ev["act"], ev["country"], {r["model"]: round(r["iou"], 3) for r in rows[-len(preds):]}, f"{time.time() - t0:.0f} s", flush=True)
     df = pd.DataFrame(rows)
-    name = "kurosiwo_speckle" if looks else "kurosiwo"
+    name = "kurosiwo_speckle" if looks else name
     df.to_csv(REPO / f"outputs/radar_optimal/{name}.csv", index=False)
     summary(df).to_csv(REPO / f"outputs/radar_optimal/{name}_summary.csv", index=False)
     print(summary(df).round(3).to_string(index=False))
