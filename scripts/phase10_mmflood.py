@@ -112,7 +112,7 @@ def score(pred: np.ndarray, truth: np.ndarray, valid: np.ndarray) -> dict:
             "recall": tp / (tp + fn) if tp + fn else None, "tp": tp, "fp": fp, "fn": fn}
 
 
-def figure(name, vh_db, pred, ems, hydro, valid, path: Path) -> None:
+def figure(name, vh_db, pred, ems, hydro, valid, path: Path, title: str = "E1 prediction (blue = water)") -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -129,7 +129,7 @@ def figure(name, vh_db, pred, ems, hydro, valid, path: Path) -> None:
 
     fig, ax = plt.subplots(1, 3, figsize=(15, 5.4))
     ax[0].imshow(grey, cmap="gray"); ax[0].set_title(f"{name}: radar (VH, dB)")
-    ax[1].imshow(colour(pred)); ax[1].set_title("E1 prediction (blue = water)")
+    ax[1].imshow(colour(pred)); ax[1].set_title(title)
     ax[2].imshow(colour(ems)); ax[2].set_title("EMS flood mask (blue); faded = permanent water")
     for a in ax:
         a.set_axis_off()

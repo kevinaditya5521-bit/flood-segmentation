@@ -1538,3 +1538,58 @@ An LLM in SAP generative AI hub words a one-page Indonesian report; it computes 
 **Added before any training (at the owner's request).**
 - SegFormer-B2 joins the architecture step, so there are 8 experiments of 3 seeds. The old recipe showed no clear winner (E6 vs E1 and E7: every interval includes zero), and the new recipe had not been tried on it. No Sentinel-1 weights exist for its encoder, so it starts from ImageNet; a loss could come from that, not only from the architecture.
 - Every experiment is scored for the slides (`hasil_percobaan.csv`: IoU, F1, precision, recall). The winner is still fixed on validation before the test is opened, and is not changed afterwards.
+
+### Phase 16 results (Kaggle, 30 Dec 2026, 5.8 h on a T4)
+
+2,900 weak chips were used (20 of 2,920 dropped: mostly cloud or no data). Validation IoU is the mean of 3 seeds; test scores are the 3-seed ensemble with flips on 128 chips.
+
+| Experiment | Valid IoU | Test IoU | Test F1 | Precision | Recall | Kept |
+|---|---|---|---|---|---|---|
+| U-Net, start recipe | 0.676 ± 0.005 | 0.663 | 0.797 | 0.839 | 0.759 | yes |
+| + radar augmentation | 0.683 ± 0.003 | 0.675 | 0.806 | 0.838 | 0.777 | yes |
+| + focal Tversky | 0.679 ± 0.007 | 0.675 | 0.806 | 0.837 | 0.777 | no |
+| + Lovász | 0.682 ± 0.007 | 0.678 | 0.808 | 0.827 | 0.790 | no |
+| + weak-label pre-training | 0.700 ± 0.002 | 0.695 | 0.820 | 0.842 | 0.799 | yes |
+| DeepLabV3+ | 0.693 ± 0.002 | 0.675 | 0.806 | 0.824 | 0.788 | no |
+| U-Net++ | 0.705 ± 0.003 | 0.693 | 0.818 | 0.844 | 0.794 | no |
+| **SegFormer-B2** | **0.734 ± 0.003** | **0.683** | **0.812** | **0.876** | **0.756** | **yes, final** |
+
+- SegFormer-B2 wins on validation and is the final model by the rule. On the test it is not the highest (U-Net with weak pre-training 0.695); it is not swapped after seeing the test.
+- The losses were only tried on the U-Net, not on SegFormer.
+
+## Phase 17: the new radar model against E1, E7 and Otsu
+
+`python scripts/phase17_radar_model.py`; numbers in `outputs/radar_optimal/compare_*.csv`. No training. Each model keeps its own recipe (new: 3 seeds, 8 flips, threshold 0.56; E1/E7: 3 seeds, threshold 0.5; Otsu: VH per chip or scene). The laptop gives the same test IoU as Kaggle (0.6831).
+
+**Sen1Floods11 test, 128 chips.**
+
+| Model | IoU [95%] | F1 | Precision | Recall |
+|---|---|---|---|---|
+| Otsu | 0.245 [0.185, 0.308] | 0.393 | 0.261 | 0.795 |
+| E1 U-Net | 0.624 [0.536, 0.699] | 0.768 | 0.742 | 0.797 |
+| E7 DeepLabV3+ | 0.657 [0.572, 0.733] | 0.793 | 0.805 | 0.781 |
+| **SegFormer (new)** | **0.683 [0.599, 0.754]** | **0.812** | **0.876** | 0.756 |
+
+- Paired bootstrap over chips: new minus E1 [+0.021, +0.100]; new minus E7 [−0.000, +0.056], so the gain over E7 is not certain. Chips of one flood are related, so the true intervals are wider.
+- On the 45 never-seen chips the new model is level (0.612; E1 0.593, E7 0.623), and on the 15 Bolivia chips it is lower (0.634; E1 0.695).
+
+**MMFlood, flood IoU at 10 m** (same scenes and scoring as Phase 10).
+
+| Scene | E1 | E7 | Otsu | SegFormer (new) |
+|---|---|---|---|---|
+| Togo 0-8 | 0.715 | 0.719 | 0.504 | **0.792** |
+| Guyana 0-8 | 0.052 | 0.073 | 0.094 | 0.009 |
+| Tajikistan | 0.040 | 0.058 | 0.010 | 0.071 |
+| Mean, first set | 0.269 | 0.283 | 0.202 | 0.291 |
+| Togo 0-7 | 0.787 | 0.789 | 0.651 | **0.871** |
+| Guyana 0-7 | 0.266 | 0.141 | 0.474 | 0.183 |
+| Spain | 0.015 | 0.000 | 0.172 | 0.000 |
+| Mean, ≥ 20 km² set | 0.356 | 0.310 | 0.432 | 0.352 |
+
+- Better on open river floods (Togo), worse on flooded fields (Guyana). Six scenes cannot rank the models.
+
+**Approved Indonesian labels, a side check only** (11 chip-dates, automatic labels approved by the team; taken out of the benchmark by the owner before the new model was scored on them).
+- New model: IoU 0.239, precision 0.937, recall 0.243. E1: 0.406, 0.849, 0.438.
+- The new model finds only about a quarter of the labelled water. Its extra caution costs most where water stands among plants.
+
+**Decision for the website: keep E1.** The rule was set before these runs: swap only if the new model's mean MMFlood IoU is not below E1's, in both sets (0.269 and 0.356). It passes the first (0.291) and misses the second (0.352). The Indonesian check points the same way, more strongly. The new model is reported as the best on Sen1Floods11, not as better for Indonesia.
