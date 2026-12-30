@@ -1,9 +1,8 @@
 # Setup untuk anggota tim (menjalankan web dan model di laptop sendiri)
 
 Kode ada di GitHub (branch `redesign-web`). Model, cache dan citra **tidak** ada di GitHub karena terlalu besar
-(`outputs/`, `data/` dan `*.pt` ada di `.gitignore`). File-file itu dibagikan lewat Google Drive sebagai zip.
+(`outputs/`, `data/` dan `*.pt` ada di `.gitignore`). File-file itu dibagikan lewat GitHub Releases sebagai zip.
 
-Link folder Google Drive: **DRIVE_LINK**
 
 ## 1. Ambil kode
 
@@ -42,28 +41,28 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-## 3. Unduh dan ekstrak zip dari Google Drive
+## 3. Unduh dan ekstrak model dan data
 
-Ekstrak **di folder `flood-segmentation`** (folder repo). Isi zip sudah memakai jalur `outputs/...` dan `data/...`,
-jadi jangan ekstrak ke subfolder baru.
+Dari [GitHub Releases](https://github.com/kevinaditya5521-bit/flood-segmentation/releases/tag/model-web-v1). Jalankan **di folder `flood-segmentation`**; isi zip sudah memakai jalur
+`outputs/...` dan `data/...`, jadi jangan ekstrak ke subfolder baru.
 
-| Zip | Ukuran | Isi | Perlu? |
+| File | Ukuran | Isi | Perlu? |
 |---|---|---|---|
-| `paket1_model_deteksi_air.zip` | ±1,4 GB | 21 checkpoint E1–E7 (`outputs/e*/best.pt`), `outputs/results.csv` | hanya untuk mengulang percobaan lama; web tidak lagi memakainya |
-| `paket2_model_rawan_banjir_dan_cache.zip` | ±2,2 GB | model kerentanan, model riwayat per daerah, cache "Uji daerah baru" (`outputs/regions`), `data/regions/*/region.json` | wajib: "Uji daerah baru" |
-| `paket4_contoh_dan_kejadian.zip` | ±0,3 GB | file contoh "Uji daerah sendiri", peta kejadian bawaan, potongan radar contoh, hasil contoh yang tersimpan | wajib: tombol contoh dan "Kejadian tersimpan" |
-| `paket3_opsional_citra_region.zip` | ±5,9 GB | citra GeoTIFF semua region (`data/regions/*/*.tif`) | tidak diunggah; minta ke Kevin hanya kalau mau menghitung ulang region (tombol hitung ulang / mengubah pipeline region) |
-
-**Belum ada di ketiga zip itu (Desember 2026):** model web yang baru, yaitu 6 file `outputs/radar_optimal/{unet,segformer}-radar-bce_dice-weak-s{0,1,2}.pth`
-(±690 MB), dan peta barunya di `outputs/web_unet/` dan `outputs/regions_unet/`. Minta ke Kevin.
+| `model_air_web.zip` | 640 MB | U-Net baru dan SegFormer baru, masing-masing 3 seed | wajib: semua deteksi air |
+| `model_rawan_banjir.zip` | 270 MB | model gabungan 8 daerah dan model Demak | wajib: "Uji daerah sendiri" |
+| `data_web.zip` | 770 MB | hasil daerah siap pakai, peta kejadian, file contoh | wajib: Daerah rawan banjir, tombol contoh |
+| `model_pembanding.zip` | 570 MB | DeepLabV3+ baru dan U-Net awal (E1), pembanding di tabel hasil | tidak, web jalan tanpa ini |
 
 ```powershell
-tar -xf paket1_model_deteksi_air.zip
-tar -xf paket2_model_rawan_banjir_dan_cache.zip
-tar -xf paket4_contoh_dan_kejadian.zip
+foreach ($f in "model_air_web", "model_rawan_banjir", "data_web") {
+  curl.exe -L --fail -o "$f.zip" "https://github.com/kevinaditya5521-bit/flood-segmentation/releases/download/model-web-v1/$f.zip"
+  tar -xf "$f.zip"
+}
 ```
 
-## 4. Data chip Sen1Floods11 (diunduh sendiri dari bucket publik, tidak perlu Drive)
+Citra GeoTIFF mentah tiap daerah (±6 GB) tidak diunggah; hanya perlu kalau mau menghitung ulang daerah siap pakai.
+
+## 4. Data chip Sen1Floods11 (diunduh sendiri dari bucket publik, bukan dari Releases)
 
 ```powershell
 python scripts/fetch_subset.py --out data/work --train 100 --valid 30 --test 30 --layers JRCWaterHand S1OtsuLabelHand
@@ -92,6 +91,6 @@ yang sudah ada di git.
 |---|---|
 | Web terbuka, tapi modelnya tidak bisa dijalankan | zip diekstrak ke subfolder; harus ada `outputs/radar_optimal/unet-radar-bce_dice-weak-s0.pth` langsung di folder repo |
 | "Uji daerah sendiri" tidak ada di web | masih di branch `main`; jalankan `git checkout redesign-web` |
-| Tombol contoh atau kejadian bawaan tidak muncul | `paket4` belum diekstrak |
-| "Jalankan ulang (tanpa cache)" pada region gagal | butuh citra region (`paket3`), yang tidak diunggah |
-| Pasangan radar memberi catatan "tidak ada daerah siap pakai" | sama: air permanen JRC dan filter HAND diambil dari `paket3` |
+| Tombol contoh atau kejadian bawaan tidak muncul | `data_web.zip` belum diekstrak |
+| "Jalankan ulang (tanpa cache)" pada region gagal | butuh citra mentah daerah, yang tidak diunggah |
+| Pasangan radar memberi catatan "tidak ada daerah siap pakai" | sama: air permanen JRC dan filter HAND diambil dari citra mentah daerah |

@@ -7,16 +7,15 @@ COMP6826 Deep Learning (BINUS) final project: pixel-level flood/water segmentati
 
 ## Menjalankan web di laptop sendiri
 
-Kode, tampilan web dan gambar petanya ada di repo ini. Model dan data tidak, karena terlalu besar untuk GitHub.
-Unduh dari Google Drive:
+Kode, tampilan web dan gambar petanya ada di repo ini. Model dan data terlalu besar untuk repo, jadi ada di
+[GitHub Releases: model-web-v1](https://github.com/kevinaditya5521-bit/flood-segmentation/releases/tag/model-web-v1):
 
-> **Folder Google Drive (model dan data): DRIVE_LINK**
-
-| File di Drive | Ukuran | Isi | Dipakai untuk |
+| File | Ukuran | Isi | Perlu? |
 |---|---|---|---|
-| `paket1_model_deteksi_air.zip` | 1,5 GB | 21 checkpoint E1–E7 | percobaan lama (web kini memakai U-Net dan SegFormer baru di `outputs/radar_optimal/`, belum ada di Drive) |
-| `paket2_model_rawan_banjir_dan_cache.zip` | 2,4 GB | model rawan banjir dan hasil region yang tersimpan | Daerah rawan banjir |
-| `paket4_contoh_dan_kejadian.zip` | 0,3 GB | file contoh, kejadian bawaan, potongan radar contoh | tombol contoh, Kejadian tersimpan |
+| `model_air_web.zip` | 640 MB | U-Net baru dan SegFormer baru, masing-masing 3 seed | wajib: semua deteksi air |
+| `model_rawan_banjir.zip` | 270 MB | model gabungan 8 daerah dan model Demak | wajib: "Uji daerah sendiri" |
+| `data_web.zip` | 770 MB | hasil daerah siap pakai, peta kejadian, file contoh | wajib: Daerah rawan banjir, tombol contoh |
+| `model_pembanding.zip` | 570 MB | DeepLabV3+ baru dan U-Net awal (E1), pembanding di tabel hasil | tidak, web jalan tanpa ini |
 
 Perlu Windows, Python 3.11, ruang kosong sekitar 15 GB, dan (opsional) GPU NVIDIA. Di PowerShell:
 
@@ -44,12 +43,13 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-Taruh ketiga zip di folder `flood-segmentation`, lalu ekstrak **di situ** (jangan ke subfolder):
+Di folder `flood-segmentation`, unduh dan ekstrak ketiga zip yang wajib (zipnya boleh dihapus setelah itu):
 
 ```powershell
-tar -xf paket1_model_deteksi_air.zip
-tar -xf paket2_model_rawan_banjir_dan_cache.zip
-tar -xf paket4_contoh_dan_kejadian.zip
+foreach ($f in "model_air_web", "model_rawan_banjir", "data_web") {
+  curl.exe -L --fail -o "$f.zip" "https://github.com/kevinaditya5521-bit/flood-segmentation/releases/download/model-web-v1/$f.zip"
+  tar -xf "$f.zip"
+}
 ```
 
 Unduh chip Sen1Floods11 dari sumber publiknya (sekitar 0,8 GB), lalu nyalakan web:

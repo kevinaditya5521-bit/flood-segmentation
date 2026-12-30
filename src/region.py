@@ -487,16 +487,16 @@ def run_region(name: str, loaded_e1, bundle, out_dir: Path | None = None, root: 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Flood map + flood susceptibility for a prepared region.")
     ap.add_argument("--region", required=True, help="a folder name under data/regions/")
-    ap.add_argument("--out", type=Path, default=None, help="default outputs/regions/<region>")
+    ap.add_argument("--out", type=Path, default=None, help="default outputs/regions_unet/<region>")
     ap.add_argument("--device", default=None)
     args = ap.parse_args()
     import torch
 
-    from src.predict import load_runs
+    from src.radar_model import load_radar
     from src.susceptibility import load_saved_model
 
     device = torch.device(args.device) if args.device else None
-    loaded = load_runs([REPO / "outputs" / f"e1_unet_s1_s{s}" for s in (42, 0, 1)], device)
+    loaded = load_radar(device=device)
     bundle = load_saved_model(device=loaded[2])
     h = history_model(get_region(args.region))
     if h:   # the region's own history model is the main model; the general model is scored beside it
